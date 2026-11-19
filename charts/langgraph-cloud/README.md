@@ -59,6 +59,10 @@ This check reads the cluster, so it does not run under `helm template`, a client
 
 `helm upgrade --reuse-values` carries the old chart's `LoadBalancer` default forward as if you had set it, so the upgrade succeeds without the check and keeps the load balancer. Check the type with `kubectl get svc` and set `apiServer.service.type` explicitly.
 
+### Upgrading to 0.4.1
+
+Connections built from `postgres.external.host`, `user`, `password`, and the other separate fields now try TLS first, and use an unencrypted connection when the server does not support TLS. If your server accepts this client only without TLS, set a full `postgres.external.connectionUrl` with `sslmode=disable`, or allow the client over TLS.
+
 ### PostgreSQL for production
 
 The bundled PostgreSQL instance is for development and testing, including for standalone Agent Server deployments. Use external PostgreSQL in production.
