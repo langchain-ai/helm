@@ -1,12 +1,3 @@
-{{- define "agentGatewayEnvVars" -}}
-- name: PORT
-  value: {{ .Values.agentGateway.containerPort | quote }}
-{{- if .Values.presidioAnalyzer.enabled }}
-{{- $presidioAnalyzerBaseUrl := include "presidioAnalyzer.baseUrl" . }}
-- name: PRESIDIO_ANALYZER_URL
-  value: "{{ $presidioAnalyzerBaseUrl }}:{{ .Values.presidioAnalyzer.service.port }}"
-{{- end }}
-{{- end -}}
 {{- if and .Values.agentGateway.enabled (not .Values.agentGateway.embedded) }}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "agentGatewayEnvVars" . | fromYamlArray) .Values.agentGateway.deployment.extraEnv -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}

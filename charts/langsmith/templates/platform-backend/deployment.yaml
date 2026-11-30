@@ -2,15 +2,7 @@
 - name: PORT
   value: {{ .Values.platformBackend.containerPort | quote }}
 {{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded }}
-- name: EMBEDDED_AGENT_GATEWAY_ENABLED
-  value: "true"
-- name: SMITH_AGENT_GATEWAY_PORT
-  value: {{ .Values.agentGateway.containerPort | quote }}
-{{- if .Values.presidioAnalyzer.enabled }}
-{{- $presidioAnalyzerBaseUrl := include "presidioAnalyzer.baseUrl" . }}
-- name: PRESIDIO_ANALYZER_URL
-  value: "{{ $presidioAnalyzerBaseUrl }}:{{ .Values.presidioAnalyzer.service.port }}"
-{{- end }}
+{{ include "agentGatewayEnvVars" . }}
 {{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_GRPC_ENABLED

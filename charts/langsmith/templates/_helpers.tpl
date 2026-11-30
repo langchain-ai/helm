@@ -1427,6 +1427,23 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 {{- end -}}
 
+{{- define "agentGatewayEnvVars" -}}
+{{- if .Values.agentGateway.embedded }}
+- name: EMBEDDED_AGENT_GATEWAY_ENABLED
+  value: "true"
+- name: SMITH_AGENT_GATEWAY_PORT
+  value: {{ .Values.agentGateway.containerPort | quote }}
+{{- else }}
+- name: PORT
+  value: {{ .Values.agentGateway.containerPort | quote }}
+{{- end }}
+{{- if .Values.presidioAnalyzer.enabled }}
+{{- $presidioAnalyzerBaseUrl := include "presidioAnalyzer.baseUrl" . }}
+- name: PRESIDIO_ANALYZER_URL
+  value: "{{ $presidioAnalyzerBaseUrl }}:{{ .Values.presidioAnalyzer.service.port }}"
+{{- end }}
+{{- end -}}
+
 {{- define "agentGateway.endpoint" -}}
 {{- $name := ternary .Values.platformBackend.name .Values.agentGateway.name .Values.agentGateway.embedded -}}
 {{- $port := ternary .Values.agentGateway.containerPort .Values.agentGateway.service.port .Values.agentGateway.embedded -}}
