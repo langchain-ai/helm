@@ -26,7 +26,7 @@ spec:
       port: {{ .Values.platformBackend.service.port }}
       targetPort: platform
       protocol: TCP
-    {{- if and .Values.agentGateway.enabled .Values.agentGateway.runInPlatformBackend }}
+    {{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded }}
     - name: gateway
       port: {{ .Values.agentGateway.containerPort }}
       targetPort: gateway

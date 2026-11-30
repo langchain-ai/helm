@@ -1,4 +1,4 @@
-{{- if and .Values.agentGateway.enabled (not .Values.agentGateway.runInPlatformBackend) }}
+{{- if and .Values.agentGateway.enabled (not .Values.agentGateway.embedded) }}
 apiVersion: v1
 kind: Service
 metadata:

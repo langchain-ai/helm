@@ -1265,8 +1265,8 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 
 {{- define "agentGateway.endpoint" -}}
-{{- $name := ternary .Values.platformBackend.name .Values.agentGateway.name .Values.agentGateway.runInPlatformBackend -}}
-{{- $port := ternary .Values.agentGateway.containerPort .Values.agentGateway.service.port .Values.agentGateway.runInPlatformBackend -}}
+{{- $name := ternary .Values.platformBackend.name .Values.agentGateway.name .Values.agentGateway.embedded -}}
+{{- $port := ternary .Values.agentGateway.containerPort .Values.agentGateway.service.port .Values.agentGateway.embedded -}}
 http://{{ include "langsmith.fullname" . }}-{{ $name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ $port }}
 {{- end -}}
 

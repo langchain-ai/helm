@@ -8,7 +8,7 @@ tests:
     template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 1
@@ -17,7 +17,7 @@ tests:
     template: templates/agent-gateway/service.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 1
@@ -26,7 +26,7 @@ tests:
     template: templates/agent-gateway/hpa.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 1
@@ -35,7 +35,7 @@ tests:
     template: templates/agent-gateway/service-account.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 1
@@ -44,7 +44,7 @@ tests:
     template: templates/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - equal:
           path: data.AGENT_GATEWAY_URL
@@ -57,7 +57,7 @@ tests:
     template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
     asserts:
       - hasDocuments:
           count: 0
@@ -66,7 +66,7 @@ tests:
     template: templates/agent-gateway/service.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
     asserts:
       - hasDocuments:
           count: 0
@@ -75,7 +75,7 @@ tests:
     template: templates/agent-gateway/hpa.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
     asserts:
       - hasDocuments:
           count: 0
@@ -84,7 +84,7 @@ tests:
     template: templates/agent-gateway/service-account.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
     asserts:
       - hasDocuments:
           count: 0
@@ -93,7 +93,7 @@ tests:
     template: templates/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
     asserts:
       - equal:
           path: data.AGENT_GATEWAY_URL
@@ -106,7 +106,7 @@ tests:
     template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 0
@@ -115,7 +115,7 @@ tests:
     template: templates/agent-gateway/service.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 0
@@ -124,7 +124,7 @@ tests:
     template: templates/agent-gateway/hpa.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 0
@@ -133,7 +133,7 @@ tests:
     template: templates/agent-gateway/service-account.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.runInPlatformBackend: false
+      agentGateway.embedded: false
     asserts:
       - hasDocuments:
           count: 0
@@ -142,7 +142,7 @@ tests:
     template: templates/platform-backend/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
       agentGateway.containerPort: 9093
       presidioAnalyzer.enabled: true
     asserts:
@@ -180,7 +180,7 @@ tests:
     template: templates/platform-backend/service.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
       agentGateway.containerPort: 9093
     asserts:
       - contains:
@@ -194,7 +194,7 @@ tests:
   - it: does not enable an embedded listener while the gateway is disabled
     template: templates/platform-backend/deployment.yaml
     set:
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -206,7 +206,7 @@ tests:
     template: templates/frontend/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
       agentGateway.containerPort: 9093
       config.basePath: ""
     asserts:
@@ -221,7 +221,7 @@ tests:
     template: templates/frontend/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
       agentGateway.containerPort: 9093
       config.basePath: "smith"
     asserts:
@@ -236,7 +236,7 @@ tests:
     template: templates/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
       agentGateway.containerPort: 9093
       namespace: custom
       clusterDomain: example.local
@@ -249,11 +249,11 @@ tests:
     template: templates/validate.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.runInPlatformBackend: true
+      agentGateway.embedded: true
       agentGateway.containerPort: 1986
     asserts:
       - failedTemplate:
-          errorMessage: agentGateway.containerPort must differ from the platform backend container and service ports when runInPlatformBackend is enabled.
+          errorMessage: agentGateway.containerPort must differ from the platform backend container and service ports when embedded is enabled.
   - it: enables the LLM gateway feature when the agent gateway is enabled
     template: templates/config-map.yaml
     set:

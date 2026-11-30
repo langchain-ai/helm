@@ -2419,7 +2419,7 @@ process instead of deploying a separate gateway service:
 ```yaml
 agentGateway:
   enabled: true
-  runInPlatformBackend: true
+  embedded: true
 ```
 
 This requires a backend image with embedded gateway support. The platform-backend
@@ -2439,7 +2439,7 @@ must be attached to the platform-backend service account. Standalone
 `platformBackend.deployment.extraEnv` for gateway-specific environment overrides.
 Optional Presidio Analyzer remains a separate service.
 
-Set `runInPlatformBackend: false` (the default), with `enabled: true`, to retain or
+Set `embedded: false` (the default), with `enabled: true`, to retain or
 restore the separate gateway deployment and independent scaling. Switching modes
 restarts the affected workloads and may interrupt in-flight model streams.
 
@@ -2489,9 +2489,9 @@ restarts the affected workloads and may interrupt in-flight model streams.
 | agentGateway.deployment.tolerations | list | `[]` |  |
 | agentGateway.deployment.volumeMounts | list | `[]` |  |
 | agentGateway.deployment.volumes | list | `[]` |  |
+| agentGateway.embedded | bool | `false` |  |
 | agentGateway.enabled | bool | `false` |  |
 | agentGateway.name | string | `"agent-gateway"` |  |
-| agentGateway.runInPlatformBackend | bool | `false` |  |
 | agentGateway.service.annotations | object | `{}` |  |
 | agentGateway.service.labels | object | `{}` |  |
 | agentGateway.service.port | int | `8083` |  |
