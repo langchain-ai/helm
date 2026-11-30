@@ -65,31 +65,36 @@ images:
   aceBackendImage:
     repository: "docker.io/langchain/langsmith-ace-backend"
     pullPolicy: IfNotPresent
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   backendImage:
     repository: "docker.io/langchain/langsmith-backend"
     pullPolicy: IfNotPresent
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   # Serves both the `insights` and `engine` graphs; insights.enabled and
   # engine.enabled pick which of them run.
   engineInsightsAgentImage:
     repository: "docker.io/langchain/langsmith-insights-engine"
     pullPolicy: IfNotPresent
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   frontendImage:
     repository: "docker.io/langchain/langsmith-frontend"
     pullPolicy: IfNotPresent
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   operatorImage:
     repository: "docker.io/langchain/langgraph-operator"
     pullPolicy: IfNotPresent
-    tag: "0.1.66"
+    tag: "0.1.67"
   # For production environments, we strongly recommend connecting to a managed PostgreSQL instance instead of using the one provided by the chart.
   # Docs: https://docs.langchain.com/langsmith/self-host-external-postgres
   postgresImage:
     repository: "docker.io/postgres"
     pullPolicy: IfNotPresent
     tag: "14.7"
+  # For production environments, we strongly recommend S3, GCS, or Azure blob storage (config.blobStorage) instead of the RustFS provided by the chart.
+  rustfsImage:
+    repository: "docker.io/rustfs/rustfs"
+    pullPolicy: IfNotPresent
+    tag: "1.0.0-beta.7"
   # For production environments, we strongly recommend connecting to a managed Redis instance instead of using the one provided by the chart.
   # Docs: https://docs.langchain.com/langsmith/self-host-external-redis
   redisImage:
@@ -99,19 +104,19 @@ images:
   clickhouseImage:
     repository: "docker.io/clickhouse/clickhouse-server"
     pullPolicy: Always
-    tag: "25.12"
+    tag: "26.3.62.3"
   agentBuilderImage:
     repository: "docker.io/langchain/agent-builder-deep-agent"
     pullPolicy: IfNotPresent
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   pollyAgentImage:
     repository: "docker.io/langchain/langsmith-polly"
     pullPolicy: IfNotPresent
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   smithdbImage:
     repository: "docker.io/langchain/smithdb"
     pullPolicy: IfNotPresent
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   # Optional: only mirror/pull when presidioAnalyzer.enabled is true
   presidioAnalyzerImage:
     repository: "mcr.microsoft.com/presidio-analyzer"
@@ -122,7 +127,7 @@ images:
     repository: "docker.io/langchain/sandbox-host"
     pullPolicy: IfNotPresent
     # -- Release tag, kept equal to the chart's appVersion and the other LangSmith image tags so the release bump moves them together, including on a Helm upgrade that reuses the previous values. An empty tag also resolves to the appVersion.
-    tag: "0.18.20rc1"
+    tag: "0.19.3rc1"
   # The images the operator gives each agent deployment's Redis and PostgreSQL
   # (operator.templates.redis and operator.templates.db). They follow
   # images.registry like the rest; the tag is the image's own, not the chart's.
@@ -181,6 +186,9 @@ sandboxes:
   serviceUrlBaseUrl: ""
   # -- Name of the sandbox runtime cluster this install uses, set as SANDBOX_K8S_CLUSTER_NAME on platform-backend and ingest-queue. Empty keeps the default, `incluster`. Choose it at install time: renaming hides every existing sandbox, private registry and host record. Do not also set SANDBOX_K8S_CLUSTER_NAME through extraEnv.
   clusterName: ""
+  ownCluster:
+    # -- Whether this install runs its own sandbox cluster: the in-cluster sandbox runtime this release renders, or the external runtime when `sandboxes.external.enabled` is true. Set it to false to remove the in-cluster runtime, which stops its sandboxes, and serve sandboxes only from clusters registered through the instance admin API. It cannot be false with `sandboxes.external.enabled`. An added cluster is not configured here: register it through the instance admin API. The `serviceAuth.secretKey` of the `langsmith-sandbox` release installed in that cluster holds the registered secret, which must differ from every other cluster's, this install's own included.
+    enabled: true
   quotas:
     maxCpuCores: 200
     maxMemoryGb: 400
@@ -326,6 +334,11 @@ fleet:
   namePrefix: "standalone-fleet"
   enableTracing: true
   encryptionKey: ""
+  egressProxy:
+    # -- Proxy for HTTPS egress from the Fleet runtime, tool server and trigger server, such as `http://proxy.corp:3128`, without credentials.
+    url: ""
+    # -- Hosts or domain suffixes to reach directly, besides in-cluster services and config.hostname. CIDR ranges aren't supported.
+    noProxy: []
   oauth:
     providerOrgId: ""
     googleOAuthProvider: ""
@@ -337,6 +350,11 @@ fleet:
     salesforceOAuthProvider: ""
     slackSigningSecret: ""
     slackBotId: ""
+  agentAccessToken:
+    # -- Give Fleet's pods signed agent access tokens. Each pod trades its Kubernetes service account token for short-lived tokens that name the agent and the user. Needs `config.hostname` and an RSA key after key 0 in `config.signingJwks`. See the Fleet agent access tokens section.
+    enabled: false
+    # -- Audience that your egress gateway checks in agent access tokens. Optional.
+    egressAudience: ""
   apiServer:
     name: "api-server"
     containerPort: 8000
@@ -636,7 +654,7 @@ engineInsightsAgent:
         httpGet:
           path: /ok?check_db=1
           port: 8000
-        failureThreshold: 6
+        failureThreshold: 30
         periodSeconds: 10
         timeoutSeconds: 1
       readinessProbe:
@@ -706,7 +724,7 @@ engineInsightsAgent:
         httpGet:
           path: "/ok"
           port: 8000
-        failureThreshold: 6
+        failureThreshold: 30
         periodSeconds: 10
         timeoutSeconds: 1
       readinessProbe:
@@ -1104,6 +1122,8 @@ config:
     scalingOverridesEnabled: false
     # -- Let standalone self-hosted deployments declare extra ServiceAccount and SecretProviderClass manifests. Requires coordinated supporting images and the LGP CRD; see the Extra manifests section.
     extraManifestsEnabled: false
+    # -- Optional. Kubernetes namespaces each workspace may place its LangSmith Deployments in, keyed by workspace ID, for example `{"<workspace-id>": ["agents-production"]}`. For each namespace the chart binds the host-backend and listener service accounts to a role with the access deployments need and, when `operator.watchNamespaces` is set, adds it to the operator's watched namespaces. Requires `gateway.enabled` or `istioGateway.enabled`, and a Gateway API gateway must allow routes from these namespaces. The namespaces must already exist, and when `images.imagePullSecrets` is set they must each contain Secrets with the same names, because pods resolve pull secrets in their own namespace; the chart creates neither. A namespace may belong to one workspace, and system namespaces are rejected. Delete a namespace's deployments before removing it from this map.
+    namespaces: {}
 
 
   # DEPRECATED: use the top-level fleet block (fleet/fleetToolServer/
@@ -1170,9 +1190,20 @@ config:
     # Either set the password and JWT secret in plaintext, or set in the secret specified by existingSecretName above.
     initialOrgAdminPassword: ""
     jwtSecret: ""
-  # -- Email addresses of super admins who can export usage data.
-  # These are the only users allowed to use the usage backfill export
-  # unless orgAdminsInstallationUsageExportEnabled is set.
+
+  recoveryAdmin:
+    enabled: false
+    # -- Email of the existing, enabled organization admin this credential authenticates as.
+    # Must match a user already provisioned via SSO.
+    email: ""
+    # -- PBKDF2 hash of the recovery password. Use `langsmith auth hash-password` to generate it.
+    # Either set in plaintext, or set in the secret specified by existingSecretName above.
+    passwordHash: ""
+  # -- Email addresses of the installation's super admins. With the
+  # organization's installation operations permission, they can view instance
+  # health, restart backfills, and create organizations when organization
+  # creation is disabled. They are also the only users allowed to use the
+  # usage backfill export unless orgAdminsInstallationUsageExportEnabled is set.
   superAdmins: []
   # -- When true, any org admin can use the usage backfill export.
   orgAdminsInstallationUsageExportEnabled: false
@@ -1216,10 +1247,12 @@ config:
     # -- When true, percent-encode spaces in the OIDC authorization request as %20 instead of '+'. Enable for IdPs (e.g. SiteMinder) that reject '+'-encoded scope lists. Requires authType 'mixed' with an OAuth client secret.
     urlEncodeScopeSpaces: false
 
-  # -- Ed25519/OKP JWKS (JSON) signing the OAuth AS / remote MCP (and LLM-auth-proxy)
-  # tokens; public keys are served at /.well-known/jwks.json. Set it here (stored in the
-  # chart secret) or as key `langsmith_signing_jwks` in config.existingSecretName. The
-  # remote MCP server / OAuth AS stay inert until this is set.
+  # -- JWKS (JSON) of LangSmith's signing keys. Key 0 must be Ed25519/OKP: it signs the
+  # OAuth AS / remote MCP (and LLM-auth-proxy) tokens. RSA keys after key 0 (RS256, at least
+  # 2048 bits) sign workload identity tokens and, with fleet.agentAccessToken.enabled, agent
+  # access tokens; the first RSA key signs. Public keys are served at /.well-known/jwks.json.
+  # Set it here (stored in the chart secret) or as key `langsmith_signing_jwks` in
+  # config.existingSecretName. The remote MCP server / OAuth AS stay inert until this is set.
   signingJwks: ""
   # -- Optional issuer (iss claim) for tokens minted by the LLM auth proxy. Maps to
   # LLM_AUTH_PROXY_ISSUER. Must match the jwtIssuer configured in the auth proxy chart.
@@ -1230,15 +1263,28 @@ config:
   ttl:
     enabled: true
     ttl_period_seconds:
-      # -- 400 day longlived and 14 day shortlived
+      # -- 400 day longlived and 14 day shortlived. longlived is at most 36500 days (3153600000).
       longlived: "34560000"
       shortlived: "1209600"
+    # -- Long-lived retention options in days, for SmithDB-only installs. Empty keeps the default
+    # options (30 to 400, up to ttl_period_seconds.longlived). At most 10 values, each between 14 and 36500.
+    # Every value is offered, also above ttl_period_seconds.longlived, which stays the default.
+    # Create a bucket lifecycle rule for each ttl_<N>d/ prefix, or blobs under it never expire.
+    longlivedAllowedDays: []
+    perProjectRetention:
+      # -- Per-project extended retention, off by default. Set to true to turn it on.
+      enabled: false
 
   # Blob storage configuration
-  # Optional. Used to store inputs, outputs, and errors in Blob Storage.
-  # We currently support S3, GCS, Minio, and Azure as Blob Storage providers.
+  # Stores run inputs, outputs, errors, and attachments. Blob storage is required as of LangSmith v0.18.
+  # Supported providers: S3 (and S3-compatible services such as MinIO), GCS, and Azure.
+  # Without your own storage configured below, the chart deploys RustFS (see `rustfs`).
   blobStorage:
-    enabled: false
+    external:
+      # -- Use your own S3, GCS, or Azure blob storage, configured below. When false and neither bucketName nor
+      # azureStorageContainerName is set, the chart deploys RustFS (see `rustfs`) and uses it instead.
+      # For production, we strongly recommend external blob storage.
+      enabled: false
     engine: "S3"
     # If you are using langsmith-managed-clickhouse, you may not want inputs to be stored in clickhouse for search.
     # Set this as false to ensure that inputs/outputs/errors are not stored in clickhouse.
@@ -1294,6 +1340,15 @@ config:
   # -- Custom error support message displayed on error pages (plain text).
   # If empty, defaults to the built-in support messages linking to our Support Portal (https://support.langchain.com).
   customErrorSupportMessage: ""
+
+  # -- Announcement banner shown at the top of every page. Set message to show it; title,
+  # linkUrl (http or https), and linkLabel (default "Learn more") are optional. Users can
+  # dismiss it, and it shows again when any of the text changes.
+  customAnnouncement:
+    message: ""
+    title: ""
+    linkUrl: ""
+    linkLabel: ""
 
   # -- Enables Google IAP (Identity-Aware Proxy) session handling in the frontend.
   # When true, the frontend adds required IAP headers, uses credentialed fetches,
@@ -1515,6 +1570,9 @@ smithdb:
         kmsEncryptionEnabled: false
         # -- KMS key ARN for SSE-KMS. When empty, S3 encrypts with the AWS managed aws/s3 key, not the bucket default key.
         kmsKeyArn: ""
+      gcs:
+        # -- Optional GCS endpoint override, such as a sovereign cloud storage endpoint. A trailing slash is removed.
+        endpoint: ""
       azure:
         # -- Azure Storage account name. Required when type is azure.
         accountName: ""
@@ -1820,6 +1878,78 @@ smithdb:
   statsQuery:
     enabled: false
     name: "stats-query"
+    containerPort: 8060
+    containerGrpcPort: 8080
+    deployment:
+      replicas: 1
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+      labels: {}
+      annotations: {}
+      podSecurityContext:
+        fsGroup: 1001
+      securityContext: {}
+      priorityClassName: ""
+      terminationGracePeriodSeconds: 30
+      probes:
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          failureThreshold: 6
+          periodSeconds: 10
+          timeoutSeconds: 1
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          failureThreshold: 6
+          periodSeconds: 10
+          timeoutSeconds: 1
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          failureThreshold: 6
+          periodSeconds: 10
+          timeoutSeconds: 1
+      command: ["./smithdb", "query"]
+      extraEnv: []
+      extraContainerConfig: {}
+      sidecars: []
+      nodeSelector: {}
+      tolerations: []
+      affinity: {}
+      topologySpreadConstraints: []
+      volumeMounts:
+        - name: cache
+          mountPath: /data
+      initContainers: []
+    service:
+      port: 8080
+      labels: {}
+      annotations: {}
+    pdb:
+      enabled: false
+      minAvailable: 1
+      labels: {}
+      annotations: {}
+    autoscaling:
+      hpa:
+        enabled: true
+        minReplicas: 1
+        maxReplicas: 5
+        targetCPUUtilizationPercentage: 40
+        scaleUpStabilizationWindowSeconds: 300
+        scaleDownStabilizationWindowSeconds: 900
+        scalePodCount: 1
+
+  exportQuery:
+    enabled: false
+    name: "export"
     containerPort: 8060
     containerGrpcPort: 8080
     deployment:
@@ -2204,18 +2334,17 @@ smithdb:
       priorityClassName: ""
       labels: {}
       annotations: {}
-      podSecurityContext: {}
+      podSecurityContext:
+        fsGroup: 1001
       securityContext: {}
       terminationGracePeriodSeconds: 120
       resources:
         requests:
           cpu: "8"
           memory: "32Gi"
-          ephemeral-storage: "100Gi"
         limits:
           cpu: "8"
           memory: "32Gi"
-          ephemeral-storage: "100Gi"
       # -- Runs taskdb schema migrations, then one-shot self-hosted migrate-all: discover tenants,
       # -- register non-overlapping jobs, drain the global queue, and exit. Override for another migration mode.
       command:
@@ -2232,7 +2361,9 @@ smithdb:
       affinity: {}
       topologySpreadConstraints: []
       volumes: []
-      volumeMounts: []
+      volumeMounts:
+        - name: cache
+          mountPath: /tmp
       initContainers: []
     taskdb:
       postgres:
@@ -2649,6 +2780,10 @@ clickhouse:
   #
   # WARNING: Disabling ClickHouse or switching to an external instance DELETES the chart-managed
   # workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned.
+  #
+  # To move off ClickHouse, keep this enabled and first stop only its queries with
+  # CLICKHOUSE_QUERY_ENABLED=false in commonEnv. Disable it after Settings > Instance shows
+  # 7 days with no reads.
   enabled: true
   name: "clickhouse"
   disableSecretCreation: false
@@ -3252,6 +3387,11 @@ platformBackend:
     labels: {}
     annotations: {}
     automountServiceAccountToken: true
+  rbac:
+    # -- Create the RBAC that lets platform-backend check Fleet's pod tokens: a ClusterRole and ClusterRoleBinding to create TokenReviews and read the cluster's service account keys, and a Role and RoleBinding to read pods, ReplicaSets and Deployments in the release namespace. Used only with `fleet.agentAccessToken.enabled`. Set to false to grant that access yourself.
+    create: true
+    labels: {}
+    annotations: {}
 
 operator:
   name: "operator"
@@ -4015,6 +4155,141 @@ redis:
     labels: {}
     annotations: {}
     automountServiceAccountToken: true
+
+# In-chart S3-compatible blob storage. Deployed unless config.blobStorage is external
+# (config.blobStorage.external.enabled, or a bucketName / azureStorageContainerName is set).
+# For production, we strongly recommend S3, GCS, or Azure blob storage instead.
+rustfs:
+  name: "rustfs"
+  # -- Bucket the chart creates in RustFS and LangSmith stores blobs in.
+  bucketName: "langsmith"
+  # -- RustFS access key. Ignored when existingSecretName is set.
+  accessKey: "langsmith"
+  # -- RustFS secret key. Ignored when existingSecretName is set. When empty, the chart keeps the key from an
+  # earlier install, or derives one from config.apiKeySalt, so `helm template` renders (for example Argo CD) get
+  # the same key every time. With config.existingSecretName and no apiKeySalt in values, set this or
+  # existingSecretName: the chart would otherwise generate a new random key on every `helm template` render.
+  secretKey: ""
+  # -- Existing secret holding the RustFS credentials under accessKeySecretKey and secretKeySecretKey.
+  existingSecretName: ""
+  accessKeySecretKey: "access_key"
+  secretKeySecretKey: "secret_key"
+  containerPort: 9000
+  statefulSet:
+    # -- Optional priority class for the in-chart RustFS pod.
+    priorityClassName: ""
+    # -- Optional StatefulSet update strategy for the in-chart RustFS instance.
+    updateStrategy: {}
+    labels: {}
+    annotations: {}
+    # The RustFS image runs as the named user rustfs (uid/gid 10001). runAsUser lets Kubernetes verify
+    # runAsNonRoot, and fsGroup makes the data volume writable. On platforms that assign UIDs (such as
+    # OpenShift's restricted SCC), set these keys to null so the platform's values apply.
+    podSecurityContext:
+      runAsUser: 10001
+      runAsGroup: 10001
+      runAsNonRoot: true
+      fsGroup: 10001
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+    lifecycle: {}
+    terminationGracePeriodSeconds: 30
+    resources:
+      limits:
+        cpu: 2000m
+        memory: 4Gi
+      requests:
+        cpu: 500m
+        memory: 1Gi
+    command: []
+    startupProbe:
+      httpGet:
+        path: /health
+        port: rustfs
+      failureThreshold: 30
+      periodSeconds: 2
+      timeoutSeconds: 1
+    readinessProbe:
+      httpGet:
+        path: /health
+        port: rustfs
+      failureThreshold: 6
+      periodSeconds: 10
+      timeoutSeconds: 1
+    livenessProbe:
+      httpGet:
+        path: /health
+        port: rustfs
+      failureThreshold: 6
+      periodSeconds: 10
+      timeoutSeconds: 1
+    extraContainerConfig: {}
+    extraEnv: []
+    sidecars: []
+    initContainers: []
+    nodeSelector: {}
+    tolerations: []
+    topologySpreadConstraints: []
+    affinity: {}
+    volumes: []
+    volumeMounts: []
+    persistentVolumeClaimRetentionPolicy: {}
+    persistence:
+      # -- Without persistence, stored traces are lost when the RustFS pod restarts.
+      enabled: true
+      size: 50Gi
+      storageClassName: ""
+  # Job that creates the bucket, using the RustFS image. It is renamed whenever its pod template changes,
+  # so upgrades run it again.
+  bucketJob:
+    labels: {}
+    annotations: {}
+    # -- Optional priority class for the bucket Job.
+    priorityClassName: ""
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+    # The Job writes nothing to disk, so its root filesystem is read-only.
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+          - ALL
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+    backoffLimit: 10
+    extraEnv: []
+    initContainers: []
+    volumes: []
+    volumeMounts: []
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+  pdb:
+    enabled: false
+    minAvailable: 1
+    labels: {}
+    annotations: {}
+  service:
+    type: ClusterIP
+    port: 9000
+    labels: {}
+    annotations: {}
+    loadBalancerSourceRanges: []
+    loadBalancerIP: ""
+  serviceAccount:
+    create: true
+    name: ""
+    labels: {}
+    annotations: {}
+    automountServiceAccountToken: false
 
 # Fleet Tool Server - provides MCP tool execution capabilities
 fleetToolServer:
