@@ -57,6 +57,8 @@ If `apiServer.service.type` is not set and the release already has an API Servic
 
 This check reads the cluster, so it does not run under `helm template`, a client-side `--dry-run`, or tools that render without cluster access, such as Argo CD. Those render `ClusterIP` when the type is not set, so set `apiServer.service.type` explicitly in their values before upgrading.
 
+`helm upgrade --reuse-values` carries the old chart's `LoadBalancer` default forward as if you had set it, so the upgrade succeeds without the check and keeps the load balancer. Check the type with `kubectl get svc` and set `apiServer.service.type` explicitly.
+
 ### Prerequisites
 
 Ensure you have the following tools/items ready.
