@@ -1441,6 +1441,10 @@ http://{{ include "langsmith.fullname" . }}-{{ $name }}.{{ .Values.namespace | d
 {{- end -}}
 {{- end -}}
 
+{{- define "presidioAnalyzer.baseUrl" -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.presidioAnalyzer.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}
+{{- end -}}
+
 {{- define "presidioAnalyzer.serviceAccountName" -}}
 {{- if .Values.presidioAnalyzer.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.presidioAnalyzer.name) .Values.presidioAnalyzer.serviceAccount.name | trunc 63 | trimSuffix "-" }}
