@@ -48,9 +48,14 @@ After deployment, test a real API operation without credentials from outside the
 
 ### Upgrading to 0.4.0
 
-**Breaking change:** the default API Server Service type changed from `LoadBalancer` to `ClusterIP`. An upgrade that uses the new default can remove the existing load balancer and its address, breaking external clients.
+**Breaking change:** new installs get a `ClusterIP` API Server Service instead of a `LoadBalancer`.
 
-Before upgrading, review the values you will apply. To keep an existing load balancer, explicitly set `apiServer.service.type: LoadBalancer` in your release values. Check authentication, TLS, and network restrictions before retaining that exposure. To move behind an Ingress or gateway, configure and verify the replacement route before removing the old endpoint. Review the rendered Service before applying the upgrade; do not rely on the previous default being retained.
+If `apiServer.service.type` is not set and the release already has an API Service of another type, such as the `LoadBalancer` older charts created by default, `helm upgrade` fails and names the Service. Set the type explicitly and upgrade again:
+
+- `apiServer.service.type: LoadBalancer` keeps the existing load balancer and its address. Check authentication, TLS, and network restrictions before keeping that exposure.
+- `apiServer.service.type: ClusterIP` makes the API internal and removes the external address. To move behind an Ingress or gateway, configure and verify the replacement route first.
+
+This check reads the cluster, so it does not run under `helm template`, a client-side `--dry-run`, or tools that render without cluster access, such as Argo CD. Those render `ClusterIP` when the type is not set, so set `apiServer.service.type` explicitly in their values before upgrading.
 
 ### Prerequisites
 

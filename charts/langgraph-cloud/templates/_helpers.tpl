@@ -190,6 +190,30 @@ Environment variables used to default agent server checkpointers without overrid
       key: mongodb_connection_url
 {{- end }}
 {{- end }}
+
+{{/*
+The API Server Service type. An explicit apiServer.service.type wins. Otherwise
+the type is ClusterIP, unless the release already has an API Service of another
+type: charts before 0.4.0 defaulted to LoadBalancer, and switching such a Service
+to ClusterIP would remove its external address without anyone choosing it. The
+render fails then and asks for an explicit type. lookup returns nothing under
+helm template and client-side dry runs, so those render ClusterIP.
+*/}}
+{{- define "langGraphCloud.apiServerServiceType" -}}
+{{- if .Values.apiServer.service.type -}}
+{{- .Values.apiServer.service.type -}}
+{{- else -}}
+{{- $name := printf "%s-%s" (include "langGraphCloud.fullname" .) .Values.apiServer.name -}}
+{{- $namespace := .Values.namespace | default .Release.Namespace -}}
+{{- $existing := lookup "v1" "Service" $namespace $name | default dict -}}
+{{- $existingType := dig "spec" "type" "" $existing -}}
+{{- if and $existingType (ne $existingType "ClusterIP") -}}
+{{- fail (printf "apiServer.service.type is not set and the existing API Service %s/%s is a %s. The default is now ClusterIP, which would remove its external address. Set apiServer.service.type to %s to keep it, or to ClusterIP to make the API internal (see the chart README, Upgrading to 0.4.0)." $namespace $name $existingType $existingType) -}}
+{{- end -}}
+ClusterIP
+{{- end -}}
+{{- end -}}
+
 {{- define "apiServer.serviceAccountName" -}}
 {{- if .Values.apiServer.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langGraphCloud.fullname" .) .Values.apiServer.name) .Values.apiServer.serviceAccount.name | trunc 63 | trimSuffix "-" }}

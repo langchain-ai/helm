@@ -1,6 +1,9 @@
 suite: API Service exposure
 templates:
   - api-server/service.yaml
+release:
+  name: lgc
+  namespace: agents
 tests:
   - it: keeps the API internal by default
     asserts:
@@ -28,6 +31,131 @@ tests:
     set:
       ingress.enabled: true
       ingress.hostname: api.example.com
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+
+  # Upgrades from charts that defaulted to a LoadBalancer: an unset type must not
+  # silently remove the existing external address, or silently keep it.
+  - it: fails an upgrade that would turn an existing load balancer internal without an explicit type
+    kubernetesProvider:
+      scheme: &serviceScheme
+        "v1/Service":
+          gvr:
+            version: "v1"
+            resource: "services"
+          namespaced: true
+      objects:
+        - kind: Service
+          apiVersion: v1
+          metadata:
+            name: lgc-langgraph-cloud-api-server
+            namespace: agents
+          spec:
+            type: LoadBalancer
+    asserts:
+      - failedTemplate:
+          errorPattern: "apiServer.service.type is not set and the existing API Service agents/lgc-langgraph-cloud-api-server is a LoadBalancer"
+
+  - it: fails the same way for an existing NodePort
+    kubernetesProvider:
+      scheme: *serviceScheme
+      objects:
+        - kind: Service
+          apiVersion: v1
+          metadata:
+            name: lgc-langgraph-cloud-api-server
+            namespace: agents
+          spec:
+            type: NodePort
+    asserts:
+      - failedTemplate:
+          errorPattern: "is a NodePort"
+
+  - it: looks for the existing Service in the namespace override
+    set:
+      namespace: other
+    kubernetesProvider:
+      scheme: *serviceScheme
+      objects:
+        - kind: Service
+          apiVersion: v1
+          metadata:
+            name: lgc-langgraph-cloud-api-server
+            namespace: other
+          spec:
+            type: LoadBalancer
+    asserts:
+      - failedTemplate:
+          errorPattern: "existing API Service other/lgc-langgraph-cloud-api-server is a LoadBalancer"
+
+  - it: keeps an existing internal Service internal without an explicit type
+    kubernetesProvider:
+      scheme: *serviceScheme
+      objects:
+        - kind: Service
+          apiVersion: v1
+          metadata:
+            name: lgc-langgraph-cloud-api-server
+            namespace: agents
+          spec:
+            type: ClusterIP
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+
+  - it: keeps an existing load balancer when the type is set explicitly
+    set:
+      apiServer.service.type: LoadBalancer
+    kubernetesProvider:
+      scheme: *serviceScheme
+      objects:
+        - kind: Service
+          apiVersion: v1
+          metadata:
+            name: lgc-langgraph-cloud-api-server
+            namespace: agents
+          spec:
+            type: LoadBalancer
+    asserts:
+      - equal:
+          path: spec.type
+          value: LoadBalancer
+
+  - it: makes an existing load balancer internal when ClusterIP is set explicitly
+    set:
+      apiServer.service.type: ClusterIP
+    kubernetesProvider:
+      scheme: *serviceScheme
+      objects:
+        - kind: Service
+          apiVersion: v1
+          metadata:
+            name: lgc-langgraph-cloud-api-server
+            namespace: agents
+          spec:
+            type: LoadBalancer
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+
+  - it: does not check the existing Service when a gateway route fronts the API
+    set:
+      gateway.enabled: true
+      gateway.name: gw
+    kubernetesProvider:
+      scheme: *serviceScheme
+      objects:
+        - kind: Service
+          apiVersion: v1
+          metadata:
+            name: lgc-langgraph-cloud-api-server
+            namespace: agents
+          spec:
+            type: LoadBalancer
     asserts:
       - equal:
           path: spec.type
