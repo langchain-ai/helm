@@ -36,7 +36,8 @@ spec:
       {{- /* The console never talks to the Kubernetes API, so by default it gets no ServiceAccount token.
              Set frontend.automountServiceAccountToken: true to mount one. */}}
       automountServiceAccountToken: {{ ternary .Values.frontend.automountServiceAccountToken false (kindIs "bool" .Values.frontend.automountServiceAccountToken) }}
-      {{- /* Safe defaults for the non-root image; set frontend.podSecurityContext / securityContext to override. */}}
+      {{- /* The defaults for the non-root image live in values.yaml (frontend.podSecurityContext / securityContext), so an override
+             changes only the keys it names. The fallback here only applies to a values file that predates them. */}}
       securityContext:
         {{- toYaml (.Values.frontend.podSecurityContext | default (dict "runAsNonRoot" true "runAsUser" 65532 "runAsGroup" 65532 "seccompProfile" (dict "type" "RuntimeDefault"))) | nindent 8 }}
       containers:
@@ -48,6 +49,8 @@ spec:
           securityContext:
             {{- toYaml (.Values.frontend.securityContext | default (dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")))) | nindent 12 }}
           {{- /* The console proxies /api/* to the backend Service, whose name follows the release name. */}}
+          {{- /* MC_BACKEND_URL is the only variable the chart sets here; frontend.extraEnv may not repeat it. */}}
+          {{- include "missionControl.detectDuplicates" (concat (list (dict "name" "MC_BACKEND_URL")) (.Values.frontend.extraEnv | default list)) }}
           env:
             - name: MC_BACKEND_URL
               value: {{ printf "http://%s:%v" (include "missionControl.backendWorkloadName" .) .Values.backend.service.port | quote }}

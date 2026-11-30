@@ -164,10 +164,21 @@ backend:
   replicas: 1
   # -- Optional priority class for the backend pod.
   priorityClassName: ""
-  # -- Pod-level security context.
-  podSecurityContext: {}
-  # -- Container-level security context.
-  securityContext: {}
+  # -- Pod-level security context. The defaults run the backend as a non-root user; `fsGroup` keeps the diagnostics volume
+  # writable for it. Set only the keys you want to change, they are merged with these. Set a key to `null` to remove it.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container-level security context. Merged with these defaults key by key.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
   # -- Additional environment variables passed to the backend container.
   extraEnv: []
   resources:
@@ -211,10 +222,21 @@ frontend:
   automountServiceAccountToken: false
   # -- Replica count.
   replicas: 1
-  # -- Pod-level security context.
-  podSecurityContext: {}
-  # -- Container-level security context.
-  securityContext: {}
+  # -- Pod-level security context. The defaults run the frontend as a non-root user. Set only the keys you want to change,
+  # they are merged with these. Set a key to `null` to remove it.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container-level security context. The frontend needs no writable filesystem. Merged with these defaults key by key.
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   priorityClassName: ""
   # -- Additional environment variables passed to the frontend container.
   extraEnv: []

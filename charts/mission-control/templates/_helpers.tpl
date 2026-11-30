@@ -246,21 +246,29 @@ before these keys existed must still render.
 */}}
 
 {{/*
-Validated mode. Fails on an unknown value, on install mode combined with
-strictReadOnly (they contradict each other), and on install mode with sign-in off.
+The mode. Whether it is a valid one, and whether it fits strictReadOnly and sign-in, is checked in templates/validate.yaml.
 */}}
 {{- define "missionControl.mode" -}}
-{{- $mode := (.Values.config.mode | default "") -}}
-{{- if not (has $mode (list "" "observability" "install")) -}}
-{{- fail (printf "config.mode must be \"\", \"observability\" or \"install\" (got %q)" $mode) -}}
+{{- .Values.config.mode | default "" -}}
+{{- end }}
+
+{{/*
+Fails when two environment variables in a list have the same name. Usage: include "missionControl.detectDuplicates" <list of
+{name, ...}>. Prints nothing otherwise. A repeated name would otherwise be applied silently, or refused by the API server.
+*/}}
+{{- define "missionControl.detectDuplicates" -}}
+{{- $seen := dict -}}
+{{- $duplicates := list -}}
+{{- range . -}}
+{{- $name := (.name | default "") -}}
+{{- if and $name (hasKey $seen $name) -}}
+{{- $duplicates = append $duplicates $name -}}
 {{- end -}}
-{{- if and (eq $mode "install") (.Values.config.strictReadOnly | default false) -}}
-{{- fail "config.mode=install cannot be combined with config.strictReadOnly=true; install mode needs write access. Use config.mode=observability for a read-only console." -}}
+{{- $_ := set $seen $name true -}}
 {{- end -}}
-{{- if and (eq $mode "install") (not ((.Values.config.auth | default dict).enabled | default false)) -}}
-{{- fail "config.mode=install requires config.auth.enabled=true; the guided install can deploy software, so the console must not be open. Set config.auth.enabled=true (kubectl langsmith install does this for you)." -}}
+{{- if $duplicates -}}
+{{- fail (printf "Duplicate environment variable names: %s. The chart already sets these; use its values instead of extraEnv, or remove the repeat." (join ", " (uniq $duplicates))) -}}
 {{- end -}}
-{{- $mode -}}
 {{- end }}
 
 {{/*
@@ -268,6 +276,7 @@ Renders "true" when the install is read-only (strictReadOnly or observability
 mode), otherwise nothing. Use: eq (include "missionControl.strict" .) "true"
 */}}
 {{- define "missionControl.strict" -}}
+{{- include "missionControl.validate" . -}}
 {{- if or (.Values.config.strictReadOnly | default false) (eq (include "missionControl.mode" .) "observability") -}}
 true
 {{- end -}}
@@ -278,6 +287,7 @@ Effective config.features as YAML. Install mode forces on the flags the install
 flow needs. Use: include "missionControl.features" . | fromYaml
 */}}
 {{- define "missionControl.features" -}}
+{{- include "missionControl.validate" . -}}
 {{- $features := deepCopy (.Values.config.features | default dict) -}}
 {{- /* Contention Insights (and its MCP tab) is on unless config.features.contention is set to false. */ -}}
 {{- if not (hasKey $features "contention") -}}

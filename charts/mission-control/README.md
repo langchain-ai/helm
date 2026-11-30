@@ -107,7 +107,7 @@ helm install mission-control langchain/mission-control \
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | backend.extraEnv | list | `[]` | Additional environment variables passed to the backend container. |
-| backend.podSecurityContext | object | `{}` | Pod-level security context. |
+| backend.podSecurityContext | object | `{"fsGroup":10001,"runAsGroup":10001,"runAsNonRoot":true,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context. The defaults run the backend as a non-root user; `fsGroup` keeps the diagnostics volume writable for it. Set only the keys you want to change, they are merged with these. Set a key to `null` to remove it. |
 | backend.priorityClassName | string | `""` | Optional priority class for the backend pod. |
 | backend.rbac.create | bool | `true` | When true (default) the chart creates the ClusterRole and ClusterRoleBinding granting the backend ServiceAccount (see `serviceAccount` above) its permissions. Set to false for fully GitOps-managed RBAC: your own IaC pipeline grants the ServiceAccount named by `serviceAccount.name` the equivalent rules, reviewed and applied outside this chart's release. See templates/backend/cluster-role.yaml for the exact rule set to replicate (respects `strictReadOnly` and `config.features.*` the same way). |
 | backend.replicas | int | `1` | Replica count. Every replica shares one session-signing key (see config.auth.jwtSecretKey). |
@@ -115,7 +115,7 @@ helm install mission-control langchain/mission-control \
 | backend.resources.limits.memory | string | `"512Mi"` |  |
 | backend.resources.requests.cpu | string | `"250m"` |  |
 | backend.resources.requests.memory | string | `"256Mi"` |  |
-| backend.securityContext | object | `{}` | Container-level security context. |
+| backend.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}` | Container-level security context. Merged with these defaults key by key. |
 | backend.service.port | int | `8000` |  |
 | backend.service.type | string | `"ClusterIP"` | Internal Service type; port-forward is the default access path. |
 | backend.serviceAccount.automountServiceAccountToken | bool | `true` | Whether to automatically mount the ServiceAccount token. |
@@ -154,14 +154,14 @@ helm install mission-control langchain/mission-control \
 | diagnostics.persistence.storageClass | string | `""` | Leave empty to use the cluster default StorageClass. |
 | frontend.automountServiceAccountToken | bool | `false` | Controls whether the frontend pod automatically mounts a ServiceAccount token. The console never calls the Kubernetes API, so the default is false. |
 | frontend.extraEnv | list | `[]` | Additional environment variables passed to the frontend container. |
-| frontend.podSecurityContext | object | `{}` | Pod-level security context. |
+| frontend.podSecurityContext | object | `{"runAsGroup":65532,"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context. The defaults run the frontend as a non-root user. Set only the keys you want to change, they are merged with these. Set a key to `null` to remove it. |
 | frontend.priorityClassName | string | `""` |  |
 | frontend.replicas | int | `1` | Replica count. |
 | frontend.resources.limits.cpu | string | `"200m"` |  |
 | frontend.resources.limits.memory | string | `"256Mi"` |  |
 | frontend.resources.requests.cpu | string | `"100m"` |  |
 | frontend.resources.requests.memory | string | `"128Mi"` |  |
-| frontend.securityContext | object | `{}` | Container-level security context. |
+| frontend.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | Container-level security context. The frontend needs no writable filesystem. Merged with these defaults key by key. |
 | frontend.service.port | int | `3000` |  |
 | frontend.service.type | string | `"ClusterIP"` |  |
 | fullnameOverride | string | `""` | String to fully override the chart's full name |

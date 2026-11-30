@@ -39,15 +39,18 @@ tests:
           path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
           value: true
 
-  - it: lets an explicit setting replace the backend defaults
+  - it: lets an explicit setting override the backend defaults
     template: backend/statefulset.yaml
     set:
       backend.podSecurityContext:
         runAsUser: 2000
         fsGroup: 2000
     asserts:
+      # Only these two are asserted: where values.yaml carries the defaults, Helm merges an override key by key, so the
+      # other defaults stay; where it does not (an older values file), the override stands alone. Either way these hold.
       - equal:
-          path: spec.template.spec.securityContext
-          value:
-            runAsUser: 2000
-            fsGroup: 2000
+          path: spec.template.spec.securityContext.runAsUser
+          value: 2000
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 2000
