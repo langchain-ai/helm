@@ -1,7 +1,12 @@
 {{- if .Values.config.auth.enabled }}
 {{- $ns := .Values.namespace | default .Release.Namespace }}
 {{- $authSecret := lookup "v1" "Secret" $ns (include "missionControl.authSecretName" .) }}
-{{- if not $authSecret }}
+{{- if and (not $authSecret) (eq (include "missionControl.strict" .) "true") }}
+
+Sign-in is on but this install is read-only, so Mission Control cannot create its
+own login. Create the "{{ include "missionControl.authSecretName" . }}" Secret in the "{{ $ns }}" namespace
+first (keys: {{ .Values.config.auth.usernameKey | default "username" }}, {{ .Values.config.auth.passwordKey | default "password" }}), then restart the backend.
+{{- else if not $authSecret }}
 {{- $setupTokenName := include "missionControl.setupTokenSecretName" . }}
 ╔══════════════════════════════════════════════════════════╗
 ║         MISSION CONTROL - FIRST-RUN SETUP TOKEN          ║
@@ -17,4 +22,21 @@
     -o jsonpath='{.data.token}' | base64 -d && echo
 
 {{- end }}
+{{- end }}
+{{- $mode := include "missionControl.mode" . }}
+{{- $ns := .Values.namespace | default .Release.Namespace }}
+{{- if $mode }}
+
+Mission Control mode: {{ $mode }}
+{{- if eq $mode "install" }}
+  Install mode: open Mission Control to run the guided install (license key,
+  preflight checks, configuration, deploy). LangSmith will be installed into
+  the "{{ include "missionControl.langsmithNamespace" . }}" namespace.
+{{- else }}
+  Observability mode: read-only. Nothing in the cluster can be changed from the console.
+{{- end }}
+
+  Open it with:
+
+    kubectl port-forward -n {{ $ns }} svc/{{ include "missionControl.frontendDeploymentName" . }} 3000:{{ .Values.frontend.service.port }}
 {{- end }}

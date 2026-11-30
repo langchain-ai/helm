@@ -1,10 +1,23 @@
 # mission-control
 
-![Version: 1.2.10](https://img.shields.io/badge/Version-1.2.10-informational?style=flat-square) ![AppVersion: 1.2.10](https://img.shields.io/badge/AppVersion-1.2.10-informational?style=flat-square)
+![Version: 2.0.0](https://img.shields.io/badge/Version-2.0.0-informational?style=flat-square) ![AppVersion: 2.0.0](https://img.shields.io/badge/AppVersion-2.0.0-informational?style=flat-square)
 
 Mission Control to deploy and manage Langsmith in EKS
 
 A web console that runs **inside your Kubernetes cluster** to deploy and manage LangSmith (and peer LangChain Helm releases). Access is via `kubectl port-forward`  no ingress required.
+
+## Install with the `kubectl langsmith` plugin
+
+The simplest way to install Mission Control is the `kubectl langsmith` plugin. It installs this chart and opens the console in your browser. In **install mode** (the default) the console then walks you through installing LangSmith, with no `values.yaml` to write.
+
+```bash
+brew tap langchain-ai/tap
+brew install --cask langchain-ai/tap/langsmith-mission-control
+
+kubectl langsmith install --namespace langsmith
+```
+
+Use `kubectl langsmith install --mode observability` for a read-only console that only watches an existing Helm install of LangSmith. See [`examples/install-mode.yaml`](examples/install-mode.yaml) for the same setting with Helm (`config.mode`).
 
 ## Quick start
 
@@ -73,6 +86,7 @@ The `examples/` directory contains ready-to-use values overrides for common scen
 | `examples/ingress.yaml` | Expose via ingress controller instead of port-forward |
 | `examples/persistence.yaml` | Retain diagnostic bundles across pod restarts |
 | `examples/high-availability.yaml` | Multi-replica backend with JWT signing secret |
+| `examples/install-mode.yaml` | Run the guided LangSmith install (`config.mode: install`) |
 
 Apply an example with `-f`:
 
@@ -129,12 +143,16 @@ helm install mission-control langchain/mission-control \
 | config.features.discover | bool | `true` | Namespace-scoped infrastructure discovery via the /api/discover endpoint. Adds no extra RBAC verbs; gates the endpoint at the application layer. |
 | config.features.fixIssue | bool | `true` | Fix Issue button: deletes pods stuck in CreateContainerConfigError. Grants pods:delete. |
 | config.features.valuesOverride | bool | `true` | Operator-uploaded values.yaml overrides per product (airgapped support). Adds the settings pill in the topbar and grants update/delete on the `mission-control-values-overrides` Secret. Set to false to remove the pill and 403 the /api/values-overrides/* endpoints. |
+| config.install.langsmithNamespace | string | `""` | Namespace LangSmith is installed into. Defaults to the Mission Control namespace. When it differs, the chart also creates the namespace-scoped Role and RoleBinding there. The namespace must already exist; this chart creates none. |
+| config.install.registry | string | `""` | Image registry the install flow pre-fills for LangSmith images (the Mission Control images use `images.registry`). Empty = Docker Hub. |
+| config.install.registryPullSecret | string | `""` | Name of an existing image pull Secret for that registry. |
+| config.mode | string | `""` | Run mode. Leave empty (default) for the existing behaviour, where `strictReadOnly` and `features.*` decide everything. `observability` is a read-only console, identical to `strictReadOnly: true`. `install` runs the guided install flow: `features.deploy`, `features.deployClusterScopedResources` and `features.configSave` are forced on. `install` cannot be combined with `strictReadOnly: true`. |
 | config.strictReadOnly | bool | `false` | Single switch for locked-down / GitOps installs. When true, every `config.features.*` flag below is treated as false regardless of its individual setting, so the rendered ClusterRole is reduced to its read-only base (get/list/watch on cluster resources, get/list on secrets - no create/update/delete/patch verbs anywhere) and the backend 403s every write/disclosure endpoint (deploy, contention, discover, dbTools, adopt, fixIssue, alerts, configSave, valuesOverride, chat). Replaces manually setting each `features.*` flag to false, which is easy to get wrong (e.g. forgetting `deploy`, the single largest RBAC grant). Pair with `backend.serviceAccount.create=false` (and optionally `backend.rbac.create=false`) to bring your own ServiceAccount/RBAC provisioned by your own IaC pipeline instead of this chart's release. |
 | diagnostics.persistence.accessMode | string | `"ReadWriteOnce"` |  |
 | diagnostics.persistence.enabled | bool | `false` |  |
 | diagnostics.persistence.size | string | `"1Gi"` |  |
 | diagnostics.persistence.storageClass | string | `""` | Leave empty to use the cluster default StorageClass. |
-| frontend.automountServiceAccountToken | bool | `true` | Controls whether the frontend pod automatically mounts a ServiceAccount token. |
+| frontend.automountServiceAccountToken | bool | `false` | Controls whether the frontend pod automatically mounts a ServiceAccount token. The console never calls the Kubernetes API, so the default is false. |
 | frontend.extraEnv | list | `[]` | Additional environment variables passed to the frontend container. |
 | frontend.podSecurityContext | object | `{}` | Pod-level security context. |
 | frontend.priorityClassName | string | `""` |  |
@@ -149,10 +167,10 @@ helm install mission-control langchain/mission-control \
 | fullnameOverride | string | `""` | String to fully override the chart's full name |
 | images.backendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.backendImage.repository | string | `"langchain/mission-control-backend"` |  |
-| images.backendImage.tag | string | `"latest"` | Backend image tag. Defaults to `latest`; pin to a specific release like `1.2.2` for reproducible deploys. Versioned tags are published alongside `latest` on every release. |
+| images.backendImage.tag | string | `""` | Backend image tag. Empty (default) uses the chart's `appVersion`, so the image always matches the chart. Set a tag such as `2.0.0` to pin one, or `latest` to follow the moving tag. |
 | images.frontendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.frontendImage.repository | string | `"langchain/mission-control-frontend"` |  |
-| images.frontendImage.tag | string | `"latest"` | Frontend image tag. Defaults to `latest`; pin to a specific release like `1.2.2` for reproducible deploys. Versioned tags are published alongside `latest` on every release. |
+| images.frontendImage.tag | string | `""` | Frontend image tag. Empty (default) uses the chart's `appVersion`, so the image always matches the chart. Set a tag such as `2.0.0` to pin one, or `latest` to follow the moving tag. |
 | images.imagePullSecrets | list | `[{"name":"regcred"}]` | Image pull secrets used by all components. |
 | images.registry | string | `""` | If supplied, all child <image>.repository values will be prepended with this registry name + `/` |
 | ingress.annotations | object | `{}` | Controller-specific annotations (e.g. ALB/AGIC/nginx annotations, cert ARNs). Merged with commonAnnotations; these take precedence on key conflicts. |

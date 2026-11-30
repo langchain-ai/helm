@@ -1,0 +1,49 @@
+suite: Pod and container security defaults
+templates:
+  - backend/statefulset.yaml
+  - frontend/deployment.yaml
+tests:
+  - it: runs the backend as an unprivileged user with a writable volume group and no extra privileges
+    template: backend/statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+  - it: runs the frontend as an unprivileged user on a read-only filesystem with no API token
+    template: frontend/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 65532
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: lets an explicit setting replace the backend defaults
+    template: backend/statefulset.yaml
+    set:
+      backend.podSecurityContext:
+        runAsUser: 2000
+        fsGroup: 2000
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsUser: 2000
+            fsGroup: 2000

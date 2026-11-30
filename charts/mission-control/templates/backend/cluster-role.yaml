@@ -7,7 +7,8 @@ flag was missed - the same $strict variable (computed the same way) also
 gates the MC_FEATURE_* env vars in templates/backend/statefulset.yaml, so the
 RBAC and the application-layer gate cannot drift apart.
 */}}
-{{- $strict := .Values.config.strictReadOnly | default false }}
+{{- $strict := eq (include "missionControl.strict" .) "true" }}
+{{- $features := include "missionControl.features" . | fromYaml }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -29,6 +30,7 @@ rules:
       - configmaps
       - serviceaccounts
       - persistentvolumeclaims
+      - replicationcontrollers
       - resourcequotas
       - events
       - namespaces
@@ -108,7 +110,7 @@ rules:
   # only carries the base read-only rules above plus this narrow cluster-scoped
   # opt-in. `$strict` (config.strictReadOnly) forces this off even if an
   # operator has explicitly set both deploy flags to true.
-  {{- if and .Values.config.features.deploy (default false .Values.config.features.deployClusterScopedResources) (not $strict) }}
+  {{- if and $features.deploy (default false $features.deployClusterScopedResources) (not $strict) }}
   - apiGroups: [""]
     resources: ["namespaces"]
     verbs: ["create"]
@@ -118,5 +120,17 @@ rules:
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
     verbs: ["create", "update", "patch", "delete"]
+  {{- if $features.allowRbacEscalation }}
+  # Explicit opt-in (config.features.allowRbacEscalation). Kubernetes only lets a role be created by someone who holds
+  # every permission it grants, or who has these two verbs. LangSmith Deployments install an operator ClusterRole that
+  # grants write access to pods, services, deployments and more, which Mission Control does not hold, so without this
+  # the deploy is refused with "attempting to grant RBAC permissions not currently held". These verbs let Mission
+  # Control create any ClusterRole, which is the same as being able to give itself any permission: leave this off and
+  # have an admin install the operator's RBAC instead (set operator.rbac.create: false in the LangSmith values) unless
+  # that trade is acceptable here.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    verbs: ["escalate", "bind"]
+  {{- end }}
   {{- end }}
 {{- end }}

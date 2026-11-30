@@ -26,7 +26,6 @@ spec:
         {{- . | nindent 8 }}
       {{- end }}
     spec:
-      automountServiceAccountToken: {{ .Values.frontend.automountServiceAccountToken }}
       {{- with .Values.images.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -34,24 +33,27 @@ spec:
       {{- if .Values.frontend.priorityClassName }}
       priorityClassName: {{ .Values.frontend.priorityClassName }}
       {{- end }}
-      {{- with .Values.frontend.podSecurityContext }}
+      {{- /* The console never talks to the Kubernetes API, so by default it gets no ServiceAccount token.
+             Set frontend.automountServiceAccountToken: true to mount one. */}}
+      automountServiceAccountToken: {{ ternary .Values.frontend.automountServiceAccountToken false (kindIs "bool" .Values.frontend.automountServiceAccountToken) }}
+      {{- /* Safe defaults for the non-root image; set frontend.podSecurityContext / securityContext to override. */}}
       securityContext:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- toYaml (.Values.frontend.podSecurityContext | default (dict "runAsNonRoot" true "runAsUser" 65532 "runAsGroup" 65532 "seccompProfile" (dict "type" "RuntimeDefault"))) | nindent 8 }}
       containers:
         - name: frontend
           image: {{ include "missionControl.image" (dict "Values" .Values "Chart" .Chart "component" "frontendImage") }}
           imagePullPolicy: {{ .Values.images.frontendImage.pullPolicy }}
           ports:
             - containerPort: 3000
-          {{- with .Values.frontend.securityContext }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.frontend.extraEnv }}
+            {{- toYaml (.Values.frontend.securityContext | default (dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")))) | nindent 12 }}
+          {{- /* The console proxies /api/* to the backend Service, whose name follows the release name. */}}
           env:
+            - name: MC_BACKEND_URL
+              value: {{ printf "http://%s:%v" (include "missionControl.backendWorkloadName" .) .Values.backend.service.port | quote }}
+            {{- with .Values.frontend.extraEnv }}
             {{- toYaml . | nindent 12 }}
-          {{- end }}
+            {{- end }}
           {{- with .Values.frontend.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
