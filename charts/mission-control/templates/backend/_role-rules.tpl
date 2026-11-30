@@ -81,6 +81,11 @@ the app-layer features.require() gate the backend enforces can never drift apart
     verbs: ["delete"]
     resourceNames:
       - {{ include "missionControl.setupTokenSecretName" . }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["patch"]
+    resourceNames:
+      - {{ include "missionControl.revokedSessionsSecretName" . }}
   - apiGroups: ["apps"]
     resources: ["statefulsets"]
     verbs: ["patch"]

@@ -105,6 +105,17 @@ spec:
                   name: {{ include "missionControl.authSecretName" . }}
                   key: {{ .Values.config.auth.jwtSecretKey }}
                   optional: true
+            {{- else if .Values.config.auth.enabled }}
+            - name: BASIC_AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "missionControl.jwtSecretName" . }}
+                  key: secret
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.auth.enabled }}
+            - name: MC_REVOKED_SESSIONS_SECRET
+              value: {{ include "missionControl.revokedSessionsSecretName" . | quote }}
             {{- end }}
             - name: SETUP_TOKEN
               valueFrom:

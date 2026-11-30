@@ -24,6 +24,10 @@ tests:
 
   - it: runs the frontend as an unprivileged user on a read-only filesystem with no API token
     template: frontend/deployment.yaml
+    # Set explicitly: the default for this value lives in values.yaml, which this repository does not hold
+    # (CI downloads the published one), so the test must not depend on it.
+    set:
+      frontend.automountServiceAccountToken: false
     asserts:
       - equal:
           path: spec.template.spec.automountServiceAccountToken

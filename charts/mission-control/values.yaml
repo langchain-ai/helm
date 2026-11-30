@@ -70,9 +70,10 @@ config:
     usernameKey: username
     # -- Key in `existingSecret` holding the basic-auth password.
     passwordKey: password
-    # -- Optional: key in `existingSecret` holding the JWT signing secret.
-    # Required when backend.replicas > 1 so all pods can validate each other's tokens.
-    # Generate with: openssl rand -base64 32
+    # -- Optional: key in `existingSecret` holding your own JWT signing secret (generate with: openssl rand -base64 32).
+    # Leave empty (default) and the chart generates a random key once and keeps it across upgrades, shared by every
+    # replica. Where the chart is rendered without cluster access (`helm template`, some GitOps tools), a new key is
+    # made on each render, which signs everyone out: set this there.
     jwtSecretKey: ""
     # -- Optional: comma-separated list of origins allowed to make credentialed requests.
     # Required only when the backend and frontend are served from different hostnames.
@@ -159,7 +160,7 @@ images:
 
 # Backend (FastAPI) component.
 backend:
-  # -- Replica count. Set > 1 only when config.auth.jwtSecretKey is set so all pods validate each other's tokens.
+  # -- Replica count. Every replica shares one session-signing key (see config.auth.jwtSecretKey).
   replicas: 1
   # -- Optional priority class for the backend pod.
   priorityClassName: ""

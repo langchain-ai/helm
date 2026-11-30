@@ -110,7 +110,7 @@ helm install mission-control langchain/mission-control \
 | backend.podSecurityContext | object | `{}` | Pod-level security context. |
 | backend.priorityClassName | string | `""` | Optional priority class for the backend pod. |
 | backend.rbac.create | bool | `true` | When true (default) the chart creates the ClusterRole and ClusterRoleBinding granting the backend ServiceAccount (see `serviceAccount` above) its permissions. Set to false for fully GitOps-managed RBAC: your own IaC pipeline grants the ServiceAccount named by `serviceAccount.name` the equivalent rules, reviewed and applied outside this chart's release. See templates/backend/cluster-role.yaml for the exact rule set to replicate (respects `strictReadOnly` and `config.features.*` the same way). |
-| backend.replicas | int | `1` | Replica count. Set > 1 only when config.auth.jwtSecretKey is set so all pods validate each other's tokens. |
+| backend.replicas | int | `1` | Replica count. Every replica shares one session-signing key (see config.auth.jwtSecretKey). |
 | backend.resources.limits.cpu | string | `"500m"` |  |
 | backend.resources.limits.memory | string | `"512Mi"` |  |
 | backend.resources.requests.cpu | string | `"250m"` |  |
@@ -127,7 +127,7 @@ helm install mission-control langchain/mission-control \
 | config.auth.allowedOrigins | string | `""` | Optional: comma-separated list of origins allowed to make credentialed requests. Required only when the backend and frontend are served from different hostnames. |
 | config.auth.enabled | bool | `true` |  |
 | config.auth.existingSecret | string | `"mission-control-auth"` | Pre-created Secret with username/password (and optionally JWT signing) keys. Leave as-is to use the first-run setup flow described above. Under `strictReadOnly: true` the chart never grants the backend an unscoped secrets:create verb, so this Secret must be pre-created (e.g. via your own GitOps secrets pipeline) before the first `helm install` - the first-run setup flow cannot create it for you in that mode. |
-| config.auth.jwtSecretKey | string | `""` | Optional: key in `existingSecret` holding the JWT signing secret. Required when backend.replicas > 1 so all pods can validate each other's tokens. Generate with: openssl rand -base64 32 |
+| config.auth.jwtSecretKey | string | `""` | Optional: key in `existingSecret` holding your own JWT signing secret (generate with: openssl rand -base64 32). Leave empty (default) and the chart generates a random key once and keeps it across upgrades, shared by every replica. Where the chart is rendered without cluster access (`helm template`, some GitOps tools), a new key is made on each render, which signs everyone out: set this there. |
 | config.auth.passwordKey | string | `"password"` | Key in `existingSecret` holding the basic-auth password. |
 | config.auth.usernameKey | string | `"username"` | Key in `existingSecret` holding the basic-auth username. |
 | config.discoverNamespaces | string | `""` | Extra namespaces (comma-separated) the discover feature is allowed to scan. Default scans only the chart's release namespace to prevent cross-namespace secret disclosure on shared clusters. Add namespaces only when you trust every listed namespace. Example: "langsmith,monitoring" |
