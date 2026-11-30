@@ -98,7 +98,8 @@
 {{- $volumes := concat .Values.commonVolumes .Values.platformBackend.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.platformBackend.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
 {{- $readinessProbe := .Values.platformBackend.deployment.readinessProbe }}
-{{- if or (eq (include "langsmith.trajectoryEnabled" .) "true") (and .Values.agentGateway.enabled .Values.agentGateway.embedded) }}
+{{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
+{{- /* Embedded gRPC readiness is part of the shared process's HTTP /ready endpoint. */}}
 {{- $readinessProbe = mergeOverwrite (omit (default dict $readinessProbe) "exec" "tcpSocket" "grpc" "httpGet") (dict "httpGet" (dict "path" "/ready" "port" "platform")) }}
 {{- end }}
 {{- if .Values.platformBackend.rollout.enabled }}
@@ -180,11 +181,6 @@ spec:
             - name: platform
               containerPort: {{ .Values.platformBackend.containerPort }}
               protocol: TCP
-          {{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded }}
-            - name: gateway
-              containerPort: {{ .Values.agentGateway.containerPort }}
-              protocol: TCP
-          {{- end }}
           {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
             - name: grpc
               containerPort: 8086

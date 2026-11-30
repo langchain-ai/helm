@@ -2631,11 +2631,11 @@ agentGateway:
 ```
 
 This requires a backend image with embedded gateway support. The platform-backend
-process serves gateway requests on `agentGateway.containerPort` (default `8083`),
-exposed by the platform-backend Service. Frontend `/gateway/` routes (including a
-configured base path) and internal `AGENT_GATEWAY_URL` use that Service. Gateway
-authentication and provider routing are unchanged; no gateway sidecar, Deployment,
-Service, ServiceAccount, or HPA is created.
+process mounts the gateway's router at `/gateway` on its existing port and Service
+-- no second containerPort, Service port, or listener. Frontend `/gateway/` routes
+(including a configured base path) and internal `AGENT_GATEWAY_URL` use that same
+Service. Gateway authentication and provider routing are unchanged; no gateway
+sidecar, Deployment, Service, ServiceAccount, or HPA is created.
 
 Gateway traffic shares platform-backend CPU, memory, service account, availability,
 restarts, and scaling. Increase `platformBackend.deployment.resources` for the

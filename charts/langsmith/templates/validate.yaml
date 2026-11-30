@@ -57,14 +57,6 @@ AWS Marketplace Helm template verification).
 {{- if not (kindIs "bool" .Values.agentGateway.embedded) -}}
 {{- fail "agentGateway.embedded must be a boolean." -}}
 {{- end -}}
-{{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded -}}
-{{- if or (eq (int .Values.agentGateway.containerPort) (int .Values.platformBackend.containerPort)) (eq (int .Values.agentGateway.containerPort) (int .Values.platformBackend.service.port)) -}}
-{{- fail "agentGateway.containerPort must differ from the platform backend container and service ports when embedded is enabled." -}}
-{{- end -}}
-{{- if and (eq (include "langsmith.trajectoryEnabled" .) "true") (eq (int .Values.agentGateway.containerPort) 8086) -}}
-{{- fail "agentGateway.containerPort must differ from the embedded trajectory gRPC port 8086." -}}
-{{- end -}}
-{{- end -}}
 {{- /* The proxy URL is stored in a plaintext ConfigMap, so refuse credentials even when optional validation is skipped. */ -}}
 {{- if contains "@" ((.Values.fleet.egressProxy | default dict).url | default "") -}}
 {{- fail "fleet.egressProxy.url must not contain credentials: it is stored in a ConfigMap. For a proxy that needs a password, leave it empty and set HTTPS_PROXY and NO_PROXY from a Secret in each Fleet deployment's extraEnv." -}}
