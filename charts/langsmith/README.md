@@ -167,7 +167,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 **Coordinated upgrade required:** turn it on only with a platform backend image that reviews the pod tokens of any LangSmith Deployment, not only Fleet's.
 
-It needs `config.deployment.enabled=true`, `operator.enabled=true`, `config.deployment.extraManifestsEnabled=true`, `config.hostname` and an RSA key after key 0 in `config.signingJwks`. The platform backend needs a service account of its own. Deployments must run in the release namespace: the platform backend gives no tokens to pods in other namespaces. From langgraph-api 0.19.0, an Agent Server checks its token when a run starts.
+It needs `config.deployment.enabled=true`, `operator.enabled=true`, `config.deployment.extraManifestsEnabled=true`, `config.hostname` and an RSA key after key 0 in `config.signingJwks`. The platform backend needs a service account of its own. Deployments must run in the release namespace, because the platform backend gives no tokens to pods in other namespaces. So the chart refuses `config.deployment.namespaces` entries outside it. From langgraph-api 0.19.0, an Agent Server checks its token when a run starts.
 
 ## General parameters
 

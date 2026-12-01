@@ -812,8 +812,18 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- $setting := include "langsmith.agentAccessTokenSetting" . -}}
 {{- $fleetTokens := eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" -}}
 {{- $chartManagesSecret := not (or .Values.config.existingSecretName .Values.config.disableSecretCreation) -}}
-{{- if and (eq (include "langsmith.podIdentityEnabled" .) "true") (not .Values.config.deployment.extraManifestsEnabled) -}}
+{{- if eq (include "langsmith.podIdentityEnabled" .) "true" -}}
+{{- if not .Values.config.deployment.extraManifestsEnabled -}}
 {{- fail "config.deployment.podIdentityEnabled needs config.deployment.extraManifestsEnabled: host-backend gives each deployment its service account as an extra manifest." -}}
+{{- end -}}
+{{- $releaseNamespace := .Values.namespace | default .Release.Namespace -}}
+{{- range $workspace, $namespaces := .Values.config.deployment.namespaces -}}
+{{- range $namespace := $namespaces -}}
+{{- if ne $namespace $releaseNamespace -}}
+{{- fail (printf "config.deployment.podIdentityEnabled needs LangSmith Deployments in the release namespace %q, but config.deployment.namespaces lists %q. The platform backend gives no agent tokens to pods in other namespaces." $releaseNamespace $namespace) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- if not .Values.config.hostname -}}
 {{- fail (printf "config.hostname is required when %s is true." $setting) -}}

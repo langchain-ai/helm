@@ -241,3 +241,26 @@ tests:
       fleet.apiServer.serviceAccount.create: false
     asserts:
       - notFailedTemplate: {}
+
+  - it: refuses deployment namespaces outside the release namespace
+    template: templates/validate.yaml
+    set:
+      ingress.enabled: false
+      gateway.enabled: true
+      config.deployment.namespaces:
+        00000000-0000-0000-0000-000000000001:
+          - agents-production
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs LangSmith Deployments in the release namespace \"langsmith\", but config.deployment.namespaces lists \"agents-production\". The platform backend gives no agent tokens to pods in other namespaces."
+
+  - it: accepts deployment namespaces that list only the release namespace
+    template: templates/validate.yaml
+    set:
+      ingress.enabled: false
+      gateway.enabled: true
+      config.deployment.namespaces:
+        00000000-0000-0000-0000-000000000001:
+          - langsmith
+    asserts:
+      - notFailedTemplate: {}
