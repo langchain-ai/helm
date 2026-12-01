@@ -5,6 +5,9 @@ templates:
   - sandboxes/juicefs-format-job.yaml
   - sandboxes/sandbox-host-deployment.yaml
   - sandboxes/sandbox-host-service-account.yaml
+set:
+  # validate.yaml requires a blob storage bucket as of v0.18.
+  config.blobStorage.bucketName: "langsmith-test"
 tests:
   - it: should not render JuiceFS resources when sandboxes are disabled
     set:
@@ -482,6 +485,33 @@ tests:
       - lengthEqual:
           path: spec.template.spec.volumes
           count: 1
+
+  - it: should add extra volumes to the formatter Job
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.juicefsFormatJob.volumes:
+        - name: juicefs-redis-ca
+          secret:
+            secretName: juicefs-redis-ca
+      sandboxes.juicefsFormatJob.volumeMounts:
+        - name: juicefs-redis-ca
+          mountPath: /etc/juicefs-redis-ca
+          readOnly: true
+    template: sandboxes/juicefs-format-job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: juicefs-redis-ca
+            secret:
+              secretName: juicefs-redis-ca
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: juicefs-redis-ca
+            mountPath: /etc/juicefs-redis-ca
+            readOnly: true
 
   - it: should not set the JuiceFS Redis IAM auth provider env by default
     values:
