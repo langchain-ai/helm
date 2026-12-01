@@ -1,0 +1,51 @@
+suite: pod identity for LangSmith Deployments
+release:
+  name: ls
+  namespace: langsmith
+set:
+  insights.enabled: false
+  polly.enabled: false
+  config.langsmithLicenseKey: "lic"
+  config.apiKeySalt: "salt"
+  config.oauth.enabled: true
+  config.authType: "oauth"
+  config.hostname: "langsmith.example.com"
+  config.signingJwks: '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"langsmith","d":"private"},{"kty":"RSA","kid":"agent","d":"private"}]}'
+  ingress.enabled: true
+  config.deployment.enabled: true
+  config.deployment.extraManifestsEnabled: true
+  config.deployment.podIdentityEnabled: true
+tests:
+  - it: tells host-backend to give deployments pod identity
+    template: templates/config-map.yaml
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "true"
+
+  - it: is off by default
+    template: templates/config-map.yaml
+    set:
+      config.deployment.podIdentityEnabled: false
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "false"
+
+  - it: stays off when LangSmith Deployments are off
+    template: templates/config-map.yaml
+    set:
+      config.deployment.enabled: false
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "false"
+
+  - it: stays off without the operator
+    template: templates/config-map.yaml
+    set:
+      operator.enabled: false
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "false"

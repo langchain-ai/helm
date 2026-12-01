@@ -177,6 +177,7 @@ data:
   HOST_DEPLOYMENT_NAMESPACES: {{ toJson .Values.config.deployment.namespaces | quote }}
   {{- end }}
   LGP_EXTRA_MANIFESTS_ENABLED: {{ and .Values.config.deployment.enabled .Values.operator.enabled .Values.config.deployment.extraManifestsEnabled | toString | quote }}
+  LSD_POD_IDENTITY_ENABLED: {{ include "langsmith.podIdentityEnabled" . | quote }}
   {{- if .Values.polly.enabled }}
   SELF_HOSTED_POLLY_ENABLED: "true"
   {{- end }}

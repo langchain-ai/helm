@@ -1623,6 +1623,22 @@ Extra env vars for fleet api-server and queue pods.
 {{- and .Values.fleet.enabled .Values.fleet.agentAccessToken.enabled -}}
 {{- end -}}
 
+{{- define "langsmith.podIdentityEnabled" -}}
+{{- and .Values.config.deployment.enabled .Values.operator.enabled .Values.config.deployment.podIdentityEnabled -}}
+{{- end -}}
+
+{{- define "langsmith.agentAccessTokenEnabled" -}}
+{{- or (eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true") (eq (include "langsmith.podIdentityEnabled" .) "true") -}}
+{{- end -}}
+
+{{- define "langsmith.agentAccessTokenSetting" -}}
+{{- if eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" -}}
+fleet.agentAccessToken.enabled
+{{- else -}}
+config.deployment.podIdentityEnabled
+{{- end -}}
+{{- end -}}
+
 {{- define "langsmith.fleet.validateSigningJwks" -}}
 {{- $keys := (fromJson (. | default "{}")).keys -}}
 {{- if not (and (kindIs "slice" $keys) $keys) -}}
