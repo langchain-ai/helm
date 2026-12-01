@@ -158,6 +158,14 @@ Systems that check the tokens, such as an egress gateway, fetch the public keys 
 
 To rotate the RSA key, append the new key after the old one and upgrade: it is published but does not sign yet. Once the systems that check the tokens have fetched it, move it before the old one and upgrade again; the first RSA key after key 0 signs. Remove the old key once the last tokens it signed have expired; tokens last 5 minutes. With the chart's managed Secret, an upgrade restarts the platform backend. With your own Secret, restart it yourself (`kubectl rollout restart`).
 
+## Pod identity for LangSmith Deployments
+
+`config.deployment.podIdentityEnabled` defaults to `false`. Set it to `true` to give each standalone LangSmith Deployment its own service account and pod token. The platform backend checks the pod token with the Kubernetes TokenReview API and trades it for short-lived agent access tokens.
+
+**Coordinated upgrade required:** turn it on only with a platform backend image that reviews the pod tokens of any LangSmith Deployment, not only Fleet's.
+
+It needs `config.deployment.enabled=true`, `operator.enabled=true`, `config.deployment.extraManifestsEnabled=true`, `config.hostname` and an RSA key after key 0 in `config.signingJwks`. The platform backend needs a service account of its own. Deployments must run in the release namespace: the platform backend gives no tokens to pods in other namespaces. From langgraph-api 0.19.0, an Agent Server checks its token when a run starts.
+
 ## General parameters
 
 | Key | Type | Default | Description |
