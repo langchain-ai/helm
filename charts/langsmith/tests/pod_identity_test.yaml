@@ -49,3 +49,139 @@ tests:
       - equal:
           path: data.LSD_POD_IDENTITY_ENABLED
           value: "false"
+
+  - it: turns on agent tokens and pod token review without Fleet
+    template: templates/platform-backend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_POD_TOKEN_REVIEW_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGED_TOOLS_ENDPOINT
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_FLEET_DEPLOYMENT_IDS
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_FLEET_SERVICE_ACCOUNTS
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_FLEET_WORKLOADS
+          any: true
+
+  - it: adds no agent token settings by default
+    template: templates/platform-backend/deployment.yaml
+    set:
+      config.deployment.podIdentityEnabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+          any: true
+
+  - it: renders the pod token review RBAC
+    template: templates/platform-backend/rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - pods
+              verbs:
+                - get
+            - apiGroups:
+                - apps
+              resources:
+                - replicasets
+                - deployments
+              verbs:
+                - get
+        documentIndex: 2
+
+  - it: renders no RBAC by default
+    template: templates/platform-backend/rbac.yaml
+    set:
+      config.deployment.podIdentityEnabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no RBAC when platformBackend.rbac.create is false
+    template: templates/platform-backend/rbac.yaml
+    set:
+      platformBackend.rbac.create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps the token settings when platformBackend.rbac.create is false
+    template: templates/platform-backend/deployment.yaml
+    set:
+      platformBackend.rbac.create: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_POD_TOKEN_REVIEW_ENABLED
+            value: "true"
+
+  - it: renders each shared variable once with Fleet on too
+    template: templates/platform-backend/deployment.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_POD_TOKEN_REVIEW_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGED_TOOLS_ENDPOINT
+          any: true
+          count: 1
+
+  - it: renders the RBAC once with Fleet on too
+    template: templates/platform-backend/rbac.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 4

@@ -3394,7 +3394,7 @@ platformBackend:
     annotations: {}
     automountServiceAccountToken: true
   rbac:
-    # -- Create the RBAC that lets platform-backend check Fleet's pod tokens: a ClusterRole and ClusterRoleBinding to create TokenReviews and read the cluster's service account keys, and a Role and RoleBinding to read pods, ReplicaSets and Deployments in the release namespace. Used only with `fleet.agentAccessToken.enabled`. Set to false to grant that access yourself.
+    # -- Create the RBAC that lets platform-backend check pod tokens: a ClusterRole and ClusterRoleBinding to create TokenReviews and read the cluster's service account keys, and a Role and RoleBinding to read pods, ReplicaSets and Deployments in the release namespace. Used with `fleet.agentAccessToken.enabled` or `config.deployment.podIdentityEnabled`. Set to false to grant that access yourself.
     create: true
     labels: {}
     annotations: {}
