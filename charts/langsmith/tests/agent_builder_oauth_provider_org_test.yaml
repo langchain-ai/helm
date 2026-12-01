@@ -1,0 +1,52 @@
+suite: agent builder oauth provider org env
+templates:
+  - templates/backend/deployment.yaml
+  - templates/host-backend/deployment.yaml
+  - templates/config-map.yaml
+  - templates/frontend/config-map.yaml
+  - templates/secrets.yaml
+  - templates/redis/secrets.yaml
+  - templates/postgres/secrets.yaml
+  - templates/clickhouse/secrets.yaml
+tests:
+  - it: should pass the provider org to the backend and host backend
+    templates:
+      - templates/backend/deployment.yaml
+      - templates/host-backend/deployment.yaml
+    set:
+      config.deployment.enabled: true
+      config.agentBuilder.enabled: true
+      config.agentBuilder.encryptionKey: test-key
+      config.agentBuilder.oauthProviderOrgId: 11111111-2222-3333-4444-555555555555
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
+            value: 11111111-2222-3333-4444-555555555555
+
+  - it: should fall back to the fleet provider org
+    templates:
+      - templates/backend/deployment.yaml
+      - templates/host-backend/deployment.yaml
+    set:
+      config.deployment.enabled: true
+      fleet.enabled: true
+      fleet.oauth.providerOrgId: 66666666-7777-8888-9999-000000000000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
+            value: 66666666-7777-8888-9999-000000000000
+
+  - it: should omit the provider org when agent builder and fleet are disabled
+    template: templates/backend/deployment.yaml
+    set:
+      config.agentBuilder.oauthProviderOrgId: 11111111-2222-3333-4444-555555555555
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
+            value: 11111111-2222-3333-4444-555555555555
