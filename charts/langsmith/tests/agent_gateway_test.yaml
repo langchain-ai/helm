@@ -97,7 +97,7 @@ tests:
     asserts:
       - equal:
           path: data.AGENT_GATEWAY_URL
-          value: http://RELEASE-NAME-langsmith-platform-backend.NAMESPACE.svc.cluster.local:1986
+          value: http://RELEASE-NAME-langsmith-platform-backend.NAMESPACE.svc.cluster.local:1986/gateway/
       - equal:
           path: data.DEFAULT_ORG_FEATURE_LLM_GATEWAY_ENABLED
           value: "true"
@@ -201,7 +201,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'location /gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986;'
+          pattern: 'location /gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986/gateway/;'
       - notMatchRegex:
           path: data["nginx.conf"]
           pattern: 'location /gateway/ \{\s*rewrite'
@@ -218,7 +218,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'location /smith/gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986;'
+          pattern: 'location /smith/gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986/gateway/;'
       - notMatchRegex:
           path: data["nginx.conf"]
           pattern: 'location /smith/gateway/ \{\s*rewrite'
@@ -247,7 +247,7 @@ tests:
     asserts:
       - equal:
           path: data.AGENT_GATEWAY_URL
-          value: http://RELEASE-NAME-langsmith-platform-backend.custom.svc.example.local:1986
+          value: http://RELEASE-NAME-langsmith-platform-backend.custom.svc.example.local:1986/gateway/
 
   - it: enables the LLM gateway feature when the agent gateway is enabled
     template: templates/config-map.yaml
