@@ -43,6 +43,8 @@ tests:
 
   - it: turns on agent tokens and pod token review without Fleet
     template: templates/platform-backend/deployment.yaml
+    set:
+      fleet.agentAccessToken.egressAudience: "https://egress.example.com"
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -73,6 +75,11 @@ tests:
           path: spec.template.spec.containers[0].env
           content:
             name: AGENT_ACCESS_TOKEN_FLEET_WORKLOADS
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_EGRESS_AUDIENCES
           any: true
 
   - it: renders the pod token review RBAC
@@ -272,3 +279,25 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "config.deployment.podIdentityEnabled must be a boolean. Do not quote true or false."
+
+  - it: keeps Fleet's signing key message with Fleet tokens on too
+    template: templates/validate.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+      config.signingJwks: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "fleet.agentAccessToken.enabled needs config.signingJwks: a JSON Web Key Set with an Ed25519 key 0 and an RSA key after it. With config.existingSecretName or config.disableSecretCreation, put it in your Secret under langsmith_signing_jwks instead."
+
+  - it: keeps Fleet's automount message with Fleet tokens on too
+    template: templates/validate.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+      platformBackend.serviceAccount.automountServiceAccountToken: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "fleet.agentAccessToken.enabled requires platformBackend.serviceAccount.automountServiceAccountToken to be true: platform-backend calls the Kubernetes API to check Fleet's pod tokens."
