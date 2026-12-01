@@ -808,16 +808,22 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- fail (printf "%s.autoscaling.enabled is deprecated. Please use %s.autoscaling.hpa.enabled and/or %s.autoscaling.keda.enabled instead." $serviceName $serviceName $serviceName) -}}
 {{- end -}}
 {{- end -}}
-{{- if eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" -}}
+{{- if eq (include "langsmith.agentAccessTokenEnabled" .) "true" -}}
+{{- $setting := include "langsmith.agentAccessTokenSetting" . -}}
+{{- $fleetTokens := eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" -}}
 {{- $chartManagesSecret := not (or .Values.config.existingSecretName .Values.config.disableSecretCreation) -}}
+{{- if and (eq (include "langsmith.podIdentityEnabled" .) "true") (not .Values.config.deployment.extraManifestsEnabled) -}}
+{{- fail "config.deployment.podIdentityEnabled needs config.deployment.extraManifestsEnabled: host-backend gives each deployment its service account as an extra manifest." -}}
+{{- end -}}
 {{- if not .Values.config.hostname -}}
-{{- fail "config.hostname is required when fleet.agentAccessToken.enabled is true." -}}
+{{- fail (printf "config.hostname is required when %s is true." $setting) -}}
 {{- end -}}
 {{- if $chartManagesSecret -}}
-{{- include "langsmith.fleet.validateSigningJwks" .Values.config.signingJwks -}}
+{{- include "langsmith.agentAccessToken.validateSigningJwks" (dict "jwks" .Values.config.signingJwks "setting" $setting) -}}
 {{- else if .Values.config.signingJwks -}}
 {{- fail "config.signingJwks cannot be used with config.existingSecretName or config.disableSecretCreation. Put the key set in your Secret under langsmith_signing_jwks instead." -}}
 {{- end -}}
+{{- if $fleetTokens -}}
 {{- $componentOf := dict -}}
 {{- range $component, $name := include "langsmith.fleet.serviceAccountNames" . | fromYaml -}}
 {{- if eq $name "default" -}}
@@ -828,11 +834,12 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- end -}}
 {{- $_ := set $componentOf $name $component -}}
 {{- end -}}
+{{- end -}}
 {{- if and .Values.platformBackend.rbac.create (eq (include "platformBackend.serviceAccountName" .) "default") -}}
-{{- fail "fleet.agentAccessToken.enabled needs a service account of its own for platform-backend, because the chart grants it cluster access to review pod tokens. Set platformBackend.serviceAccount.create to true, set platformBackend.serviceAccount.name, or set platformBackend.rbac.create to false and grant that access yourself." -}}
+{{- fail (printf "%s needs a service account of its own for platform-backend, because the chart grants it cluster access to review pod tokens. Set platformBackend.serviceAccount.create to true, set platformBackend.serviceAccount.name, or set platformBackend.rbac.create to false and grant that access yourself." $setting) -}}
 {{- end -}}
 {{- if not .Values.platformBackend.serviceAccount.automountServiceAccountToken -}}
-{{- fail "fleet.agentAccessToken.enabled requires platformBackend.serviceAccount.automountServiceAccountToken to be true: platform-backend calls the Kubernetes API to check Fleet's pod tokens." -}}
+{{- fail (printf "%s requires platformBackend.serviceAccount.automountServiceAccountToken to be true: platform-backend calls the Kubernetes API to check %s pod tokens." $setting (ternary "Fleet's" "deployments'" $fleetTokens)) -}}
 {{- end -}}
 {{- end -}}
 

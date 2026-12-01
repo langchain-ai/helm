@@ -185,3 +185,87 @@ tests:
     asserts:
       - hasDocuments:
           count: 4
+
+  - it: requires extra manifests
+    template: templates/validate.yaml
+    set:
+      config.deployment.extraManifestsEnabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs config.deployment.extraManifestsEnabled: host-backend gives each deployment its service account as an extra manifest."
+
+  - it: requires config.hostname
+    template: templates/validate.yaml
+    set:
+      config.hostname: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.hostname is required when LangSmith Deployments is enabled."
+
+  - it: requires config.signingJwks
+    template: templates/validate.yaml
+    set:
+      config.signingJwks: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs config.signingJwks: a JSON Web Key Set with an Ed25519 key 0 and an RSA key after it. With config.existingSecretName or config.disableSecretCreation, put it in your Secret under langsmith_signing_jwks instead."
+
+  - it: requires an RSA key after key 0
+    template: templates/validate.yaml
+    set:
+      config.signingJwks: '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"langsmith","d":"private"}]}'
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs an RSA key after key 0 in config.signingJwks: the first one signs agent access tokens."
+
+  - it: requires platform-backend's own service account
+    template: templates/validate.yaml
+    set:
+      platformBackend.serviceAccount.create: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs a service account of its own for platform-backend, because the chart grants it cluster access to review pod tokens. Set platformBackend.serviceAccount.create to true, set platformBackend.serviceAccount.name, or set platformBackend.rbac.create to false and grant that access yourself."
+
+  - it: requires the token automount
+    template: templates/validate.yaml
+    set:
+      platformBackend.serviceAccount.automountServiceAccountToken: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled requires platformBackend.serviceAccount.automountServiceAccountToken to be true: platform-backend calls the Kubernetes API to check deployments' pod tokens."
+
+  - it: accepts the base settings
+    template: templates/validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts pod identity with an existing Secret
+    template: templates/validate.yaml
+    set:
+      config.existingSecretName: s
+      config.signingJwks: ""
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: skips the service account check when platformBackend.rbac.create is false
+    template: templates/validate.yaml
+    set:
+      platformBackend.rbac.create: false
+      platformBackend.serviceAccount.create: false
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: checks nothing when LangSmith Deployments are off
+    template: templates/validate.yaml
+    set:
+      config.deployment.enabled: false
+      config.deployment.extraManifestsEnabled: false
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not check Fleet's service accounts
+    template: templates/validate.yaml
+    set:
+      fleet.apiServer.serviceAccount.create: false
+    asserts:
+      - notFailedTemplate: {}
