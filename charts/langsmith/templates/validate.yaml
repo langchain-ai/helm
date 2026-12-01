@@ -35,6 +35,9 @@ AWS Marketplace Helm template verification).
 {{- if not (kindIs "bool" .Values.smithdb.recoveryStrategy.enabled) -}}
 {{- fail "smithdb.recoveryStrategy.enabled must be a boolean. Do not quote true or false." -}}
 {{- end -}}
+{{- if not (kindIs "bool" .Values.config.deployment.podIdentityEnabled) -}}
+{{- fail "config.deployment.podIdentityEnabled must be a boolean. Do not quote true or false." -}}
+{{- end -}}
 {{- if not (has .Values.smithdb.resourceTier (list "small" "medium" "large")) -}}
 {{- fail "smithdb.resourceTier must be one of: small, medium, large." -}}
 {{- end -}}

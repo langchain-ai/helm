@@ -264,3 +264,11 @@ tests:
           - langsmith
     asserts:
       - notFailedTemplate: {}
+
+  - it: refuses a quoted podIdentityEnabled
+    template: templates/validate.yaml
+    set:
+      config.deployment.podIdentityEnabled: "true"
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled must be a boolean. Do not quote true or false."
