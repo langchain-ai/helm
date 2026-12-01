@@ -1631,11 +1631,13 @@ Extra env vars for fleet api-server and queue pods.
 {{- or (eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true") (eq (include "langsmith.podIdentityEnabled" .) "true") -}}
 {{- end -}}
 
-{{- define "langsmith.agentAccessTokenSetting" -}}
+{{- define "langsmith.agentAccessTokenSwitch" -}}
 {{- if eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" -}}
-fleet.agentAccessToken.enabled
+name: fleet.agentAccessToken.enabled
+pods: "Fleet's"
 {{- else -}}
-config.deployment.podIdentityEnabled
+name: config.deployment.podIdentityEnabled
+pods: "deployments'"
 {{- end -}}
 {{- end -}}
 
