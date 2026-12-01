@@ -1,0 +1,38 @@
+suite: pod identity for LangSmith Deployments, chart default
+release:
+  name: ls
+  namespace: langsmith
+set:
+  insights.enabled: false
+  polly.enabled: false
+  config.langsmithLicenseKey: "lic"
+  config.apiKeySalt: "salt"
+  config.oauth.enabled: true
+  config.authType: "oauth"
+  config.hostname: "langsmith.example.com"
+  config.signingJwks: '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"langsmith","d":"private"},{"kty":"RSA","kid":"agent","d":"private"}]}'
+  ingress.enabled: true
+  config.deployment.enabled: true
+  config.deployment.extraManifestsEnabled: true
+tests:
+  - it: leaves pod identity off by default
+    template: templates/config-map.yaml
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "false"
+
+  - it: adds no agent token settings by default
+    template: templates/platform-backend/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+          any: true
+
+  - it: renders no pod token RBAC by default
+    template: templates/platform-backend/rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

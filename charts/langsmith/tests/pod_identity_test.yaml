@@ -23,15 +23,6 @@ tests:
           path: data.LSD_POD_IDENTITY_ENABLED
           value: "true"
 
-  - it: is off by default
-    template: templates/config-map.yaml
-    set:
-      config.deployment.podIdentityEnabled: false
-    asserts:
-      - equal:
-          path: data.LSD_POD_IDENTITY_ENABLED
-          value: "false"
-
   - it: stays off when LangSmith Deployments are off
     template: templates/config-map.yaml
     set:
@@ -84,17 +75,6 @@ tests:
             name: AGENT_ACCESS_TOKEN_FLEET_WORKLOADS
           any: true
 
-  - it: adds no agent token settings by default
-    template: templates/platform-backend/deployment.yaml
-    set:
-      config.deployment.podIdentityEnabled: false
-    asserts:
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: AGENT_ACCESS_TOKEN_ENABLED
-          any: true
-
   - it: renders the pod token review RBAC
     template: templates/platform-backend/rbac.yaml
     asserts:
@@ -117,14 +97,6 @@ tests:
               verbs:
                 - get
         documentIndex: 2
-
-  - it: renders no RBAC by default
-    template: templates/platform-backend/rbac.yaml
-    set:
-      config.deployment.podIdentityEnabled: false
-    asserts:
-      - hasDocuments:
-          count: 0
 
   - it: renders no RBAC when platformBackend.rbac.create is false
     template: templates/platform-backend/rbac.yaml
