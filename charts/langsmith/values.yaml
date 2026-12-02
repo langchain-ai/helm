@@ -166,6 +166,8 @@ istioGateway:
 # -- LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart.
 sandboxes:
   enabled: false
+  # -- Show sandboxes in the LangSmith UI (SANDBOX_FRONTEND_ENABLED). Set false to hide them while the Sandbox API keeps running, for example while sandbox-host is scaled to zero.
+  frontendEnabled: true
   external:
     # -- If enabled, the sandbox runtime is installed outside this release with the langsmith-sandbox chart, usually in a dedicated cluster, and this release deploys no sandbox-host. It keeps the Sandbox API and control plane. The external runtime must be the langsmith-sandbox chart on this chart's appVersion; other runtimes are not supported.
     enabled: false

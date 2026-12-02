@@ -211,6 +211,34 @@ tests:
       - failedTemplate:
           errorMessage: "sandboxes.juicefs.redis.iamAuthProvider has no effect when sandboxes.external.enabled is true. Set juicefs.redis.iamAuthProvider in the langsmith-sandbox chart instead."
 
+  - it: should hide the sandbox UI when frontendEnabled is false
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.frontendEnabled: false
+    template: platform-backend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_FRONTEND_ENABLED
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_FEATURE_ENABLED
+            value: "true"
+
+  - it: should reject a quoted frontendEnabled
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.frontendEnabled: "false"
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxes.frontendEnabled must be a boolean. Do not quote true or false."
+
   - it: should wire platform backend sandbox environment when enabled
     values:
       - ./values/sandboxes-enabled.yaml
