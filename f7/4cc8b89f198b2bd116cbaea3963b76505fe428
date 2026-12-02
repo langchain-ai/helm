@@ -1,0 +1,19 @@
+charts/mission-control/templates/backend/cluster-role.yaml
+  s_062742f255b74a::t_b3b4275a2daa19 89-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f74cc8b89f198b2bd116cbaea3963b76505fe428",
+  "prompts": {},
+  "sessions": {
+    "s_062742f255b74a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_062742f255b74a",
+        "model": "unknown"
+      },
+      "human_author": "gdibben <gethin.dibben@langchain.dev>"
+    }
+  }
+}
