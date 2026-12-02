@@ -173,6 +173,15 @@ tests:
       - failedTemplate:
           errorMessage: "config.deployment.podIdentityEnabled needs config.deployment.extraManifestsEnabled: host-backend gives each deployment its service account as an extra manifest."
 
+  - it: refuses pod identity with the frontend off
+    template: templates/validate.yaml
+    set:
+      frontend.enabled: false
+      ingress.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs frontend.enabled: LangSmith Deployments reach Agent Auth through the frontend, which routes /api/v1/agent-auth to the platform backend."
+
   - it: requires config.hostname
     template: templates/validate.yaml
     set:

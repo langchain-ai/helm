@@ -818,6 +818,9 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- if not .Values.config.deployment.extraManifestsEnabled -}}
 {{- fail "config.deployment.podIdentityEnabled needs config.deployment.extraManifestsEnabled: host-backend gives each deployment its service account as an extra manifest." -}}
 {{- end -}}
+{{- if not .Values.frontend.enabled -}}
+{{- fail "config.deployment.podIdentityEnabled needs frontend.enabled: LangSmith Deployments reach Agent Auth through the frontend, which routes /api/v1/agent-auth to the platform backend." -}}
+{{- end -}}
 {{- $releaseNamespace := .Values.namespace | default .Release.Namespace -}}
 {{- range $namespaces := .Values.config.deployment.namespaces -}}
 {{- range $namespace := $namespaces -}}
