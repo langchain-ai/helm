@@ -27,7 +27,7 @@
 - name: CUSTOM_APPS_SERVICE_SANDBOXES_ENABLED
   value: "true"
 - name: SANDBOX_FRONTEND_ENABLED
-  value: "true"
+  value: {{ .Values.sandboxes.frontendEnabled | toString | quote }}
 - name: SANDBOX_MAX_CPU_CORES
   value: {{ .Values.sandboxes.quotas.maxCpuCores | quote }}
 - name: SANDBOX_MAX_MEMORY_GB
