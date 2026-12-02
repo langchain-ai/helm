@@ -1624,7 +1624,7 @@ Extra env vars for fleet api-server and queue pods.
 {{- end -}}
 
 {{- define "langsmith.podIdentityEnabled" -}}
-{{- and .Values.config.deployment.enabled .Values.operator.enabled .Values.config.deployment.podIdentityEnabled -}}
+{{- and .Values.config.deployment.enabled .Values.operator.enabled (.Values.config.deployment.podIdentityEnabled | default false) -}}
 {{- end -}}
 
 {{- define "langsmith.agentAccessTokenEnabled" -}}
