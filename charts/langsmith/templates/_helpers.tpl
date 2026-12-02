@@ -2169,6 +2169,12 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- end -}}
 {{- end -}}
 
+{{- define "langsmith.agentBuilderOAuthProviderOrgId" -}}
+{{- if or .Values.config.agentBuilder.enabled .Values.fleet.enabled -}}
+{{- .Values.config.agentBuilder.oauthProviderOrgId | default .Values.fleet.oauth.providerOrgId -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "agentBuilderOAuthEnvVars" -}}
 {{- $googleOAuth := .Values.config.agentBuilder.oauth.googleOAuthProvider | default .Values.fleet.oauth.googleOAuthProvider }}
 {{- $slackOAuth := .Values.config.agentBuilder.oauth.slackOAuthProvider | default .Values.fleet.oauth.slackOAuthProvider }}
