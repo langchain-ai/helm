@@ -306,6 +306,10 @@ Template containing common environment variables that are used by several servic
 - name: LANGGRAPH_DEPLOYMENT_URL
   value: {{ $fleetApi | quote }}
 {{- end }}
+{{- if .Values.polly.enabled }}
+- name: POLLY_DEPLOYMENT_URL
+  value: {{ printf "http://%s.%s.svc.%s:%v" (include "langsmith.agentFeatures.apiServerK8sServiceName" (dict "root" . "product" "polly")) (.Values.namespace | default .Release.Namespace) .Values.clusterDomain .Values.polly.apiServer.service.httpPort | quote }}
+{{- end }}
 - name: FLEET_FEATURE_ENABLED
   value: {{ .Values.fleet.enabled | quote }}
 - name: REDIS_CLUSTER_ENABLED
