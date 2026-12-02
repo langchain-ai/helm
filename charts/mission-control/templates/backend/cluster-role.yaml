@@ -86,6 +86,11 @@ rules:
     resources: ["scaledobjects"]
     verbs: ["get", "list", "watch"]
 
+  # Karpenter's node limits: the sizing checks use them as the most the cluster can grow to.
+  - apiGroups: ["karpenter.sh"]
+    resources: ["nodepools"]
+    verbs: ["get", "list", "watch"]
+
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["httproutes"]
     verbs: ["get", "list", "watch"]
