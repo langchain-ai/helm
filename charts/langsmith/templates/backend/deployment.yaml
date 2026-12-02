@@ -9,6 +9,10 @@
 - name: MCP_SERVER_URL
   value: {{ . | quote }}
 {{- end }}
+{{- with include "langsmith.agentBuilderOAuthProviderOrgId" . }}
+- name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
+  value: {{ . | quote }}
+{{- end }}
 {{- if .Values.engine.enabled }}
 - name: ENGINE_ENABLED
   value: "true"
