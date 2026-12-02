@@ -411,3 +411,45 @@ tests:
       - notContains:
           path: rules[1].resourceNames
           content: langsmith-registry-pull
+
+  # ── manage: an existing LangSmith, the classic console under its own name ──
+  - it: manage renders exactly like the unset mode (no MC_MODE env, the classic features)
+    template: backend/statefulset.yaml
+    set:
+      config.mode: manage
+      config.auth.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "manage"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "install"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "observability"
+
+  - it: manage requires sign-in
+    template: backend/statefulset.yaml
+    set:
+      config.mode: manage
+      config.auth.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.mode=manage requires config.auth.enabled=true'
+
+  - it: manage does not render the LangSmith-namespace Role (it manages the namespace it is in)
+    template: backend/role-langsmith-namespace.yaml
+    set:
+      config.mode: manage
+      config.auth.enabled: true
+      config.install.langsmithNamespace: langsmith
+    asserts:
+      - hasDocuments:
+          count: 0

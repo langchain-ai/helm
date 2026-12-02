@@ -30,7 +30,10 @@ config:
   strictReadOnly: false
 
   # -- Run mode. Leave empty (default) for the existing behaviour, where
-  # `strictReadOnly` and `features.*` decide everything. `observability` is a
+  # `strictReadOnly` and `features.*` decide everything. `manage` (Manage existing
+  # LangSmith) is for a LangSmith that is already installed: the same console as
+  # the default, which can upgrade it, change its license key and deploy, and it
+  # requires `auth.enabled: true`. `observability` is a
   # read-only console, identical to `strictReadOnly: true`. `install` runs the
   # guided install flow: `features.deploy`, `features.deployClusterScopedResources`
   # and `features.configSave` are forced on. `install` cannot be combined with

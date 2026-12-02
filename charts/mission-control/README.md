@@ -17,7 +17,7 @@ brew install --cask langchain-ai/tap/langsmith-mission-control
 kubectl langsmith install --namespace langsmith
 ```
 
-Use `kubectl langsmith install --mode observability` for a read-only console that only watches an existing Helm install of LangSmith. See [`examples/install-mode.yaml`](examples/install-mode.yaml) for the same setting with Helm (`config.mode`).
+Use `kubectl langsmith install --mode manage` (Manage existing LangSmith) on a LangSmith that is already installed: the same console without the guided install, to upgrade it, change its license key and deploy changes. Use `kubectl langsmith install --mode observability` for a read-only console that only watches an existing Helm install of LangSmith. See [`examples/install-mode.yaml`](examples/install-mode.yaml) for the same setting with Helm (`config.mode`).
 
 ## Quick start
 
@@ -146,7 +146,7 @@ helm install mission-control langchain/mission-control \
 | config.install.langsmithNamespace | string | `""` | Namespace LangSmith is installed into. Defaults to the Mission Control namespace. When it differs, the chart also creates the namespace-scoped Role and RoleBinding there. The namespace must already exist; this chart creates none. |
 | config.install.registry | string | `""` | Image registry the install flow pre-fills for LangSmith images (the Mission Control images use `images.registry`). Empty = Docker Hub. |
 | config.install.registryPullSecret | string | `""` | Name of an existing image pull Secret for that registry. |
-| config.mode | string | `""` | Run mode. Leave empty (default) for the existing behaviour, where `strictReadOnly` and `features.*` decide everything. `observability` is a read-only console, identical to `strictReadOnly: true`. `install` runs the guided install flow: `features.deploy`, `features.deployClusterScopedResources` and `features.configSave` are forced on. `install` cannot be combined with `strictReadOnly: true`. |
+| config.mode | string | `""` | Run mode. Leave empty (default) for the existing behaviour, where `strictReadOnly` and `features.*` decide everything. `manage` (Manage existing LangSmith) is for a LangSmith that is already installed: the same console as the default, which can upgrade it, change its license key and deploy, and it requires `auth.enabled: true`. `observability` is a read-only console, identical to `strictReadOnly: true`. `install` runs the guided install flow: `features.deploy`, `features.deployClusterScopedResources` and `features.configSave` are forced on. `install` cannot be combined with `strictReadOnly: true`. |
 | config.strictReadOnly | bool | `false` | Single switch for locked-down / GitOps installs. When true, every `config.features.*` flag below is treated as false regardless of its individual setting, so the rendered ClusterRole is reduced to its read-only base (get/list/watch on cluster resources, get/list on secrets - no create/update/delete/patch verbs anywhere) and the backend 403s every write/disclosure endpoint (deploy, contention, discover, dbTools, adopt, fixIssue, alerts, configSave, valuesOverride, chat). Replaces manually setting each `features.*` flag to false, which is easy to get wrong (e.g. forgetting `deploy`, the single largest RBAC grant). Pair with `backend.serviceAccount.create=false` (and optionally `backend.rbac.create=false`) to bring your own ServiceAccount/RBAC provisioned by your own IaC pipeline instead of this chart's release. |
 | diagnostics.persistence.accessMode | string | `"ReadWriteOnce"` |  |
 | diagnostics.persistence.enabled | bool | `false` |  |

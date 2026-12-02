@@ -17,7 +17,7 @@ brew install --cask langchain-ai/tap/langsmith-mission-control
 kubectl langsmith install --namespace langsmith
 ```
 
-Use `kubectl langsmith install --mode observability` for a read-only console that only watches an existing Helm install of LangSmith. See [`examples/install-mode.yaml`](examples/install-mode.yaml) for the same setting with Helm (`config.mode`).
+Use `kubectl langsmith install --mode manage` (Manage existing LangSmith) on a LangSmith that is already installed: the same console without the guided install, to upgrade it, change its license key and deploy changes. Use `kubectl langsmith install --mode observability` for a read-only console that only watches an existing Helm install of LangSmith. See [`examples/install-mode.yaml`](examples/install-mode.yaml) for the same setting with Helm (`config.mode`).
 
 ## Quick start
 

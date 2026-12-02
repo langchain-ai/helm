@@ -236,6 +236,9 @@ mission-control-alerts-log
 config.mode selects how Mission Control runs:
   ""            (default) unchanged behaviour: config.features.* and
                 config.strictReadOnly decide everything.
+  manage        an existing LangSmith install: the same console as "" (it can upgrade, change the license
+                key and deploy), under a name that stays put when `kubectl langsmith upgrade` reads it back.
+                Every template reads it as "" through missionControl.mode, so it renders exactly like "".
   observability read-only, identical to config.strictReadOnly=true.
   install       guided install: the features the install flow needs (deploy,
                 deployClusterScopedResources, configSave) are forced on.
@@ -249,7 +252,8 @@ before these keys existed must still render.
 The mode. Whether it is a valid one, and whether it fits strictReadOnly and sign-in, is checked in templates/validate.yaml.
 */}}
 {{- define "missionControl.mode" -}}
-{{- .Values.config.mode | default "" -}}
+{{- $mode := .Values.config.mode | default "" -}}
+{{- ternary "" $mode (eq $mode "manage") -}}
 {{- end }}
 
 {{/*

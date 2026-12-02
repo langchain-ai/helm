@@ -28,8 +28,11 @@ with a Go template error before the clear message in validate.yaml was reached.
 
 {{- /* Mode: one of the three, and consistent with the other switches. */ -}}
 {{- $mode := $config.mode | default "" -}}
-{{- if not (has $mode (list "" "observability" "install")) -}}
-{{- fail (printf "config.mode must be \"\", \"observability\" or \"install\" (got %q)" $mode) -}}
+{{- if not (has $mode (list "" "manage" "observability" "install")) -}}
+{{- fail (printf "config.mode must be \"\", \"manage\", \"observability\" or \"install\" (got %q)" $mode) -}}
+{{- end -}}
+{{- if and (eq $mode "manage") (not ($auth.enabled | default false)) -}}
+{{- fail "config.mode=manage requires config.auth.enabled=true; the console can upgrade LangSmith and change its license key, so it must not be open. Set config.auth.enabled=true (kubectl langsmith install --mode manage does this for you)." -}}
 {{- end -}}
 {{- if and (eq $mode "install") ($config.strictReadOnly | default false) -}}
 {{- fail "config.mode=install cannot be combined with config.strictReadOnly=true; install mode needs write access. Use config.mode=observability for a read-only console." -}}

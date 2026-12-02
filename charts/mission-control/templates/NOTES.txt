@@ -25,6 +25,12 @@ first (keys: {{ .Values.config.auth.usernameKey | default "username" }}, {{ .Val
 {{- end }}
 {{- $mode := include "missionControl.mode" . }}
 {{- $ns := .Values.namespace | default .Release.Namespace }}
+{{- if eq (.Values.config.mode | default "") "manage" }}
+
+Mission Control mode: manage
+  Manage mode: for a LangSmith that is already installed. Open Mission Control to upgrade it,
+  change its license key, deploy configuration changes and watch its health.
+{{- end }}
 {{- if $mode }}
 
 Mission Control mode: {{ $mode }}
