@@ -91,6 +91,7 @@ config:
   langgraphListenerId: ""
   # -- SAQ queue name used by the listener. When multiple installs of this chart share one Redis instance (e.g. a managed cache with DB-count limits), set this to a unique value per install to prevent SAQ queue collisions.
   hostQueue: "host"
+  # -- Comma-separated namespaces the listener deploys into, such as `"agents"` or `"agents,team-b"`. Empty means the chart's namespace. The operator manages the same namespaces and gets a Role in each, with no cluster-wide access.
   watchNamespaces: ""
   enableLGPDeploymentHealthCheck: true
 
@@ -177,6 +178,7 @@ operator:
   name: "operator"
   enabled: true
   createCRDs: true
+  # -- Comma-separated namespaces the operator manages when `config.watchNamespaces` is empty. Empty means the chart's namespace. `config.watchNamespaces` takes precedence.
   watchNamespaces: ""
   kedaEnabled: true
   deployment:

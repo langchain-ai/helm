@@ -16,6 +16,14 @@ You can find the guide to deploy a LangGraph Dataplane [here](https://langchain-
 
 {{ template "chart.requirementsSection" . }}
 
+## Operator namespace scope
+
+The operator gets a Role and RoleBinding in each namespace it manages, and no cluster-wide access. It manages the namespaces in `config.watchNamespaces`, or in `operator.watchNamespaces` when that is empty, or else the chart's namespace. With `config.watchNamespaces` set, or with neither list set, these are the same namespaces the listener writes deployments to.
+
+Earlier chart versions gave the operator access to every namespace when both lists were empty. Before upgrading, list in `config.watchNamespaces` every namespace that has deployments, including the chart's namespace if it has any: a list replaces the chart's namespace rather than adding to it. The operator stops reconciling deployments in namespaces it does not manage. The shared Ingress lives in the chart's namespace, so include it in the list when you use the Ingress.
+
+An operator that can create Deployments in a namespace can run them as any ServiceAccount in that namespace and mount any Secret there. When the chart's namespace is one it manages, that includes the listener's ServiceAccount and the chart's Secrets. Keep privileged ServiceAccounts out of the namespaces it manages, and use admission policies to limit which ServiceAccounts and pod settings deployments can use. With `operator.rbac.create=false`, the chart still sets which namespaces the operator watches but grants no permissions, so grant them yourself in those namespaces.
+
 ## General parameters
 
 | Key | Type | Default | Description |
