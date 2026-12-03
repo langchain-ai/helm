@@ -4,7 +4,6 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
   - frontend/config-map.yaml
   - queue/deployment.yaml
   - smithdb/metrics-services.yaml
@@ -110,21 +109,3 @@ tests:
       - equal:
           path: data.ENABLE_SMITHDB_METRICS_CRON
           value: "false"
-
-  - it: should render no metrics services, endpoints, or cron when SmithDB is disabled
-    set:
-      smithdb.enabled: false
-    asserts:
-      - hasDocuments:
-          count: 0
-        template: smithdb/metrics-services.yaml
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          any: true
-          content:
-            name: SMITHDB_METRICS_ENDPOINTS
-        template: queue/deployment.yaml
-      - equal:
-          path: data.ENABLE_SMITHDB_METRICS_CRON
-          value: "false"
-        template: config-map.yaml

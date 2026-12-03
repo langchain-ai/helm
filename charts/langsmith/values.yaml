@@ -101,10 +101,6 @@ images:
     repository: "docker.io/redis"
     pullPolicy: IfNotPresent
     tag: "7"
-  clickhouseImage:
-    repository: "docker.io/clickhouse/clickhouse-server"
-    pullPolicy: Always
-    tag: "26.3.62.3"
   agentBuilderImage:
     repository: "docker.io/langchain/agent-builder-deep-agent"
     pullPolicy: IfNotPresent
@@ -1290,12 +1286,7 @@ config:
       # For production, we strongly recommend external blob storage.
       enabled: false
     engine: "S3"
-    # If you are using langsmith-managed-clickhouse, you may not want inputs to be stored in clickhouse for search.
-    # Set this as false to ensure that inputs/outputs/errors are not stored in clickhouse.
-    # 'clickhouse.external.hybrid: true' overrides this to false.
-    chSearchEnabled: true
-    # Set this to change the threshold for payloads to be stored in blob storage
-    # 'clickhouse.external.hybrid: true' overrides this to 0
+    # Minimum size of payloads stored in blob storage.
     minBlobStorageSizeKb: "20"
     # The following blob storage configuration values are for S3 and GCS and require blobStorage.engine = "S3" or "GCS"
     # If you are using workload identity, you may not need to store the credentials in the secrets.
@@ -1502,9 +1493,8 @@ aceBackend:
     automountServiceAccountToken: true
 
 smithdb:
-  # -- Deploy the in-chart SmithDB workloads.
-  # -- SmithDB is opt-in. Setup guide: https://docs.langchain.com/langsmith/self-host-smithdb. Users are encouraged to reach out to LangChain support (https://support.langchain.com/) before enabling it.
-  enabled: false
+  # -- Deploy the SmithDB workloads required for LangSmith tracing.
+  enabled: true
   # -- Per-replica CPU, memory, and cache volume size for SmithDB runtime components: small, medium, or large. See the README.
   resourceTier: "small"
   # -- SmithDB workload layout: cluster runs query, ingestion, compaction, and the cluster manager as separate workloads; unified runs them all in one `smithdb all` pod with one replica. smithdb.resourceTier sizes either layout.
@@ -1512,18 +1502,13 @@ smithdb:
   cache:
     # -- StorageClass for the generated SmithDB cache volumes. Empty uses the cluster default. A component's deployment.volumes replaces the generated volume.
     storageClassName: ""
-  # -- LangSmith configuration for SmithDB.
   langsmith:
     ingestion:
-      # -- Enables LangSmith run ingestion via SmithDB. When ClickHouse is enabled, ingestion writes to both backends. Requires smithdb.enabled.
-      enabled: false
-    migration:
-      # -- Runs the SmithDB migration phase and renders the one-shot migrate-all Job plus taskdb Postgres resources.
-      # -- Detailed migration and taskdb configuration lives under smithdb.migration.
-      enabled: false
+      # -- Enable SmithDB ingestion. Required in v0.19.
+      enabled: true
     query:
-      # -- Enables SmithDB-powered queries. Requires smithdb.enabled.
-      enabled: false
+      # -- Enable SmithDB queries. Required in v0.19.
+      enabled: true
   # -- Name segment used for SmithDB resources.
   name: "smithdb"
   # -- Shared ServiceAccount for SmithDB workloads.
@@ -1547,7 +1532,7 @@ smithdb:
     retentionWindow: "12h"
 
   config:
-    # -- Existing secret containing SmithDB metastore credentials.
+    # -- Existing secret containing external SmithDB storage credentials. Leave unset to use the in-chart PostgreSQL metastore.
     existingSecretName: ""
     metastore:
       hostSecretKey: ""
@@ -1561,6 +1546,7 @@ smithdb:
     objectStore:
       # -- Supported values: s3, gcs, azure.
       type: "s3"
+      # -- External SmithDB bucket or container. Leave unset to use the in-chart RustFS bucket.
       bucket: ""
       s3:
         # -- Defaults to the SmithDB S3 client default when empty.
@@ -2331,197 +2317,6 @@ smithdb:
       annotations: {}
     pdb: {}
 
-  migration:
-    name: "migration"
-    containerPort: 9040
-    # -- Headless Service in front of the migration Job pods, so each pod has a stable DNS record on containerPort.
-    service:
-      labels: {}
-      annotations: {}
-    # -- Optional RFC3339 start bound for migrate-all (half-open window). Empty uses end - 400 days.
-    startTime: ""
-    # -- Optional RFC3339 end bound for migrate-all (half-open window). Empty uses now.
-    endTime: ""
-    byocDestination:
-      # -- Migrate into a BYOC data plane's SmithDB. S3 settings come from the SH_TO_BYOC_S3_* commonEnv entries.
-      # The role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region.
-      # Start with a fresh taskdb when switching an existing migration to this destination.
-      # The job reads ClickHouse and writes to the data plane, so smithdb.enabled and
-      # smithdb.langsmith.ingestion.enabled can stay false on the source installation.
-      enabled: false
-      metastore:
-        # -- BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it.
-        host: ""
-        port: 5432
-        database: ""
-        # -- Database user granted rds_iam.
-        username: ""
-    job:
-      # -- Keep finished migrate-all Jobs around for seven days so operators can inspect status/logs.
-      ttlSecondsAfterFinished: 604800
-      # -- Maximum number of migration pods that run concurrently.
-      # -- Above ~20, prefer scaling TaskDB vertically (CPU/memory) rather than adding more
-      # -- migration pods.
-      parallelism: 1
-      # -- Retry failed migrate-all pods up to this many times before marking the Job failed.
-      backoffLimit: 3
-      # -- Optional hard deadline for the Job. Leave unset for long-running full migrations.
-      activeDeadlineSeconds: null
-      # -- Pause migrate-all: terminates migration pods but keeps the Job and taskdb. Set false to resume.
-      suspend: false
-      restartPolicy: Never
-      priorityClassName: ""
-      labels: {}
-      annotations: {}
-      podSecurityContext:
-        fsGroup: 1001
-      securityContext: {}
-      terminationGracePeriodSeconds: 120
-      resources:
-        requests:
-          cpu: "8"
-          memory: "32Gi"
-        limits:
-          cpu: "8"
-          memory: "32Gi"
-      # -- Runs taskdb schema migrations, then one-shot self-hosted migrate-all: discover tenants,
-      # -- register non-overlapping jobs, drain the global queue, and exit. Override for another migration mode.
-      command:
-        - "/usr/local/bin/smithdb-with-taskdb-migrations-entrypoint.sh"
-      extraEnv:
-        - name: SMITHDB_MIGRATION__MAX_CONCURRENT_FETCHES
-          value: "500"
-        - name: SMITHDB_MIGRATION__WORKER_POOL__PAGINATION_LIMIT
-          value: "25000"
-      extraContainerConfig: {}
-      sidecars: []
-      nodeSelector: {}
-      tolerations: []
-      affinity: {}
-      topologySpreadConstraints: []
-      volumes: []
-      volumeMounts:
-        - name: cache
-          mountPath: /tmp
-      initContainers: []
-    taskdb:
-      postgres:
-        # -- Enable Postgres for SmithDB migration task state. This is a separate database from
-        # -- both the main LangSmith Postgres and the SmithDB metastore.
-        enabled: true
-        # -- Maximum TaskDB connections opened by each migration pod. Sized for concurrent short
-        # -- Postgres ops, not worker count. The chart-managed Postgres server allows this many
-        # -- connections for every parallel pod plus one pod of headroom.
-        maxConnectionsPerMigrationPod: 10
-        name: "taskdb-postgres"
-        containerPort: 5433
-        # -- Credentials for the in-chart taskdb Postgres instance. Used only when external.enabled is false.
-        auth:
-          database: "smithdb_migration"
-          username: "postgres"
-          # -- Password for the chart-managed taskdb Postgres instance. Required unless existingSecretName is set.
-          password: ""
-          # -- Existing secret containing taskdb Postgres credentials. If set, the chart does not create one.
-          existingSecretName: ""
-          passwordSecretKey: "postgres_password"
-        # -- External Postgres configuration for SmithDB migration task state. Use this when taskdb
-        # -- should run outside the chart. Do not point this at the main LangSmith Postgres or
-        # -- the SmithDB metastore.
-        external:
-          enabled: false
-          host: ""
-          port: "5433"
-          database: "smithdb_migration"
-          username: "postgres"
-          password: ""
-          useSsl: false
-          # -- Cloud IAM authentication for the external taskdb: aws (RDS IAM) or azure (workload identity). Requires useSsl and connects as the migration Job's ServiceAccount identity; the password is not used.
-          iamAuthProvider: ""
-          # -- Database role to connect as when iamAuthProvider is set. Overrides username and usernameSecretKey.
-          iamUsername: ""
-          # -- Existing secret containing external taskdb Postgres connection fields. If set, the chart does not create one.
-          existingSecretName: ""
-          hostSecretKey: "postgres_host"
-          databaseSecretKey: "postgres_db"
-          usernameSecretKey: "postgres_user"
-          passwordSecretKey: "postgres_password"
-        service:
-          port: 5433
-          labels: {}
-          annotations: {}
-        # -- ServiceAccount for the in-chart taskdb Postgres pod.
-        serviceAccount:
-          create: true
-          # -- Defaults to <release>-<smithdb.name>-<smithdb.migration.taskdb.postgres.name>.
-          name: ""
-          labels: {}
-          annotations: {}
-        statefulSet:
-          # -- Controls whether the in-chart taskdb Postgres pod automatically mounts a ServiceAccount token.
-          automountServiceAccountToken: true
-          # -- Optional priority class for the in-chart SmithDB taskdb Postgres pod.
-          priorityClassName: ""
-          # -- Optional StatefulSet update strategy for the in-chart SmithDB taskdb Postgres instance.
-          updateStrategy: {}
-          labels: {}
-          annotations: {}
-          podSecurityContext: {}
-          securityContext: {}
-          terminationGracePeriodSeconds: 30
-          resources:
-            requests:
-              cpu: "2"
-              memory: "4Gi"
-            limits:
-              cpu: "4"
-              memory: "8Gi"
-          startupProbe:
-            exec:
-              command:
-                - /bin/sh
-                - -c
-                - exec pg_isready -d "$POSTGRES_DB" -U "$POSTGRES_USER"
-            failureThreshold: 6
-            periodSeconds: 10
-            timeoutSeconds: 1
-          readinessProbe:
-            exec:
-              command:
-                - /bin/sh
-                - -c
-                - exec pg_isready -d "$POSTGRES_DB" -U "$POSTGRES_USER"
-            failureThreshold: 6
-            periodSeconds: 10
-            timeoutSeconds: 1
-          livenessProbe:
-            exec:
-              command:
-                - /bin/sh
-                - -c
-                - exec pg_isready -d "$POSTGRES_DB" -U "$POSTGRES_USER"
-            failureThreshold: 6
-            periodSeconds: 10
-            timeoutSeconds: 1
-          command: []
-          extraEnv: []
-          extraContainerConfig: {}
-          sidecars: []
-          nodeSelector: {}
-          tolerations: []
-          affinity: {}
-          topologySpreadConstraints: []
-          volumes: []
-          volumeMounts: []
-          initContainers: []
-          # -- Delete the migration-scoped taskdb PVC when its StatefulSet is removed.
-          persistentVolumeClaimRetentionPolicy:
-            whenDeleted: Delete
-            whenScaled: Retain
-          persistence:
-            enabled: true
-            size: 50Gi
-            storageClassName: ""
-
   metastoreMigration:
     name: "metastore-migration"
     command:
@@ -2708,35 +2503,6 @@ backend:
     volumeMounts: []
     # You can set this to null to disable the TTL for the migrations job. Useful for some deployment setups.
     ttlSecondsAfterFinished: 600
-  clickhouseMigrations:
-    enabled: true
-    # Helpful when running using helm template to avoid the job name conflict
-    randomizeName: false
-    labels: {}
-    annotations: {}
-    podSecurityContext: {}
-    securityContext: {}
-    resources:
-      limits:
-        cpu: 1000m
-        memory: 1Gi
-      requests:
-        cpu: 200m
-        memory: 500Mi
-    command:
-      - "./ch_migration_entrypoint.sh"
-    extraContainerConfig: {}
-    extraEnv: []
-    sidecars: []
-    initContainers: []
-    nodeSelector: {}
-    tolerations: []
-    topologySpreadConstraints: []
-    affinity: {}
-    volumes: []
-    volumeMounts: []
-    # You can set this to null to disable the TTL for the migrations job. Useful for some deployment setups.
-    ttlSecondsAfterFinished: 600
   # Autoscaling configuration. Either HPA or KEDA can be enabled, not both.
   autoscaling:
     # HPA-specific configuration
@@ -2813,140 +2579,6 @@ backend:
     volumes: []
     volumeMounts: []
     ttlSecondsAfterFinished: 10
-
-clickhouse:
-  # -- Enable ClickHouse for ingestion and queries. Keep enabled when using external ClickHouse.
-  #
-  # WARNING: Disabling ClickHouse or switching to an external instance DELETES the chart-managed
-  # workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned.
-  #
-  # To move off ClickHouse, keep this enabled and first stop only its queries with
-  # CLICKHOUSE_QUERY_ENABLED=false in commonEnv. Disable it after Settings > Instance shows
-  # 7 days with no reads.
-  enabled: true
-  name: "clickhouse"
-  disableSecretCreation: false
-  config:
-    allowSimdjson: true
-    logLevel: "warning"
-  external:
-    # If enabled, use the following values to connect to an external database. This will also disable the
-    # creation of a clickhouse stateful-set and service.
-    enabled: false
-    # -- Must be set to true if using managed ClickHouse
-    hybrid: false
-    host: ""
-    hostSecretKey: "clickhouse_host"
-    port: "8123"
-    portSecretKey: "clickhouse_port"
-    nativePort: "9000"
-    nativePortSecretKey: "clickhouse_native_port"
-    user: "default"
-    userSecretKey: "clickhouse_user"
-    password: "password"
-    passwordSecretKey: "clickhouse_password"
-    database: "default"
-    databaseSecretKey: "clickhouse_db"
-    tls: false
-    tlsSecretKey: "clickhouse_tls"
-    cluster: ""
-    existingSecretName: ""
-    # mTLS client certificate configuration for ClickHouse connections. Provide a secret name to enable mTLS authentication.
-    # For server certificate validation with a custom CA, use config.customCa.secretName and config.customCa.secretKey instead.
-    clientCert:
-      secretName: ""
-      certSecretKey: "tls.crt"
-      keySecretKey: "tls.key"
-  containerHttpPort: 8123
-  containerNativePort: 9000
-  statefulSet:
-    labels: {}
-    annotations: {}
-    # -- Optional priority class for the in-chart ClickHouse pod.
-    priorityClassName: ""
-    # -- Optional StatefulSet update strategy for the in-chart ClickHouse instance.
-    # -- Leave unset to keep the Kubernetes default RollingUpdate behavior.
-    updateStrategy: {}
-    podSecurityContext: {}
-    securityContext: {}
-    lifecycle: {}
-    terminationGracePeriodSeconds: 30
-    resources:
-# For a production environment, we recommend increasing the CPU and memory limits to something like 16 cores and 64Gi.
-#      limits:
-#        cpu: 16000m
-#        memory: 64Gi
-#      requests:
-#        cpu: 8000m
-#        memory: 32Gi
-      limits:
-        cpu: 8000m
-        memory: 32Gi
-      requests:
-        cpu: 3500m
-        memory: 12Gi
-    command:
-      - "/bin/bash"
-      - "-c"
-      - "sed 's/id -g/id -gn/' /entrypoint.sh > /tmp/entrypoint.sh; exec bash /tmp/entrypoint.sh"
-    startupProbe:
-      httpGet:
-        path: /ping
-        port: 8123
-      failureThreshold: 6
-      periodSeconds: 10
-      timeoutSeconds: 1
-    readinessProbe:
-      httpGet:
-        path: /ping
-        port: 8123
-      failureThreshold: 6
-      periodSeconds: 10
-      timeoutSeconds: 1
-    livenessProbe:
-      httpGet:
-        path: /ping
-        port: 8123
-      failureThreshold: 6
-      periodSeconds: 10
-      timeoutSeconds: 1
-    extraContainerConfig: {}
-    extraEnv: []
-    sidecars: []
-    initContainers: []
-    nodeSelector: {}
-    tolerations: []
-    topologySpreadConstraints: []
-    affinity: {}
-    volumes: []
-    volumeMounts: []
-    persistentVolumeClaimRetentionPolicy: {}
-    # We recommend using a persistent volume and increasing the storage size to something like 50Gi when using in a production environment!
-    persistence:
-      enabled: true
-      size: 50Gi
-      storageClassName: ""
-  pdb:
-    enabled: false
-    minAvailable: 1
-    labels: {}
-    annotations: {}
-  service:
-    type: ClusterIP
-    httpPort: 8123
-    nativePort: 9000
-    labels: {}
-    annotations: {}
-    loadBalancerSourceRanges: []
-    loadBalancerIP: ""
-  serviceAccount:
-    create: true
-    name: ""
-    labels: {}
-    annotations: {}
-    automountServiceAccountToken: true
-  metrics:
-    port: 9363
 
 frontend:
   enabled: true

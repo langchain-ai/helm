@@ -141,7 +141,7 @@ image_map = {
     'docker.io/langchain/langsmith-playground': 'langsmith-playground',
     'docker.io/postgres': 'postgres',
     'docker.io/redis': 'redis',
-    'docker.io/clickhouse/clickhouse-server': 'clickhouse-server',
+    'docker.io/langchain/smithdb': 'smithdb',
     'docker.io/langchain/agent-builder-tool-server': 'agent-builder-tool-server',
     'docker.io/langchain/agent-builder-trigger-server': 'agent-builder-trigger-server',
     'docker.io/langchain/agent-builder-deep-agent': 'agent-builder-deep-agent',

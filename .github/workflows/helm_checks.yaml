@@ -140,7 +140,6 @@ jobs:
         run: |
           docker exec chart-testing-control-plane crictl pull docker.io/redis:7
           docker exec chart-testing-control-plane crictl pull docker.io/postgres:14.7
-          docker exec chart-testing-control-plane crictl pull docker.io/clickhouse/clickhouse-server:25.4
           docker exec chart-testing-control-plane crictl pull docker.io/mongo:7
           docker exec chart-testing-control-plane crictl pull docker.io/rustfs/rustfs:1.0.0-beta.7
           docker exec chart-testing-control-plane crictl pull docker.io/rustfs/rc:v0.1.18
@@ -241,7 +240,32 @@ jobs:
         run: |
           LANGSMITH_LICENSE_KEY="${LANGSMITH_LICENSE_KEY:-ci-test-license-key}"
           LANGGRAPH_CLOUD_LICENSE_KEY="${LANGGRAPH_CLOUD_LICENSE_KEY:-ci-test-license-key}"
-          ct install --target-branch ${{ github.base_ref || github.event.repository.default_branch }} --charts charts/${{ matrix.chart-name }} --namespace default --helm-extra-set-args "--timeout=15m --set=frontend.service.type=ClusterIP --set=config.langsmithLicenseKey=$LANGSMITH_LICENSE_KEY --set=config.langGraphCloudLicenseKey=$LANGGRAPH_CLOUD_LICENSE_KEY --set=apiServer.service.type=ClusterIP --set=studio.service.type=ClusterIP --set=redis.statefulSet.resources.requests.cpu=50m --set=redis.statefulSet.resources.requests.memory=64Mi --set=postgres.statefulSet.resources.requests.cpu=100m --set=postgres.statefulSet.resources.requests.memory=256Mi --set=clickhouse.statefulSet.resources.requests.cpu=200m --set=clickhouse.statefulSet.resources.requests.memory=512Mi"
+          smithdb_args=""
+          if [ '${{ matrix.chart-name }}' = 'langsmith' ]; then
+            cat > "$RUNNER_TEMP/smithdb-kind-values.yaml" <<'YAML'
+          smithdb:
+            topology: unified
+            unified:
+              deployment:
+                resources:
+                  requests:
+                    cpu: 250m
+                    memory: 512Mi
+                  limits:
+                    memory: 2Gi
+                volumes:
+                  - name: cache
+                    ephemeral:
+                      volumeClaimTemplate:
+                        spec:
+                          accessModes: [ReadWriteOnce]
+                          resources:
+                            requests:
+                              storage: 4Gi
+          YAML
+            smithdb_args="--values=$RUNNER_TEMP/smithdb-kind-values.yaml"
+          fi
+          ct install --target-branch ${{ github.base_ref || github.event.repository.default_branch }} --charts charts/${{ matrix.chart-name }} --namespace default --helm-extra-set-args "--timeout=15m --set=frontend.service.type=ClusterIP --set=config.langsmithLicenseKey=$LANGSMITH_LICENSE_KEY --set=config.langGraphCloudLicenseKey=$LANGGRAPH_CLOUD_LICENSE_KEY --set=apiServer.service.type=ClusterIP --set=studio.service.type=ClusterIP --set=redis.statefulSet.resources.requests.cpu=50m --set=redis.statefulSet.resources.requests.memory=64Mi --set=postgres.statefulSet.resources.requests.cpu=100m --set=postgres.statefulSet.resources.requests.memory=256Mi $smithdb_args"
 
       - name: Collect LangSmith diagnostics (pods/events/logs)
         if: always() && matrix.chart-name == 'langsmith'

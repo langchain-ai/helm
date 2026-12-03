@@ -6,7 +6,6 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
 tests:
   - it: emits no announcement variables by default
     template: frontend/deployment.yaml

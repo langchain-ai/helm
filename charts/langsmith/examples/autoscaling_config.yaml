@@ -255,15 +255,3 @@ redis:
       requests:
         cpu: 2000m
         memory: 4Gi
-
-clickhouse:
-  statefulSet:
-    resources:
-      limits:
-        cpu: 8000m
-        memory: 32Gi
-      requests:
-        cpu: 3500m
-        memory: 15Gi
-    persistence:
-      size: "500Gi"

@@ -27,11 +27,17 @@ config:
     azureStorageServiceUrlOverride: "https://your.service.override.net" # If constructing a service URL of a different format
     azureStorageContainerName: "your-container"
 
-clickhouse:
-  external:
-    enabled: true
-    # Set hybrid: true if using managed ClickHouse
-    hybrid: false
+# Configure SmithDB's object store separately. This example uses S3 with workload identity.
+smithdb:
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "arn:aws:iam::123456789000:role/smithdb-s3"
+  config:
+    objectStore:
+      type: "s3"
+      bucket: "smithdb-bucket"
+      s3:
+        region: "us-west-2"
 
 # If using IRSA (only for EKS), you can specify the service account annotations here.
 #backend:

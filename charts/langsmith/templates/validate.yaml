@@ -16,21 +16,26 @@ AWS Marketplace Helm template verification).
 ================================================================================
 */}}
 
-{{- /* Data mode flags are template predicates, so require real booleans even when optional validation is skipped. */ -}}
-{{- if not (kindIs "bool" .Values.clickhouse.enabled) -}}
-{{- fail "clickhouse.enabled must be a boolean. Do not quote true or false." -}}
+{{- range $setting := list
+  (dict "parent" .Values "key" "clickhouse" "path" "clickhouse")
+  (dict "parent" .Values.images "key" "clickhouseImage" "path" "images.clickhouseImage")
+  (dict "parent" .Values.backend "key" "clickhouseMigrations" "path" "backend.clickhouseMigrations")
+  (dict "parent" .Values.config.blobStorage "key" "chSearchEnabled" "path" "config.blobStorage.chSearchEnabled")
+  (dict "parent" .Values.smithdb "key" "migration" "path" "smithdb.migration")
+  (dict "parent" .Values.smithdb.langsmith "key" "migration" "path" "smithdb.langsmith.migration") -}}
+{{- if hasKey $setting.parent $setting.key -}}
+{{- fail (printf "%s was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading." $setting.path) -}}
 {{- end -}}
-{{- if not (kindIs "bool" .Values.smithdb.langsmith.ingestion.enabled) -}}
-{{- fail "smithdb.langsmith.ingestion.enabled must be a boolean. Do not quote true or false." -}}
 {{- end -}}
-{{- if not (kindIs "bool" .Values.smithdb.langsmith.migration.enabled) -}}
-{{- fail "smithdb.langsmith.migration.enabled must be a boolean. Do not quote true or false." -}}
+{{- include "langsmith.rejectClickHouseEnv" .Values -}}
+{{- if not (and (kindIs "bool" .Values.smithdb.enabled) .Values.smithdb.enabled) -}}
+{{- fail "smithdb.enabled must be true in v0.19." -}}
 {{- end -}}
-{{- if not (kindIs "bool" .Values.smithdb.migration.job.suspend) -}}
-{{- fail "smithdb.migration.job.suspend must be a boolean. Do not quote true or false." -}}
+{{- if not (and (kindIs "bool" .Values.smithdb.langsmith.ingestion.enabled) .Values.smithdb.langsmith.ingestion.enabled) -}}
+{{- fail "smithdb.langsmith.ingestion.enabled must be true in v0.19." -}}
 {{- end -}}
-{{- if not (kindIs "bool" .Values.smithdb.langsmith.query.enabled) -}}
-{{- fail "smithdb.langsmith.query.enabled must be a boolean. Do not quote true or false." -}}
+{{- if not (and (kindIs "bool" .Values.smithdb.langsmith.query.enabled) .Values.smithdb.langsmith.query.enabled) -}}
+{{- fail "smithdb.langsmith.query.enabled must be true in v0.19." -}}
 {{- end -}}
 {{- if not (kindIs "bool" .Values.smithdb.recoveryStrategy.enabled) -}}
 {{- fail "smithdb.recoveryStrategy.enabled must be a boolean. Do not quote true or false." -}}
@@ -133,11 +138,6 @@ AWS Marketplace Helm template verification).
 {{- fail "smithdb.langsmith.lsmBackfill.enabled is no longer supported. Remove it and follow the SmithDB migration guidance for this chart version." -}}
 {{- end -}}
 {{- end -}}
-{{- /* Moved: the SmithDB migration workload is a Job, so its pod/container tuning lives under smithdb.migration.job. */ -}}
-{{- if hasKey .Values.smithdb.migration "deployment" -}}
-{{- fail "As of v17, the migration workload is configured under smithdb.migration.job. Configuration must be moved from smithdb.migration.deployment to smithdb.migration.job." -}}
-{{- end -}}
-
 {{- /* Validate ingress configuration */ -}}
 # Fail if none of ingress, gateway, or istioGateway are enabled and LangSmith Deployment is enabled with the chart-managed frontend
 {{- if and .Values.frontend.enabled (not .Values.ingress.enabled) (not .Values.gateway.enabled) (not .Values.istioGateway.enabled) .Values.config.deployment.enabled }}
@@ -530,14 +530,6 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- fail "postgres.external.customTls must be true when postgres.external.clientCert.secretName is set." -}}
 {{- end -}}
 
-{{- /* Validate clickhouse mTLS configuration */ -}}
-{{- if and .Values.clickhouse.enabled .Values.clickhouse.external.clientCert.secretName (not .Values.clickhouse.external.existingSecretName) (not .Values.clickhouse.external.tls) -}}
-{{- fail "clickhouse.external.tls must be true when clickhouse.external.clientCert.secretName is set and the value is not being fetched from an existing secret." -}}
-{{- end -}}
-{{- if and (not .Values.clickhouse.enabled) .Values.clickhouse.external.enabled -}}
-{{- fail "clickhouse.external.enabled must be false when clickhouse.enabled is false." -}}
-{{- end -}}
-
 {{- /* Validate SmithDB configuration */ -}}
 {{- if .Values.smithdb.enabled -}}
 {{- if .Values.smithdb.commonInitContainers -}}
@@ -553,9 +545,12 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if not .Values.smithdb.config.existingSecretName -}}
-{{- fail "smithdb.config.existingSecretName is required when smithdb.enabled is true." -}}
+{{- if include "langsmith.smithdb.bundledMetastore" . -}}
+{{- $metastore := .Values.smithdb.config.metastore -}}
+{{- if or .Values.postgres.external.enabled $metastore.hostSecretKey $metastore.databaseSecretKey $metastore.usernameSecretKey $metastore.passwordSecretKey $metastore.iamUsername $metastore.iamAuthProvider $metastore.useSsl -}}
+{{- fail "smithdb.config.existingSecretName is required when not using the bundled PostgreSQL metastore." -}}
 {{- end -}}
+{{- else -}}
 {{- range $keyName := list "hostSecretKey" "databaseSecretKey" "usernameSecretKey" -}}
 {{- $keyValue := get $.Values.smithdb.config.metastore $keyName -}}
 {{- if not $keyValue -}}
@@ -569,15 +564,21 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- if and $iamAuthProvider (not .Values.smithdb.config.metastore.useSsl) -}}
 {{- fail "smithdb.config.metastore.useSsl must be true when smithdb.config.metastore.iamAuthProvider is set." -}}
 {{- end -}}
+{{- end -}}
 {{- $objectStoreType := lower .Values.smithdb.config.objectStore.type -}}
 {{- if not (or (eq $objectStoreType "s3") (eq $objectStoreType "gcs") (eq $objectStoreType "azure")) -}}
 {{- fail "smithdb.config.objectStore.type must be one of [s3, gcs, azure]." -}}
 {{- end -}}
-{{- if not .Values.smithdb.config.objectStore.bucket -}}
-{{- fail "smithdb.config.objectStore.bucket is required when smithdb.enabled is true." -}}
+{{- $s3 := .Values.smithdb.config.objectStore.s3 -}}
+{{- if and (not .Values.smithdb.config.objectStore.bucket) (or (not (include "langsmith.smithdb.bundledObjectStore" .)) $s3.endpoint $s3.region $s3.accessKeyIdSecretKey $s3.secretAccessKeySecretKey $s3.kmsEncryptionEnabled $s3.kmsKeyArn (hasKey $s3 "allowHttp")) -}}
+{{- fail "smithdb.config.objectStore.bucket is required when not using bundled RustFS for SmithDB." -}}
 {{- end -}}
 {{- if and (eq $objectStoreType "azure") (not .Values.smithdb.config.objectStore.azure.accountName) -}}
 {{- fail "smithdb.config.objectStore.azure.accountName is required when smithdb.config.objectStore.type is azure." -}}
+{{- end -}}
+{{- $store := .Values.smithdb.config.objectStore -}}
+{{- if and (not .Values.smithdb.config.existingSecretName) (or $store.s3.accessKeyIdSecretKey $store.s3.secretAccessKeySecretKey $store.azure.accessKeySecretKey) -}}
+{{- fail "smithdb.config.existingSecretName is required when using static SmithDB object store credentials." -}}
 {{- end -}}
 {{- $smithdbWorkloads := dict
   "query" .Values.smithdb.query
@@ -597,94 +598,6 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- end -}}
 {{- if and .Values.smithdb.enabled .Values.smithdb.recoveryStrategy.enabled (or (not (kindIs "string" .Values.smithdb.recoveryStrategy.retentionWindow)) (empty .Values.smithdb.recoveryStrategy.retentionWindow)) -}}
 {{- fail "smithdb.recoveryStrategy.retentionWindow must be a non-empty duration string when smithdb.recoveryStrategy.enabled is true." -}}
-{{- end -}}
-{{- /* A BYOC destination migration reads ClickHouse and writes to the data plane, so it needs no local SmithDB or SmithDB ingestion. */ -}}
-{{- $localSmithDBMigration := and .Values.smithdb.langsmith.migration.enabled (not .Values.smithdb.migration.byocDestination.enabled) -}}
-{{- if $localSmithDBMigration -}}
-{{- if lt (int .Values.smithdb.ingestion.deployment.replicas) 1 -}}
-{{- fail "smithdb.ingestion.deployment.replicas must be greater than 0 when smithdb.langsmith.migration.enabled is true." -}}
-{{- end -}}
-{{- end -}}
-{{- if and $localSmithDBMigration (not .Values.smithdb.langsmith.ingestion.enabled) -}}
-{{- fail "smithdb.langsmith.ingestion.enabled must be true when smithdb.langsmith.migration.enabled is true." -}}
-{{- end -}}
-{{- if and .Values.smithdb.langsmith.migration.enabled (not .Values.clickhouse.enabled) -}}
-{{- fail "clickhouse.enabled must be true when smithdb.langsmith.migration.enabled is true." -}}
-{{- end -}}
-{{- $byoc := .Values.smithdb.migration.byocDestination -}}
-{{- if and .Values.smithdb.langsmith.migration.enabled $byoc.enabled -}}
-{{- $byocSources := include "langsmith.smithdb.migration.byocSourceEnv" . | fromYaml -}}
-{{- range $name := list "SH_TO_BYOC_S3_BUCKET" "SH_TO_BYOC_S3_REGION" -}}
-{{- if not (hasKey $byocSources $name) -}}
-{{- fail (printf "%s must be set in commonEnv or smithdb.commonEnv when smithdb.migration.byocDestination.enabled is true." $name) -}}
-{{- end -}}
-{{- end -}}
-{{- range $key := list "host" "database" "username" -}}
-{{- if not (get $byoc.metastore $key) -}}
-{{- fail (printf "smithdb.migration.byocDestination.metastore.%s is required when smithdb.migration.byocDestination.enabled is true." $key) -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- if and .Values.smithdb.langsmith.migration.enabled (not .Values.smithdb.migration.taskdb.postgres.enabled) -}}
-{{- fail "smithdb.migration.taskdb.postgres.enabled must be true when smithdb.langsmith.migration.enabled is true." -}}
-{{- end -}}
-{{- $taskdb := .Values.smithdb.migration.taskdb.postgres -}}
-{{- if and .Values.smithdb.langsmith.migration.enabled $taskdb.enabled -}}
-{{- if lt (int .Values.smithdb.migration.job.parallelism) 1 -}}
-{{- fail "smithdb.migration.job.parallelism must be greater than 0 when smithdb migration is enabled." -}}
-{{- end -}}
-{{- if lt (int $taskdb.maxConnectionsPerMigrationPod) 1 -}}
-{{- fail "smithdb.migration.taskdb.postgres.maxConnectionsPerMigrationPod must be greater than 0." -}}
-{{- end -}}
-{{- $taskdbIamAuthProvider := $taskdb.external.iamAuthProvider -}}
-{{- if and $taskdbIamAuthProvider (not $taskdb.external.enabled) -}}
-{{- fail "smithdb.migration.taskdb.postgres.external.iamAuthProvider requires smithdb.migration.taskdb.postgres.external.enabled to be true." -}}
-{{- end -}}
-{{- if $taskdb.external.enabled -}}
-{{- if not $taskdb.external.port -}}
-{{- fail "smithdb.migration.taskdb.postgres.external.port is required when smithdb.migration.taskdb.postgres.external.enabled is true." -}}
-{{- end -}}
-{{- if $taskdbIamAuthProvider -}}
-{{- if not (has $taskdbIamAuthProvider (list "aws" "azure")) -}}
-{{- fail (printf "smithdb.migration.taskdb.postgres.external.iamAuthProvider must be one of [aws, azure], got %q. GCP uses the Cloud SQL or AlloyDB Auth Proxy sidecar instead." (toString $taskdbIamAuthProvider)) -}}
-{{- end -}}
-{{- if not $taskdb.external.useSsl -}}
-{{- fail "smithdb.migration.taskdb.postgres.external.useSsl must be true when smithdb.migration.taskdb.postgres.external.iamAuthProvider is set." -}}
-{{- end -}}
-{{- end -}}
-{{- $taskdbSecretKeys := list "hostSecretKey" "databaseSecretKey" -}}
-{{- $taskdbValues := list "host" "database" -}}
-{{- if not $taskdb.external.iamUsername -}}
-{{- $taskdbSecretKeys = append $taskdbSecretKeys "usernameSecretKey" -}}
-{{- $taskdbValues = append $taskdbValues "username" -}}
-{{- end -}}
-{{- if not $taskdbIamAuthProvider -}}
-{{- $taskdbSecretKeys = append $taskdbSecretKeys "passwordSecretKey" -}}
-{{- $taskdbValues = append $taskdbValues "password" -}}
-{{- end -}}
-{{- if $taskdb.external.existingSecretName -}}
-{{- range $keyName := $taskdbSecretKeys -}}
-{{- $keyValue := get $taskdb.external $keyName -}}
-{{- if not $keyValue -}}
-{{- fail (printf "smithdb.migration.taskdb.postgres.external.%s is required when smithdb.migration.taskdb.postgres.external.existingSecretName is set." $keyName) -}}
-{{- end -}}
-{{- end -}}
-{{- else -}}
-{{- range $keyName := $taskdbValues -}}
-{{- $keyValue := get $taskdb.external $keyName -}}
-{{- if not $keyValue -}}
-{{- fail (printf "smithdb.migration.taskdb.postgres.external.%s is required when smithdb.migration.taskdb.postgres.external.enabled is true and external.existingSecretName is not set." $keyName) -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- else -}}
-{{- if not $taskdb.auth.passwordSecretKey -}}
-{{- fail "smithdb.migration.taskdb.postgres.auth.passwordSecretKey is required when smithdb.migration.taskdb.postgres.enabled is true." -}}
-{{- end -}}
-{{- if and (not $taskdb.auth.existingSecretName) (not $taskdb.auth.password) -}}
-{{- fail "smithdb.migration.taskdb.postgres.auth.password is required when smithdb.migration.taskdb.postgres.enabled is true and auth.existingSecretName is not set." -}}
-{{- end -}}
-{{- end -}}
 {{- end -}}
 {{- $smithdbServiceWorkloads := dict
   "query" .Values.smithdb.query
@@ -741,22 +654,6 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if and .Values.smithdb.langsmith.migration.enabled (not .Values.smithdb.enabled) (not .Values.smithdb.migration.byocDestination.enabled) -}}
-{{- fail "smithdb.enabled must be true when smithdb.langsmith.migration.enabled is true." -}}
-{{- end -}}
-{{- if and .Values.smithdb.langsmith.ingestion.enabled (not .Values.smithdb.enabled) -}}
-{{- fail "smithdb.enabled must be true when smithdb.langsmith.ingestion.enabled is true." -}}
-{{- end -}}
-{{- if and .Values.smithdb.langsmith.query.enabled (not .Values.smithdb.enabled) -}}
-{{- fail "smithdb.enabled must be true when smithdb.langsmith.query.enabled is true." -}}
-{{- end -}}
-{{- if not (or .Values.clickhouse.enabled .Values.smithdb.langsmith.ingestion.enabled) -}}
-{{- fail "At least one ingestion backend must be enabled: clickhouse.enabled or smithdb.langsmith.ingestion.enabled." -}}
-{{- end -}}
-{{- if not (or .Values.clickhouse.enabled .Values.smithdb.langsmith.query.enabled) -}}
-{{- fail "At least one query backend must be enabled: clickhouse.enabled or smithdb.langsmith.query.enabled." -}}
-{{- end -}}
-
 {{- /* Validate agent builder configuration */ -}}
 {{- if .Values.config.agentBuilder.enabled -}}
 {{- if and (not .Values.config.agentBuilder.encryptionKey) (not .Values.config.existingSecretName) -}}

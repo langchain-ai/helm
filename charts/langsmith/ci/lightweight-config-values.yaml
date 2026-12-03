@@ -181,13 +181,6 @@ redis:
         cpu: 100m
         memory: 500Mi
 
-clickhouse:
-  statefulSet:
-    resources:
-      requests:
-        cpu: 100m
-        memory: 500Mi
-
 fleetToolServer:
   enabled: true
   deployment:

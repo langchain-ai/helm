@@ -72,8 +72,8 @@ data:
   # service is the platform backend, so both point there. The agent gateway
   # panics at startup without it for any authType other than "none".
   AUTH_ENDPOINT: "http://{{ include "langsmith.fullname" . }}-{{ .Values.platformBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.platformBackend.service.port }}"
-  CLICKHOUSE_INGESTION_ENABLED: {{ .Values.clickhouse.enabled | quote }}
-  CLICKHOUSE_QUERY_ENABLED: {{ .Values.clickhouse.enabled | quote }}
+  CLICKHOUSE_INGESTION_ENABLED: "false"
+  CLICKHOUSE_QUERY_ENABLED: "false"
   SMITHDB_INGESTION_ENABLED: {{ .Values.smithdb.langsmith.ingestion.enabled | quote }}
   SMITHDB_QUERY_ENABLED: {{ .Values.smithdb.langsmith.query.enabled | quote }}
   {{- $smithdbUnified := include "langsmith.smithdb.unifiedTopology" . }}
@@ -163,8 +163,8 @@ data:
   # Self-hosted telemetry
   ENABLE_POSTGRES_METRICS_CRON: {{ ternary "true" "false" .Values.config.telemetry.metrics | quote }}
   ENABLE_REDIS_METRICS_CRON: {{ ternary "true" "false" .Values.config.telemetry.metrics | quote }}
-  ENABLE_CLICKHOUSE_METRICS_CRON: {{ and .Values.clickhouse.enabled .Values.config.telemetry.metrics | quote }}
-  ENABLE_SMITHDB_METRICS_CRON: {{ and (or .Values.smithdb.enabled (include "langsmith.smithdb.migrationEnabled" . | eq "true")) .Values.config.telemetry.metrics | quote }}
+  ENABLE_CLICKHOUSE_METRICS_CRON: "false"
+  ENABLE_SMITHDB_METRICS_CRON: {{ and .Values.smithdb.enabled .Values.config.telemetry.metrics | quote }}
   BEACON_LOGGING_ENABLED: {{ ternary "true" "false" .Values.config.telemetry.logs | quote }}
   BEACON_METRICS_ENABLED: {{ ternary "true" "false" .Values.config.telemetry.metrics | quote }}
   BEACON_TRACING_ENABLED: {{ ternary "true" "false" .Values.config.telemetry.traces | quote }}

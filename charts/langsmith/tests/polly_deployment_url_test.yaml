@@ -6,9 +6,9 @@ templates:
   - templates/secrets.yaml
   - templates/redis/secrets.yaml
   - templates/postgres/secrets.yaml
-  - templates/clickhouse/secrets.yaml
 set:
   config.blobStorage.bucketName: "langsmith-test"
+  smithdb.config.objectStore.bucket: "smithdb-test"
   insights.enabled: false
   config.langsmithLicenseKey: "lic"
   config.apiKeySalt: "salt"

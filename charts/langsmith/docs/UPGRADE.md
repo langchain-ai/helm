@@ -1,5 +1,16 @@
 # General Upgrade Instructions
 
+## Before upgrading to 0.19
+
+Chart 0.19 uses SmithDB for all trace ingestion and queries. It removes both bundled and external ClickHouse support and the ClickHouse-to-SmithDB migration Job. **Do not upgrade a release that still depends on ClickHouse or has an incomplete migration.** Upgrading removes the chart-managed ClickHouse workloads; it does not copy data to SmithDB.
+
+1. Back up ClickHouse and your Helm values. While still on chart 0.18.x, follow the [SmithDB migration guide](https://docs.langchain.com/langsmith/self-host-smithdb-install). Let the history migration finish, switch ingestion and queries to SmithDB, and verify that you can read both historical and newly ingested traces.
+2. Migrate legacy API callers and confirm LangSmith no longer writes traces to ClickHouse. Follow [Checking whether LangSmith still reads ClickHouse](GET-CLICKHOUSE-READS.md) to verify seven days with no ClickHouse reads on 0.18.x before upgrading. Keep your ClickHouse backup until you have validated 0.19. If you cannot complete the migration or verify the cutover, stay on 0.18.x and contact [LangChain support](https://support.langchain.com).
+3. Prepare a clean values file. Keep `smithdb.enabled`, `smithdb.langsmith.ingestion.enabled`, and `smithdb.langsmith.query.enabled` true. Preserve the SmithDB metastore connection and object store settings used for the migration so the upgraded release uses the same data. Remove `clickhouse`, `images.clickhouseImage`, `backend.clickhouseMigrations`, `config.blobStorage.chSearchEnabled`, `smithdb.migration`, and `smithdb.langsmith.migration`, along with any custom ClickHouse environment variables (including temporary cutover overrides such as `CLICKHOUSE_QUERY_ENABLED`). The separate SmithDB metastore schema migration is still part of the chart. Do not use `--reuse-values`, which can carry the removed settings forward.
+4. After upgrading, confirm the SmithDB workloads are Ready, then ingest a new trace and verify that you can read it and a historical trace.
+
+## Upgrade the chart
+
 If you don't have the repo added, run the following command to add it:
 ```bash
 helm repo add langchain https://langchain-ai.github.io/helm/
@@ -19,19 +30,10 @@ Verify that the upgrade was successful:
 ```bash
 helm status <release-name>
 ```
-All pods should be in the `Running` state. Verify that clickhouse is running and that both backend-migrations containers have completed.
+Verify that the application and SmithDB pods are Ready and that migration Jobs have completed. Successful Jobs may be removed by their configured cleanup policy.
 
 ```bash
-kubectl get pods 
-
-NAME                                     READY   STATUS      RESTARTS   AGE
-langsmith-backend-95b6d54f5-gz48b        1/1     Running     0          15h
-langsmith-backend-migrations-d2z6k       0/2     Completed   0          5h48m
-langsmith-clickhouse-0                   1/1     Running     0          26h
-langsmith-frontend-84687d9d45-6cg4r      1/1     Running     0          15h
-langsmith-hub-backend-66ffb75fb4-qg6kl   1/1     Running     0          15h
-langsmith-playground-85b444d8f7-pl589    1/1     Running     0          15h
-langsmith-queue-d58cb64f7-87d68          1/1     Running     0          15h
+kubectl get pods,jobs
 ```
 
 ### Validate your deployment:

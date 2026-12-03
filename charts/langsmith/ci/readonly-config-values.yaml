@@ -441,26 +441,6 @@ backend:
         type: RuntimeDefault
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
-  clickhouseMigrations:
-    podSecurityContext:
-      runAsNonRoot: true
-      runAsUser: 1000
-      runAsGroup: 1000
-      fsGroup: 1000
-    securityContext:
-      capabilities:
-        drop:
-          - ALL
-      seccompProfile:
-        type: RuntimeDefault
-      allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
-    volumes:
-      - name: tmp
-        emptyDir: {}
-    volumeMounts:
-      - name: tmp
-        mountPath: /tmp
   authBootstrap:
     podSecurityContext:
       runAsNonRoot: true
@@ -763,39 +743,26 @@ redis:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
 
-clickhouse:
-  statefulSet:
-    resources:
-      requests:
-        cpu: 100m
-        memory: 500Mi
-    podSecurityContext:
-      runAsNonRoot: true
-      runAsUser: 101
-      runAsGroup: 101
-      fsGroup: 101
-    securityContext:
-      capabilities:
-        drop:
-          - ALL
-      seccompProfile:
-        type: RuntimeDefault
-      allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
-    volumes:
-      - name: tmp
-        emptyDir: {}
-      - name: var
-        emptyDir: {}
-      - name: etc
-        emptyDir: {}
-    volumeMounts:
-      - name: tmp
-        mountPath: /tmp
-      - name: var
-        mountPath: /var
-      - name: etc
-        mountPath: /etc/clickhouse-server/users.d
+smithdb:
+  topology: unified
+  unified:
+    deployment:
+      podSecurityContext: &smithdbPodSecurity
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+      securityContext: &smithdbSecurity
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+        readOnlyRootFilesystem: true
+  metastoreMigration:
+    job:
+      podSecurityContext: *smithdbPodSecurity
+      securityContext: *smithdbSecurity
 
 # Blob storage: no config.blobStorage, so the chart deploys RustFS.
 rustfs:

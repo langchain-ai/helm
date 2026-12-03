@@ -1,9 +1,12 @@
 {{- if .Values.smithdb.enabled }}
 {{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" (concat .Values.commonEnv .Values.smithdb.commonEnv) "chart" (include "langsmith.smithdb.componentEnv" (dict "root" . "service" "METASTORE_MIGRATE" "displayName" "smithdb-metastore-migrate") | fromYamlArray) "extraEnv" .Values.smithdb.metastoreMigration.job.extraEnv) | fromYamlArray -}}
+{{- $bundled := include "langsmith.smithdb.bundledMetastore" . -}}
+{{- $podTemplate := include "langsmith.smithdb.metastoreMigrationPod" (dict "root" . "envVars" $envVars "bundled" $bundled) -}}
+{{- $name := include "langsmith.smithdb.componentName" (dict "root" . "component" "metastoreMigration") -}}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "langsmith.smithdb.componentName" (dict "root" . "component" "metastoreMigration") }}
+  name: {{ if $bundled }}{{ $name | trunc 54 | trimSuffix "-" }}-{{ $podTemplate | sha256sum | trunc 8 }}{{ else }}{{ $name }}{{ end }}
   namespace: {{ .Values.namespace | default .Release.Namespace }}
   labels:
     {{- include "langsmith.labels" . | nindent 4 }}
@@ -12,9 +15,15 @@ metadata:
       {{- toYaml . | nindent 4 }}
     {{- end }}
   annotations:
+    {{- if $bundled }}
+    "argocd.argoproj.io/hook": Sync
+    "argocd.argoproj.io/sync-wave": "-1"
+    "argocd.argoproj.io/hook-delete-policy": BeforeHookCreation
+    {{- else }}
     "helm.sh/hook": pre-install,pre-upgrade
     "helm.sh/hook-weight": "-1"
     "helm.sh/hook-delete-policy": before-hook-creation
+    {{- end }}
     {{- include "langsmith.annotations" . | nindent 4 }}
     {{- with .Values.smithdb.metastoreMigration.job.annotations }}
       {{- toYaml . | nindent 4 }}
@@ -25,7 +34,13 @@ spec:
   {{- with .Values.smithdb.metastoreMigration.job.activeDeadlineSeconds }}
   activeDeadlineSeconds: {{ . }}
   {{- end }}
-  template:
+  template:{{ $podTemplate }}
+{{- end }}
+
+{{- define "langsmith.smithdb.metastoreMigrationPod" }}
+{{- $envVars := .envVars -}}
+{{- $bundled := .bundled -}}
+{{- with .root }}
     metadata:
       labels:
         {{- include "langsmith.labels" . | nindent 8 }}
@@ -53,7 +68,18 @@ spec:
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "metastoreMigration") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
-      {{- with concat (include "langsmith.smithdb.commonInitContainers" . | fromYamlArray) .Values.smithdb.metastoreMigration.job.initContainers }}
+      {{- $initContainers := concat (include "langsmith.smithdb.commonInitContainers" . | fromYamlArray) .Values.smithdb.metastoreMigration.job.initContainers }}
+      {{- if $bundled }}
+      {{- $waitForPostgres := dict
+        "name" "wait-for-postgres"
+        "image" (include "langsmith.image" (dict "Values" .Values "Chart" .Chart "component" "postgresImage"))
+        "imagePullPolicy" .Values.images.postgresImage.pullPolicy
+        "securityContext" .Values.smithdb.metastoreMigration.job.securityContext
+        "resources" .Values.smithdb.metastoreMigration.job.resources
+        "command" (list "sh" "-ec" `until pg_isready -h "$1" -p "$2"; do sleep 2; done` "--" (include "langsmith.smithdb.bundledMetastoreHost" .) (toString .Values.postgres.service.port)) }}
+      {{- $initContainers = append $initContainers $waitForPostgres }}
+      {{- end }}
+      {{- with $initContainers }}
       initContainers:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -101,4 +127,5 @@ spec:
       volumes:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+{{- end }}
 {{- end }}

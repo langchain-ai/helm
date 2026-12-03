@@ -7,7 +7,6 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
   - smithdb/query-deployment.yaml
   - smithdb/query-services-deployments.yaml
   - smithdb/compaction-deployment.yaml

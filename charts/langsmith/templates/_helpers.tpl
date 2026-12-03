@@ -187,18 +187,6 @@ optional: true
 {{- end -}}
 {{- end }}
 
-{{/*
-Name of the secret containing the secrets for clickhouse. This can be overridden by a secrets file created by
-the user or some other secret provisioning mechanism
-*/}}
-{{- define "langsmith.clickhouseSecretsName" -}}
-{{- if .Values.clickhouse.external.existingSecretName }}
-{{- .Values.clickhouse.external.existingSecretName }}
-{{- else }}
-{{- include "langsmith.fullname" . }}-clickhouse
-{{- end }}
-{{- end }}
-
 {{/* Include these env vars if they aren't defined in .Values.commonEnv */}}
 {{- define "langsmith.conditionalEnvVars" -}}
 - name: X_SERVICE_AUTH_JWT_SECRET
@@ -364,60 +352,6 @@ Template containing common environment variables that are used by several servic
 - name: REDIS_IAM_AUTH_PROVIDER
   value: {{ .Values.redis.external.iamAuthProvider | quote }}
 {{- end }}
-{{- if .Values.clickhouse.enabled }}
-- name: CLICKHOUSE_HYBRID
-  value: {{ .Values.clickhouse.external.hybrid | quote }}
-- name: CLICKHOUSE_DB
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.clickhouseSecretsName" . }}
-      key: {{ .Values.clickhouse.external.databaseSecretKey }}
-      optional: {{ .Values.config.disableSecretCreation }}
-- name: CLICKHOUSE_HOST
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.clickhouseSecretsName" . }}
-      key: {{ .Values.clickhouse.external.hostSecretKey }}
-      optional: {{ .Values.config.disableSecretCreation }}
-- name: CLICKHOUSE_PORT
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.clickhouseSecretsName" . }}
-      key: {{ .Values.clickhouse.external.portSecretKey }}
-      optional: {{ .Values.config.disableSecretCreation }}
-- name: CLICKHOUSE_NATIVE_PORT
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.clickhouseSecretsName" . }}
-      key: {{ .Values.clickhouse.external.nativePortSecretKey }}
-      optional: {{ .Values.config.disableSecretCreation }}
-- name: CLICKHOUSE_USER
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.clickhouseSecretsName" . }}
-      key: {{ .Values.clickhouse.external.userSecretKey }}
-      optional: {{ .Values.config.disableSecretCreation }}
-- name: CLICKHOUSE_PASSWORD
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.clickhouseSecretsName" . }}
-      key: {{ .Values.clickhouse.external.passwordSecretKey }}
-      optional: {{ .Values.config.disableSecretCreation }}
-- name: CLICKHOUSE_TLS
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.clickhouseSecretsName" . }}
-      key: {{ .Values.clickhouse.external.tlsSecretKey }}
-      optional: {{ .Values.config.disableSecretCreation }}
-{{- if .Values.clickhouse.external.clientCert.secretName }}
-- name: CLICKHOUSE_TLS_CLIENT_CERT_PATH
-  value: /etc/clickhouse/certs/client.crt
-- name: CLICKHOUSE_TLS_CLIENT_KEY_PATH
-  value: /etc/clickhouse/certs/client.key
-{{- end }}
-- name: CLICKHOUSE_CLUSTER
-  value: {{ .Values.clickhouse.external.cluster | quote }}
-{{- end }}
 - name: LOG_LEVEL
   value: {{ .Values.config.logLevel | quote }}
 {{- if .Values.config.oauth.enabled }}
@@ -518,7 +452,7 @@ Template containing common environment variables that are used by several servic
 - name: BLOB_STORAGE_ENGINE
   value: {{ $blobStorage.engine | quote }}
 - name: MIN_BLOB_STORAGE_SIZE_KB
-  value: {{ ternary 0 $blobStorage.minBlobStorageSizeKb .Values.clickhouse.external.hybrid | quote }}
+  value: {{ $blobStorage.minBlobStorageSizeKb | quote }}
 {{- if (or (eq $blobStorage.engine "S3") (eq $blobStorage.engine "s3") (eq $blobStorage.engine "GCS") (eq $blobStorage.engine "gcs")) }}
 - name: S3_BUCKET_NAME
   value: {{ $blobStorage.bucketName | quote }}
@@ -566,7 +500,7 @@ Template containing common environment variables that are used by several servic
       optional: true
 {{- end }}
 - name: FF_CH_SEARCH_ENABLED
-  value: {{ and .Values.clickhouse.enabled (not .Values.clickhouse.external.hybrid) .Values.config.blobStorage.chSearchEnabled | quote }}
+  value: "false"
 {{ include "langsmith.conditionalEnvVarsResolved" . }}
 - name: REDIS_RUNS_EXPIRY_SECONDS
   value: {{ .Values.config.settings.redisRunsExpirySeconds | quote }}
@@ -643,8 +577,8 @@ Template containing common environment variables that are used by several servic
     secretKeyRef:
       name: {{ include "langsmith.secretsName" . }}
       key: {{ include "langsmith.sandboxes.serviceAuthSecretKey" . }}
-      {{- /* helm upgrade runs the pre-upgrade hook Jobs (backfill check, Postgres and
-      ClickHouse migrations), which render this env, before it updates the
+      {{- /* helm upgrade runs pre-upgrade hooks (such as Postgres migrations),
+      which render this env, before it updates the
       chart-managed Secret. That Secret gains this key in this release, or when
       sandboxes are turned on, so the hooks must not wait for it. */}}
       optional: {{ or .Values.config.disableSecretCreation (not .Values.config.existingSecretName) }}
@@ -732,8 +666,8 @@ valueFrom:
 {{- end }}
 
 {{/*
-Default per-pod ephemeral cache volume for a disk-using SmithDB component, sized from cacheSize or the tier.
-Args: root, component, optional cacheSize.
+Default per-pod ephemeral cache volume for a disk-using SmithDB component, sized from the tier.
+Args: root, component.
 */}}
 {{- define "langsmith.smithdb.defaultCacheVolume" -}}
 name: cache
@@ -746,17 +680,17 @@ ephemeral:
       {{- end }}
       resources:
         requests:
-          storage: {{ .cacheSize | default (include "langsmith.smithdb.cacheSize" .) }}
+          storage: {{ include "langsmith.smithdb.cacheSize" . }}
 {{- end }}
 
 {{/*
 Resolve volumes for a disk-using SmithDB component. The user's deployment.volumes list is used
 as given. When the container still mounts a volume named cache and the list does not define one,
 the default cache volume is prepended, so extra volumes can be added without restating the cache.
-Args: root, component, optional config, optional cacheSize.
+Args: root, component.
 */}}
 {{- define "langsmith.smithdb.volumes" -}}
-{{- $deployment := .config | default (index .root.Values.smithdb .component).deployment -}}
+{{- $deployment := (index .root.Values.smithdb .component).deployment -}}
 {{- $mountsCache := false -}}
 {{- range $deployment.volumeMounts -}}
 {{- if and (eq .mountPath "/data") (ne .name "cache") -}}
@@ -782,47 +716,11 @@ Args: root, component, optional config, optional cacheSize.
 {{- toYaml $volumes -}}
 {{- end }}
 
-{{/* Compute NUM_WORKERS from a CPU limit (cores or millicores). */}}
-{{- define "langsmith.smithdb.migrationNumWorkers" -}}
-{{- $cpu := toString . -}}
-{{- $cores := float64 $cpu -}}
-{{- if hasSuffix "m" $cpu -}}
-{{- $cores = mulf (float64 (trimSuffix "m" $cpu)) 0.001 -}}
-{{- end -}}
-{{- max 1 (int (floor (mulf $cores 0.75))) -}}
-{{- end }}
-
 {{/*
 SmithDB resource name prefix.
 */}}
 {{- define "langsmith.smithdb.fullname" -}}
 {{- printf "%s-%s" (include "langsmith.fullname" .) .Values.smithdb.name | trunc 63 | trimSuffix "-" }}
-{{- end }}
-
-{{/*
-Name of the secret containing credentials for the SmithDB migration taskdb Postgres.
-*/}}
-{{- define "langsmith.smithdb.taskdbPostgresSecretName" -}}
-{{- $taskdb := .Values.smithdb.migration.taskdb.postgres -}}
-{{- if and $taskdb.external.enabled $taskdb.external.existingSecretName }}
-{{- $taskdb.external.existingSecretName }}
-{{- else if and (not $taskdb.external.enabled) $taskdb.auth.existingSecretName }}
-{{- $taskdb.auth.existingSecretName }}
-{{- else }}
-{{- printf "%s-%s" (include "langsmith.smithdb.fullname" .) $taskdb.name | trunc 63 | trimSuffix "-" }}
-{{- end }}
-{{- end }}
-
-{{/*
-Name of the service account for the SmithDB migration taskdb Postgres.
-*/}}
-{{- define "langsmith.smithdb.taskdbPostgresServiceAccountName" -}}
-{{- $taskdb := .Values.smithdb.migration.taskdb.postgres -}}
-{{- if $taskdb.serviceAccount.create -}}
-{{- default (printf "%s-%s" (include "langsmith.smithdb.fullname" .) $taskdb.name) $taskdb.serviceAccount.name | trunc 63 | trimSuffix "-" }}
-{{- else -}}
-{{- default "default" $taskdb.serviceAccount.name }}
-{{- end -}}
 {{- end }}
 
 {{/*
@@ -849,15 +747,6 @@ Non-empty when SmithDB runs as one `smithdb all` workload (smithdb.topology unif
 */}}
 {{- define "langsmith.smithdb.unifiedTopology" -}}
 {{- if and .Values.smithdb.enabled (eq .Values.smithdb.topology "unified") -}}true{{- end -}}
-{{- end }}
-
-{{/*
-Non-empty when the SmithDB migration Job and its taskdb render. A BYOC
-destination migration reads ClickHouse and writes to the data plane, so it
-runs without a local SmithDB.
-*/}}
-{{- define "langsmith.smithdb.migrationEnabled" -}}
-{{- if and .Values.smithdb.langsmith.migration.enabled (or .Values.smithdb.enabled .Values.smithdb.migration.byocDestination.enabled) -}}true{{- end -}}
 {{- end }}
 
 {{/*
@@ -1006,79 +895,6 @@ Override in smithdb.commonEnv or smithdb.runRules.deployment.extraEnv.
 {{- end }}
 
 {{/*
-SH_TO_BYOC_S3_* entries from commonEnv and smithdb.commonEnv, keyed by name. The BYOC inventory jobs
-read the same entries, so customers set the destination once.
-*/}}
-{{- define "langsmith.smithdb.migration.byocSourceEnv" -}}
-{{- $sources := dict -}}
-{{- range concat .Values.commonEnv .Values.smithdb.commonEnv -}}
-{{- if hasPrefix "SH_TO_BYOC_S3_" .name -}}
-{{- $_ := set $sources .name . -}}
-{{- end -}}
-{{- end -}}
-{{- toYaml $sources -}}
-{{- end }}
-
-{{/*
-Copies SH_TO_BYOC_S3_* entries, including valueFrom, to SmithDB env names. Unset sources are skipped.
-Args: root, prefix, fields (dict of source suffix to SmithDB field).
-*/}}
-{{- define "langsmith.smithdb.migration.byocMappedEnv" -}}
-{{- $sources := include "langsmith.smithdb.migration.byocSourceEnv" .root | fromYaml -}}
-{{- $envVars := list -}}
-{{- range $source, $field := .fields -}}
-{{- with get $sources (printf "SH_TO_BYOC_S3_%s" $source) -}}
-{{- $envVars = append $envVars (set (omit . "name") "name" (printf "%s__%s" $.prefix $field)) -}}
-{{- end -}}
-{{- end -}}
-{{- toYaml $envVars -}}
-{{- end }}
-
-{{/*
-S3 env for the SmithDB migration's BYOC destination store.
-Args: root, prefix (for example SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE).
-*/}}
-{{- define "langsmith.smithdb.migration.byocObjectStoreEnv" -}}
-{{- $fields := dict "BUCKET" "S3__BUCKET" "REGION" "S3__REGION" "ENDPOINT" "S3__ENDPOINT" "ROLE_ARN" "S3__ROLE_ARN" -}}
-{{- $envVars := list
-  (dict "name" (printf "%s__TYPE" .prefix) "value" "s3")
-  (dict "name" (printf "%s__S3__ROOT_FOLDER" .prefix) "value" "smithdb")
--}}
-{{- $mapped := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" .root "prefix" .prefix "fields" $fields) | fromYamlArray -}}
-{{- toYaml (concat $envVars $mapped) -}}
-{{- end }}
-
-{{/*
-SmithDB migration component env with the read-side object store and metastore pointed at the BYOC
-destination. Only the migration Job uses it, so other SmithDB workloads keep this install's stores.
-*/}}
-{{- define "langsmith.smithdb.migration.byocComponentEnv" -}}
-{{- $root := . -}}
-{{- $metastore := $root.Values.smithdb.migration.byocDestination.metastore -}}
-{{- $prefix := "SMITHDB_MIGRATION" -}}
-{{- $envVars := list -}}
-{{- range include "langsmith.smithdb.componentEnv" (dict "root" $root "service" "MIGRATION" "displayName" "smithdb-migration") | fromYamlArray -}}
-{{- if not (or (hasPrefix (printf "%s__OBJECT_STORE__" $prefix) .name) (hasPrefix (printf "%s__METASTORE__" $prefix) .name)) -}}
-{{- $envVars = append $envVars . -}}
-{{- end -}}
-{{- end -}}
-{{- $objectStoreEnv := include "langsmith.smithdb.migration.byocObjectStoreEnv" (dict "root" $root "prefix" (printf "%s__OBJECT_STORE" $prefix)) | fromYamlArray -}}
-{{- $metastoreEnv := list
-  (dict "name" (printf "%s__METASTORE__TYPE" $prefix) "value" "postgres")
-  (dict "name" (printf "%s__METASTORE__DEFAULT_URI" $prefix) "value" "s3://")
-  (dict "name" (printf "%s__METASTORE__HOST" $prefix) "value" (toString $metastore.host))
-  (dict "name" (printf "%s__METASTORE__PORT" $prefix) "value" (toString $metastore.port))
-  (dict "name" (printf "%s__METASTORE__DATABASE" $prefix) "value" (toString $metastore.database))
-  (dict "name" (printf "%s__METASTORE__USERNAME" $prefix) "value" (toString $metastore.username))
-  (dict "name" (printf "%s__METASTORE__IAM_AUTH_PROVIDER" $prefix) "value" "aws")
-  (dict "name" (printf "%s__METASTORE__USE_SSL" $prefix) "value" "true")
--}}
-{{- $overrideFields := dict "REGION" "REGION" "ROLE_ARN" "ROLE_ARN" -}}
-{{- $overrideEnv := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" $root "prefix" (printf "%s__METASTORE__AWS_CREDENTIAL_OVERRIDES" $prefix) "fields" $overrideFields) | fromYamlArray -}}
-{{- toYaml (concat $envVars $objectStoreEnv $metastoreEnv $overrideEnv) }}
-{{- end }}
-
-{{/*
 SmithDB OTEL resource attributes.
 */}}
 {{- define "langsmith.smithdb.otelResourceAttributes" -}}
@@ -1183,7 +999,26 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- $objectStoreRootFolder := "smithdb" -}}
 - name: {{ $prefix }}__OBJECT_STORE__TYPE
   value: {{ $objectStoreType | quote }}
-{{- if eq $objectStoreType "s3" }}
+{{- if include "langsmith.smithdb.bundledObjectStore" $root }}
+- name: {{ $prefix }}__OBJECT_STORE__S3__BUCKET
+  value: {{ $root.Values.rustfs.bucketName | quote }}
+- name: {{ $prefix }}__OBJECT_STORE__S3__ROOT_FOLDER
+  value: {{ $objectStoreRootFolder | quote }}
+- name: {{ $prefix }}__OBJECT_STORE__S3__REGION
+  value: "us-east-1"
+- name: {{ $prefix }}__OBJECT_STORE__S3__ENDPOINT
+  value: {{ include "langsmith.rustfsUrl" $root | quote }}
+- name: {{ $prefix }}__OBJECT_STORE__S3__ALLOW_HTTP
+  value: "true"
+- name: {{ $prefix }}__OBJECT_STORE__S3__ACCESS_KEY_ID
+  valueFrom:
+    secretKeyRef:
+      {{- include "langsmith.blobStorage.secretKeyRef" (dict "root" $root "key" "accessKey") | nindent 6 }}
+- name: {{ $prefix }}__OBJECT_STORE__S3__SECRET_ACCESS_KEY
+  valueFrom:
+    secretKeyRef:
+      {{- include "langsmith.blobStorage.secretKeyRef" (dict "root" $root "key" "secretKey") | nindent 6 }}
+{{- else if eq $objectStoreType "s3" }}
 - name: {{ $prefix }}__OBJECT_STORE__S3__BUCKET
   value: {{ $root.Values.smithdb.config.objectStore.bucket | quote }}
 - name: {{ $prefix }}__OBJECT_STORE__S3__ROOT_FOLDER
@@ -1258,6 +1093,21 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
   value: "postgres"
 - name: {{ $prefix }}__METASTORE__DEFAULT_URI
   value: {{ get (dict "s3" "s3://" "gcs" "gs://" "azure" "az://") $objectStoreType | quote }}
+{{- if include "langsmith.smithdb.bundledMetastore" $root }}
+- name: {{ $prefix }}__METASTORE__HOST
+  value: {{ include "langsmith.smithdb.bundledMetastoreHost" $root | quote }}
+- name: {{ $prefix }}__METASTORE__PORT
+  value: {{ $root.Values.postgres.service.port | quote }}
+{{- range $field, $key := dict "DATABASE" "postgres_db" "USERNAME" "postgres_user" "PASSWORD" "postgres_password" }}
+- name: {{ $prefix }}__METASTORE__{{ $field }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "langsmith.postgresSecretsName" $root }}
+      key: {{ $key }}
+{{- end }}
+- name: {{ $prefix }}__METASTORE__USE_SSL
+  value: "false"
+{{- else }}
 - name: {{ $prefix }}__METASTORE__HOST
   valueFrom:
     secretKeyRef:
@@ -1298,6 +1148,7 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end }}
 - name: {{ $prefix }}__METASTORE__USE_SSL
   value: {{ $root.Values.smithdb.config.metastore.useSsl | quote }}
+{{- end }}
 {{ include "langsmith.smithdb.baseEnv" (dict "root" $root "service" $service "displayName" $displayName "prefix" $prefix) }}
 {{- end }}
 
@@ -1316,14 +1167,6 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.backend.name) .Values.backend.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.backend.serviceAccount.name }}
-{{- end -}}
-{{- end -}}
-
-{{- define "clickhouse.serviceAccountName" -}}
-{{- if .Values.clickhouse.serviceAccount.create -}}
-    {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.clickhouse.name) .Values.clickhouse.serviceAccount.name | trunc 63 | trimSuffix "-" }}
-{{- else -}}
-    {{ default "default" .Values.clickhouse.serviceAccount.name }}
 {{- end -}}
 {{- end -}}
 
@@ -1879,9 +1722,6 @@ checksum/redis: {{ include (print $.Template.BasePath "/redis/secrets.yaml") . |
 {{- if not .Values.postgres.external.existingSecretName }}
 checksum/postgres: {{ include (print $.Template.BasePath "/postgres/secrets.yaml") . | sha256sum }}
 {{- end }}
-{{- if and .Values.clickhouse.enabled (not .Values.clickhouse.external.existingSecretName) }}
-checksum/clickhouse: {{ include (print $.Template.BasePath "/clickhouse/secrets.yaml") . | sha256sum }}
-{{- end }}
 {{- end }}
 
 {{/*
@@ -1908,9 +1748,6 @@ Creates the image reference used for Langsmith deployments. If registry is speci
 {{- if .Values.postgres.external.clientCert.secretName -}}
 {{- $mounts = append $mounts (dict "name" "postgres-client-cert" "mountPath" "/etc/postgres/certs" "readOnly" true) -}}
 {{- end -}}
-{{- if and .Values.clickhouse.enabled .Values.clickhouse.external.clientCert.secretName -}}
-{{- $mounts = append $mounts (dict "name" "clickhouse-client-cert" "mountPath" "/etc/clickhouse/certs" "readOnly" true) -}}
-{{- end -}}
 {{ $mounts | toYaml }}
 {{- end -}}
 
@@ -1924,9 +1761,6 @@ Creates the image reference used for Langsmith deployments. If registry is speci
 {{- end -}}
 {{- if .Values.postgres.external.clientCert.secretName -}}
 {{- $volumes = append $volumes (dict "name" "postgres-client-cert" "secret" (dict "secretName" .Values.postgres.external.clientCert.secretName "items" (list (dict "key" .Values.postgres.external.clientCert.certSecretKey "path" "client.crt" "mode" 0644) (dict "key" .Values.postgres.external.clientCert.keySecretKey "path" "client.key" "mode" 0640)))) -}}
-{{- end -}}
-{{- if and .Values.clickhouse.enabled .Values.clickhouse.external.clientCert.secretName -}}
-{{- $volumes = append $volumes (dict "name" "clickhouse-client-cert" "secret" (dict "secretName" .Values.clickhouse.external.clientCert.secretName "items" (list (dict "key" .Values.clickhouse.external.clientCert.certSecretKey "path" "client.crt" "mode" 0644) (dict "key" .Values.clickhouse.external.clientCert.keySecretKey "path" "client.key" "mode" 0640)))) -}}
 {{- end -}}
 {{ $volumes | toYaml }}
 {{- end -}}

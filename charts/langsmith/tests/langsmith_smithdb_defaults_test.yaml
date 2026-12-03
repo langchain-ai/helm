@@ -1,0 +1,66 @@
+suite: SmithDB bundled storage defaults
+templates:
+  - smithdb/query-deployment.yaml
+  - smithdb/metastore-migration.yaml
+  - smithdb/service-account.yaml
+tests:
+  - it: points SmithDB at the bundled PostgreSQL and RustFS services
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__METASTORE__HOST
+            value: RELEASE-NAME-langsmith-postgres.NAMESPACE.svc.cluster.local
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__METASTORE__PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-langsmith-postgres
+                key: postgres_password
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__OBJECT_STORE__S3__ENDPOINT
+            value: http://RELEASE-NAME-langsmith-rustfs.NAMESPACE.svc.cluster.local:9000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__OBJECT_STORE__S3__ALLOW_HTTP
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__OBJECT_STORE__S3__SECRET_ACCESS_KEY
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-langsmith-rustfs
+                key: secret_key
+  - it: creates the bundled metastore job with the release and waits for PostgreSQL
+    template: smithdb/metastore-migration.yaml
+    asserts:
+      - matchRegex:
+          path: metadata.name
+          pattern: ^RELEASE-NAME-langsmith-smithdb-metastore-migration-[a-f0-9]{8}$
+      - notExists:
+          path: metadata.annotations["helm.sh/hook"]
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: wait-for-postgres
+  - it: creates the bundled metastore service account as a release resource
+    template: smithdb/service-account.yaml
+    asserts:
+      - notExists:
+          path: metadata.annotations["helm.sh/hook"]
+  - it: keeps the pre-install and pre-upgrade hook for an external metastore
+    values:
+      - ./values/smithdb-enabled.yaml
+    template: smithdb/metastore-migration.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: pre-install,pre-upgrade
+      - notExists:
+          path: spec.template.spec.initContainers

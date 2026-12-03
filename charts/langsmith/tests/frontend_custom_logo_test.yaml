@@ -7,7 +7,6 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
 tests:
   - it: emits no logo variables when the custom logo is disabled
     template: frontend/deployment.yaml

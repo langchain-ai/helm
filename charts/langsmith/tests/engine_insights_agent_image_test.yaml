@@ -13,7 +13,6 @@ templates:
   - templates/secrets.yaml
   - templates/redis/secrets.yaml
   - templates/postgres/secrets.yaml
-  - templates/clickhouse/secrets.yaml
 tests:
   - it: should default to the combined image with insights alone
     templates:
