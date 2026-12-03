@@ -15,6 +15,11 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
+            name: SMITHDB_QUERY__METASTORE__DATABASE
+            value: smithdb
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
             name: SMITHDB_QUERY__METASTORE__PASSWORD
             valueFrom:
               secretKeyRef:
@@ -38,7 +43,7 @@ tests:
               secretKeyRef:
                 name: RELEASE-NAME-langsmith-rustfs
                 key: secret_key
-  - it: creates the bundled metastore job with the release and waits for PostgreSQL
+  - it: creates the bundled metastore database before running SmithDB migrations
     template: smithdb/metastore-migration.yaml
     asserts:
       - matchRegex:
@@ -48,7 +53,12 @@ tests:
           path: metadata.annotations["helm.sh/hook"]
       - equal:
           path: spec.template.spec.initContainers[0].name
-          value: wait-for-postgres
+          value: prepare-metastore-database
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_METASTORE_MIGRATE__METASTORE__DATABASE
+            value: smithdb
   - it: creates the bundled metastore service account as a release resource
     template: smithdb/service-account.yaml
     asserts:

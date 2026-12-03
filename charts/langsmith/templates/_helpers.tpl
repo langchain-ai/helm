@@ -1098,7 +1098,9 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
   value: {{ include "langsmith.smithdb.bundledMetastoreHost" $root | quote }}
 - name: {{ $prefix }}__METASTORE__PORT
   value: {{ $root.Values.postgres.service.port | quote }}
-{{- range $field, $key := dict "DATABASE" "postgres_db" "USERNAME" "postgres_user" "PASSWORD" "postgres_password" }}
+- name: {{ $prefix }}__METASTORE__DATABASE
+  value: {{ include "langsmith.smithdb.bundledMetastoreDatabase" $root | quote }}
+{{- range $field, $key := dict "USERNAME" "postgres_user" "PASSWORD" "postgres_password" }}
 - name: {{ $prefix }}__METASTORE__{{ $field }}
   valueFrom:
     secretKeyRef:
@@ -2138,13 +2140,21 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- without ($all | uniq) $release | sortAlpha | join "," -}}
 {{- end -}}
 
-{{/* The operator's watch list plus the deployment namespaces; an empty list keeps the operator cluster-wide. */}}
+{{/*
+The namespaces the operator watches and gets a Role in: operator.watchNamespaces,
+or the chart's namespace when that is empty, plus the deployment namespaces. The
+chart's listener places deployments only in the chart's namespace and the
+deployment namespaces, so the operator gets no cluster-wide access.
+*/}}
 {{- define "langsmith.operatorWatchNamespaces" -}}
 {{- $watch := list -}}
 {{- range $ns := splitList "," (.Values.operator.watchNamespaces | default "") -}}
 {{- if trim $ns }}{{- $watch = append $watch (trim $ns) }}{{- end -}}
 {{- end -}}
-{{- if and $watch .Values.config.deployment.enabled -}}
+{{- if not $watch -}}
+{{- $watch = list (.Values.namespace | default .Release.Namespace) -}}
+{{- end -}}
+{{- if .Values.config.deployment.enabled -}}
 {{- $watch = concat $watch (include "langsmith.deploymentNamespaces" . | splitList "," | compact) -}}
 {{- end -}}
 {{- $watch | uniq | join "," -}}

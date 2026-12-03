@@ -70,14 +70,31 @@ spec:
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
       {{- $initContainers := concat (include "langsmith.smithdb.commonInitContainers" . | fromYamlArray) .Values.smithdb.metastoreMigration.job.initContainers }}
       {{- if $bundled }}
-      {{- $waitForPostgres := dict
-        "name" "wait-for-postgres"
+      {{- $postgresEnv := list
+        (dict "name" "PGHOST" "value" (include "langsmith.smithdb.bundledMetastoreHost" .))
+        (dict "name" "PGPORT" "value" (toString .Values.postgres.service.port)) }}
+      {{- $postgresSecret := include "langsmith.postgresSecretsName" . }}
+      {{- range $name, $key := dict "PGDATABASE" "postgres_db" "PGUSER" "postgres_user" "PGPASSWORD" "postgres_password" }}
+      {{- $postgresEnv = append $postgresEnv (dict "name" $name "valueFrom" (dict "secretKeyRef" (dict "name" $postgresSecret "key" $key))) }}
+      {{- end }}
+      {{- $prepareDatabase := `if [ "$PGDATABASE" = "$1" ]; then
+  echo "The LangSmith database and SmithDB metastore must be different. Configure a separate SmithDB metastore." >&2
+  exit 1
+fi
+until pg_isready; do sleep 2; done
+psql -X -v ON_ERROR_STOP=1 -v metastore_db="$1" <<'SQL'
+SELECT format('CREATE DATABASE %I', :'metastore_db')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'metastore_db')
+\gexec
+SQL` }}
+      {{- $initContainers = append $initContainers (dict
+        "name" "prepare-metastore-database"
         "image" (include "langsmith.image" (dict "Values" .Values "Chart" .Chart "component" "postgresImage"))
         "imagePullPolicy" .Values.images.postgresImage.pullPolicy
         "securityContext" .Values.smithdb.metastoreMigration.job.securityContext
         "resources" .Values.smithdb.metastoreMigration.job.resources
-        "command" (list "sh" "-ec" `until pg_isready -h "$1" -p "$2"; do sleep 2; done` "--" (include "langsmith.smithdb.bundledMetastoreHost" .) (toString .Values.postgres.service.port)) }}
-      {{- $initContainers = append $initContainers $waitForPostgres }}
+        "env" $postgresEnv
+        "command" (list "sh" "-ec" $prepareDatabase "--" (include "langsmith.smithdb.bundledMetastoreDatabase" .))) }}
       {{- end }}
       {{- with $initContainers }}
       initContainers:
