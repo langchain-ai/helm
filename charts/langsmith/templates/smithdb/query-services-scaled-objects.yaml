@@ -1,0 +1,38 @@
+{{- if .Values.smithdb.enabled }}
+{{- range $component := list "query" "mutations" "runRules" "statsQuery" "exportQuery" }}
+{{- $componentValues := index $.Values.smithdb $component }}
+{{- $keda := $componentValues.autoscaling.keda }}
+{{- if and (dig "enabled" true $componentValues) $keda.enabled }}
+{{- if $componentValues.autoscaling.hpa.enabled }}
+{{- fail (printf "Only one of smithdb.%s.autoscaling.hpa.enabled or smithdb.%s.autoscaling.keda.enabled can be enabled at the same time." $component $component) }}
+{{- end }}
+{{- if not $keda.triggers }}
+{{- fail (printf "Set smithdb.%s.autoscaling.keda.triggers when enabling KEDA." $component) }}
+{{- end }}
+{{- $componentName := include "langsmith.smithdb.componentName" (dict "root" $ "component" $component) }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $componentName }}
+  namespace: {{ $.Values.namespace | default $.Release.Namespace }}
+  labels:
+    {{- include "langsmith.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $componentName }}
+  annotations:
+    scaledobject.keda.sh/transfer-hpa-ownership: "true"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $componentName }}
+  minReplicaCount: {{ $keda.minReplicaCount }}
+  maxReplicaCount: {{ $keda.maxReplicaCount }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      name: {{ $componentName }}
+  triggers:
+    {{- toYaml $keda.triggers | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}
