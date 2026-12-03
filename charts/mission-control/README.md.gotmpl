@@ -6,6 +6,19 @@
 
 A web console that runs **inside your Kubernetes cluster** to deploy and manage LangSmith (and peer LangChain Helm releases). Access is via `kubectl port-forward`  no ingress required.
 
+## Install with the `kubectl langsmith` plugin
+
+The simplest way to install Mission Control is the `kubectl langsmith` plugin. It installs this chart and opens the console in your browser. In **install mode** (the default) the console then walks you through installing LangSmith, with no `values.yaml` to write.
+
+```bash
+brew tap langchain-ai/tap
+brew install --cask langchain-ai/tap/langsmith-mission-control
+
+kubectl langsmith install --namespace langsmith
+```
+
+Use `kubectl langsmith install --mode manage` (Manage existing LangSmith) on a LangSmith that is already installed: the same console without the guided install, to upgrade it, change its license key and deploy changes. Use `kubectl langsmith install --mode observability` for a read-only console that only watches an existing Helm install of LangSmith. See [`examples/install-mode.yaml`](examples/install-mode.yaml) for the same setting with Helm (`config.mode`).
+
 ## Quick start
 
 ```bash
@@ -73,6 +86,7 @@ The `examples/` directory contains ready-to-use values overrides for common scen
 | `examples/ingress.yaml` | Expose via ingress controller instead of port-forward |
 | `examples/persistence.yaml` | Retain diagnostic bundles across pod restarts |
 | `examples/high-availability.yaml` | Multi-replica backend with JWT signing secret |
+| `examples/install-mode.yaml` | Run the guided LangSmith install (`config.mode: install`) |
 
 Apply an example with `-f`:
 
