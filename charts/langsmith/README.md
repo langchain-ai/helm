@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.17.68](https://img.shields.io/badge/Version-0.17.68-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.17.2026120200](https://img.shields.io/badge/AppVersion-0.17.2026120200-informational?style=flat-square)
+![Version: 0.17.69](https://img.shields.io/badge/Version-0.17.69-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.17.2026120200](https://img.shields.io/badge/AppVersion-0.17.2026120200-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -1137,6 +1137,10 @@ The trajectory Service is cluster-internal; no public route is added. Trajectory
 | smithdb.exportQuery.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.exportQuery.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.exportQuery.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.exportQuery.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.exportQuery.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.exportQuery.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.exportQuery.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.exportQuery.containerGrpcPort | int | `8080` |  |
 | smithdb.exportQuery.containerPort | int | `8060` |  |
 | smithdb.exportQuery.deployment.affinity | object | `{}` |  |
@@ -1375,6 +1379,10 @@ The trajectory Service is cluster-internal; no public route is added. Trajectory
 | smithdb.mutations.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.mutations.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.mutations.autoscaling.hpa.targetCPUUtilizationPercentage | int | `50` |  |
+| smithdb.mutations.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.mutations.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.mutations.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.mutations.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.mutations.containerGrpcPort | int | `8080` |  |
 | smithdb.mutations.containerPort | int | `8060` |  |
 | smithdb.mutations.deployment.affinity | object | `{}` |  |
@@ -1431,6 +1439,10 @@ The trajectory Service is cluster-internal; no public route is added. Trajectory
 | smithdb.query.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.query.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.query.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.query.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.query.autoscaling.keda.maxReplicaCount | int | `10` |  |
+| smithdb.query.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.query.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.query.containerGrpcPort | int | `8080` |  |
 | smithdb.query.containerPort | int | `8060` |  |
 | smithdb.query.deployment.affinity | object | `{}` |  |
@@ -1488,6 +1500,10 @@ The trajectory Service is cluster-internal; no public route is added. Trajectory
 | smithdb.runRules.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.runRules.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `90` |  |
 | smithdb.runRules.autoscaling.hpa.targetCPUUtilizationPercentage | int | `50` |  |
+| smithdb.runRules.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.runRules.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.runRules.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.runRules.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.runRules.containerGrpcPort | int | `8080` |  |
 | smithdb.runRules.containerPort | int | `8060` |  |
 | smithdb.runRules.deployment.affinity | object | `{}` |  |
@@ -1545,6 +1561,10 @@ The trajectory Service is cluster-internal; no public route is added. Trajectory
 | smithdb.statsQuery.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.statsQuery.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.statsQuery.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.statsQuery.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.statsQuery.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.statsQuery.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.statsQuery.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.statsQuery.containerGrpcPort | int | `8080` |  |
 | smithdb.statsQuery.containerPort | int | `8060` |  |
 | smithdb.statsQuery.deployment.affinity | object | `{}` |  |
