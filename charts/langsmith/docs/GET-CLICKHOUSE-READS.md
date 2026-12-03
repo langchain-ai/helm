@@ -1,5 +1,7 @@
 # Checking whether LangSmith still reads ClickHouse
 
+> These instructions are for LangSmith installs still on Helm chart 0.18.x. Complete this check before upgrading to [0.19](UPGRADE.md#before-upgrading-to-019).
+
 Once LangSmith runs on SmithDB, ClickHouse can be turned off when LangSmith stops reading it. This script counts the reads LangSmith made on ClickHouse over the last days, from ClickHouse's own `system.query_log`.
 
 On self-hosted, **Settings › Instance** tracks these reads every minute and tells you the next step. Use this script to cross-check it, or to see the queries behind a count.

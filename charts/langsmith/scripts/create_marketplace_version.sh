@@ -74,7 +74,7 @@ CONTAINER_IMAGES=$(cat <<EOF
     "${REGISTRY}/${REPO}:agent-builder-deep-agent-${VERSION}",
     "${REGISTRY}/${REPO}:postgres-15.15",
     "${REGISTRY}/${REPO}:redis-8",
-    "${REGISTRY}/${REPO}:clickhouse-server-25.12"
+    "${REGISTRY}/${REPO}:smithdb-${VERSION}"
 ]
 EOF
 )

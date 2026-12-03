@@ -5,12 +5,10 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
   - frontend/config-map.yaml
   - backend/deployment.yaml
   - backend/backfill-check.yaml
   - backend/postgres-migrations.yaml
-  - backend/clickhouse-migrations.yaml
   - platform-backend/deployment.yaml
   - ingest-queue/deployment.yaml
   - sandboxes/sandbox-host-deployment.yaml
@@ -130,7 +128,6 @@ tests:
     templates:
       - backend/backfill-check.yaml
       - backend/postgres-migrations.yaml
-      - backend/clickhouse-migrations.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env

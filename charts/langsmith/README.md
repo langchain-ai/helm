@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.16](https://img.shields.io/badge/Version-0.19.0--rc.16-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.17](https://img.shields.io/badge/Version-0.19.0--rc.17-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -71,9 +71,13 @@ When `sandboxes.enabled=true`, configure limits under `sandboxes.quotas`: `maxSa
 
 **Compatibility:** Configured sandbox quotas now apply to authenticated requests. Review existing Helm and organization-level quota overrides before upgrading.
 
+## SmithDB storage
+
+SmithDB is required in v0.19. By default the chart creates a dedicated `smithdb` database on the bundled PostgreSQL instance and uses a separate `smithdb` prefix in the bundled RustFS bucket. If your LangSmith application database is already named `smithdb`, configure a separate SmithDB metastore explicitly. For production, configure a PostgreSQL metastore and object store under `smithdb.config`. See [the SmithDB setup guide](https://docs.langchain.com/langsmith/self-host-smithdb) and [the v0.19 upgrade instructions](docs/UPGRADE.md) before upgrading a ClickHouse installation.
+
 ## SmithDB resource tiers
 
-`smithdb.resourceTier` sets per-replica CPU, memory, and cache size for SmithDB components. The default is `small`. Query and ingestion mount a volume named `cache` at `/data`; compaction worker and the migration Job mount it at `/tmp` for scratch files. Each is a per-pod [generic ephemeral volume](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/#generic-ephemeral-volumes) on `smithdb.cache.storageClassName`, or the cluster default StorageClass when empty. Provision that StorageClass with at least 7000 IOPS and 1000 MiB/s. The migration Job's volume is 100Gi in every tier.
+`smithdb.resourceTier` sets per-replica CPU, memory, and cache size for SmithDB components. The default is `small`. Query and ingestion mount a volume named `cache` at `/data`; compaction worker mounts it at `/tmp` for scratch files. Each is a per-pod [generic ephemeral volume](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/#generic-ephemeral-volumes) on `smithdb.cache.storageClassName`, or the cluster default StorageClass when empty. Provision that StorageClass with at least 7000 IOPS and 1000 MiB/s.
 
 Explicit component `resources` or `volumes` replace the tier values. Cache overrides must be named `cache` and use an `emptyDir` or inline ephemeral PVC; existing PVCs are unsupported. To cache on local SSD, set matching `emptyDir.sizeLimit` and `ephemeral-storage` requests and limits.
 
@@ -99,7 +103,7 @@ The query disk cache limit is set automatically from the PVC storage request or,
 
 ## Trajectory backend
 
-Online evaluations on trajectories use an internal gRPC listener in `platformBackend` on port `8086`, enabled when both `smithdb.enabled` and `smithdb.langsmith.query.enabled` are true. Otherwise, no trajectory listener, Service, or endpoint is configured. It shares the HTTP backend's SmithDB routing, resources, and scaling; readiness uses `/ready` while active.
+Online evaluations on trajectories use an internal gRPC listener in `platformBackend` on port `8086`, exposed in-cluster by the trajectory Service. It shares the HTTP backend's SmithDB routing, resources, and scaling; readiness uses `/ready`.
 
 The trajectory Service is cluster-internal; no public route is added. Trajectory processing can be memory intensive, consider setting [GOMEMLIMIT](https://pkg.go.dev/runtime#hdr-Environment_Variables) relative to your memory limit to mitigate OOMKilled errors for this service. If setting `GOMEMLIMIT` through `platformBackend.deployment.extraEnv`, account for the combined HTTP and trajectory workload and leave headroom below the container memory limit.
 
@@ -734,9 +738,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | images.backendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.backendImage.repository | string | `"docker.io/langchain/langsmith-backend"` |  |
 | images.backendImage.tag | string | `"0.19.3rc1"` |  |
-| images.clickhouseImage.pullPolicy | string | `"Always"` |  |
-| images.clickhouseImage.repository | string | `"docker.io/clickhouse/clickhouse-server"` |  |
-| images.clickhouseImage.tag | string | `"26.3.62.3"` |  |
 | images.deploymentDbImage.repository | string | `"docker.io/pgvector/pgvector"` |  |
 | images.deploymentDbImage.tag | string | `"pg15"` |  |
 | images.deploymentRedisImage.repository | string | `"docker.io/redis"` |  |
@@ -834,7 +835,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | ingestQueue.deployment.topologySpreadConstraints | list | `[]` |  |
 | ingestQueue.deployment.volumeMounts | list | `[]` |  |
 | ingestQueue.deployment.volumes | list | `[]` |  |
-| ingestQueue.enabled | bool | `true` |  |
 | ingestQueue.name | string | `"ingest-queue"` |  |
 | ingestQueue.pdb.annotations | object | `{}` |  |
 | ingestQueue.pdb.enabled | bool | `false` |  |
@@ -1345,7 +1345,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.compactionWorker.pdb.enabled | bool | `false` |  |
 | smithdb.compactionWorker.pdb.labels | object | `{}` |  |
 | smithdb.compactionWorker.pdb.minAvailable | int | `1` |  |
-| smithdb.config.existingSecretName | string | `""` | Existing secret containing SmithDB metastore credentials. |
+| smithdb.config.existingSecretName | string | `""` | Existing secret containing external SmithDB storage credentials. Leave unset to use the in-chart PostgreSQL metastore. |
 | smithdb.config.metastore.databaseSecretKey | string | `""` |  |
 | smithdb.config.metastore.hostSecretKey | string | `""` |  |
 | smithdb.config.metastore.iamAuthProvider | string | `""` |  |
@@ -1358,7 +1358,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.config.objectStore.azure.accountName | string | `""` | Azure Storage account name. Required when type is azure. |
 | smithdb.config.objectStore.azure.allowHttp | bool | `false` | Allow plain HTTP for endpoint overrides, such as local emulators. |
 | smithdb.config.objectStore.azure.endpoint | string | `""` | Optional Azure Blob service endpoint override. |
-| smithdb.config.objectStore.bucket | string | `""` |  |
+| smithdb.config.objectStore.bucket | string | `""` | External SmithDB bucket or container. Leave unset to use the in-chart RustFS bucket. |
 | smithdb.config.objectStore.gcs.endpoint | string | `""` | Optional GCS endpoint override, such as a sovereign cloud storage endpoint. A trailing slash is removed. |
 | smithdb.config.objectStore.s3.accessKeyIdSecretKey | string | `""` | Keys in smithdb.config.existingSecretName for static S3 credentials. Set both to "" when using ambient cloud identity, such as IRSA. |
 | smithdb.config.objectStore.s3.endpoint | string | `""` |  |
@@ -1367,7 +1367,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.config.objectStore.s3.region | string | `""` | Defaults to the SmithDB S3 client default when empty. |
 | smithdb.config.objectStore.s3.secretAccessKeySecretKey | string | `""` |  |
 | smithdb.config.objectStore.type | string | `"s3"` | Supported values: s3, gcs, azure. |
-| smithdb.enabled | bool | `false` | SmithDB is opt-in. Setup guide: https://docs.langchain.com/langsmith/self-host-smithdb. Users are encouraged to reach out to LangChain support (https://support.langchain.com/) before enabling it. |
 | smithdb.exportQuery.autoscaling.hpa.enabled | bool | `true` |  |
 | smithdb.exportQuery.autoscaling.hpa.maxReplicas | int | `5` |  |
 | smithdb.exportQuery.autoscaling.hpa.minReplicas | int | `1` |  |
@@ -1484,10 +1483,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.ingestion.service.annotations | object | `{}` |  |
 | smithdb.ingestion.service.labels | object | `{}` |  |
 | smithdb.ingestion.service.port | int | `8082` |  |
-| smithdb.langsmith | object | `{"ingestion":{"enabled":false},"migration":{"enabled":false},"query":{"enabled":false}}` | LangSmith configuration for SmithDB. |
-| smithdb.langsmith.ingestion.enabled | bool | `false` | Enables LangSmith run ingestion via SmithDB. When ClickHouse is enabled, ingestion writes to both backends. Requires smithdb.enabled. |
-| smithdb.langsmith.migration.enabled | bool | `false` | Detailed migration and taskdb configuration lives under smithdb.migration. |
-| smithdb.langsmith.query.enabled | bool | `false` | Enables SmithDB-powered queries. Requires smithdb.enabled. |
 | smithdb.metastoreMigration.command[0] | string | `"./smithdb"` |  |
 | smithdb.metastoreMigration.command[1] | string | `"metastore-migrate"` |  |
 | smithdb.metastoreMigration.job.activeDeadlineSeconds | int | `600` |  |
@@ -1516,108 +1511,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.metastoreMigration.job.volumeMounts | list | `[]` |  |
 | smithdb.metastoreMigration.job.volumes | list | `[]` |  |
 | smithdb.metastoreMigration.name | string | `"metastore-migration"` |  |
-| smithdb.migration.byocDestination.enabled | bool | `false` | Migrate into a BYOC data plane's SmithDB. S3 settings come from the SH_TO_BYOC_S3_* commonEnv entries. The role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region. Start with a fresh taskdb when switching an existing migration to this destination. The job reads ClickHouse and writes to the data plane, so smithdb.enabled and smithdb.langsmith.ingestion.enabled can stay false on the source installation. |
-| smithdb.migration.byocDestination.metastore.database | string | `""` |  |
-| smithdb.migration.byocDestination.metastore.host | string | `""` | BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it. |
-| smithdb.migration.byocDestination.metastore.port | int | `5432` |  |
-| smithdb.migration.byocDestination.metastore.username | string | `""` | Database user granted rds_iam. |
-| smithdb.migration.containerPort | int | `9040` |  |
-| smithdb.migration.endTime | string | `""` | Optional RFC3339 end bound for migrate-all (half-open window). Empty uses now. |
-| smithdb.migration.job.activeDeadlineSeconds | string | `nil` | Optional hard deadline for the Job. Leave unset for long-running full migrations. |
-| smithdb.migration.job.affinity | object | `{}` |  |
-| smithdb.migration.job.annotations | object | `{}` |  |
-| smithdb.migration.job.backoffLimit | int | `3` | Retry failed migrate-all pods up to this many times before marking the Job failed. |
-| smithdb.migration.job.command | list | `["/usr/local/bin/smithdb-with-taskdb-migrations-entrypoint.sh"]` | register non-overlapping jobs, drain the global queue, and exit. Override for another migration mode. |
-| smithdb.migration.job.extraContainerConfig | object | `{}` |  |
-| smithdb.migration.job.extraEnv[0].name | string | `"SMITHDB_MIGRATION__MAX_CONCURRENT_FETCHES"` |  |
-| smithdb.migration.job.extraEnv[0].value | string | `"500"` |  |
-| smithdb.migration.job.extraEnv[1].name | string | `"SMITHDB_MIGRATION__WORKER_POOL__PAGINATION_LIMIT"` |  |
-| smithdb.migration.job.extraEnv[1].value | string | `"25000"` |  |
-| smithdb.migration.job.initContainers | list | `[]` |  |
-| smithdb.migration.job.labels | object | `{}` |  |
-| smithdb.migration.job.nodeSelector | object | `{}` |  |
-| smithdb.migration.job.parallelism | int | `1` | migration pods. |
-| smithdb.migration.job.podSecurityContext.fsGroup | int | `1001` |  |
-| smithdb.migration.job.priorityClassName | string | `""` |  |
-| smithdb.migration.job.resources.limits.cpu | string | `"8"` |  |
-| smithdb.migration.job.resources.limits.memory | string | `"32Gi"` |  |
-| smithdb.migration.job.resources.requests.cpu | string | `"8"` |  |
-| smithdb.migration.job.resources.requests.memory | string | `"32Gi"` |  |
-| smithdb.migration.job.restartPolicy | string | `"Never"` |  |
-| smithdb.migration.job.securityContext | object | `{}` |  |
-| smithdb.migration.job.sidecars | list | `[]` |  |
-| smithdb.migration.job.suspend | bool | `false` | Pause migrate-all: terminates migration pods but keeps the Job and taskdb. Set false to resume. |
-| smithdb.migration.job.terminationGracePeriodSeconds | int | `120` |  |
-| smithdb.migration.job.tolerations | list | `[]` |  |
-| smithdb.migration.job.topologySpreadConstraints | list | `[]` |  |
-| smithdb.migration.job.ttlSecondsAfterFinished | int | `604800` | Keep finished migrate-all Jobs around for seven days so operators can inspect status/logs. |
-| smithdb.migration.job.volumeMounts[0].mountPath | string | `"/tmp"` |  |
-| smithdb.migration.job.volumeMounts[0].name | string | `"cache"` |  |
-| smithdb.migration.job.volumes | list | `[]` |  |
-| smithdb.migration.name | string | `"migration"` |  |
-| smithdb.migration.service | object | `{"annotations":{},"labels":{}}` | Headless Service in front of the migration Job pods, so each pod has a stable DNS record on containerPort. |
-| smithdb.migration.startTime | string | `""` | Optional RFC3339 start bound for migrate-all (half-open window). Empty uses end - 400 days. |
-| smithdb.migration.taskdb.postgres.auth | object | `{"database":"smithdb_migration","existingSecretName":"","password":"","passwordSecretKey":"postgres_password","username":"postgres"}` | Credentials for the in-chart taskdb Postgres instance. Used only when external.enabled is false. |
-| smithdb.migration.taskdb.postgres.auth.existingSecretName | string | `""` | Existing secret containing taskdb Postgres credentials. If set, the chart does not create one. |
-| smithdb.migration.taskdb.postgres.auth.password | string | `""` | Password for the chart-managed taskdb Postgres instance. Required unless existingSecretName is set. |
-| smithdb.migration.taskdb.postgres.containerPort | int | `5433` |  |
-| smithdb.migration.taskdb.postgres.enabled | bool | `true` | both the main LangSmith Postgres and the SmithDB metastore. |
-| smithdb.migration.taskdb.postgres.external | object | `{"database":"smithdb_migration","databaseSecretKey":"postgres_db","enabled":false,"existingSecretName":"","host":"","hostSecretKey":"postgres_host","iamAuthProvider":"","iamUsername":"","password":"","passwordSecretKey":"postgres_password","port":"5433","useSsl":false,"username":"postgres","usernameSecretKey":"postgres_user"}` | the SmithDB metastore. |
-| smithdb.migration.taskdb.postgres.external.existingSecretName | string | `""` | Existing secret containing external taskdb Postgres connection fields. If set, the chart does not create one. |
-| smithdb.migration.taskdb.postgres.external.iamAuthProvider | string | `""` | Cloud IAM authentication for the external taskdb: aws (RDS IAM) or azure (workload identity). Requires useSsl and connects as the migration Job's ServiceAccount identity; the password is not used. |
-| smithdb.migration.taskdb.postgres.external.iamUsername | string | `""` | Database role to connect as when iamAuthProvider is set. Overrides username and usernameSecretKey. |
-| smithdb.migration.taskdb.postgres.maxConnectionsPerMigrationPod | int | `10` | connections for every parallel pod plus one pod of headroom. |
-| smithdb.migration.taskdb.postgres.name | string | `"taskdb-postgres"` |  |
-| smithdb.migration.taskdb.postgres.service.annotations | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.service.labels | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.service.port | int | `5433` |  |
-| smithdb.migration.taskdb.postgres.serviceAccount | object | `{"annotations":{},"create":true,"labels":{},"name":""}` | ServiceAccount for the in-chart taskdb Postgres pod. |
-| smithdb.migration.taskdb.postgres.serviceAccount.name | string | `""` | Defaults to <release>-<smithdb.name>-<smithdb.migration.taskdb.postgres.name>. |
-| smithdb.migration.taskdb.postgres.statefulSet.affinity | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.annotations | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.automountServiceAccountToken | bool | `true` | Controls whether the in-chart taskdb Postgres pod automatically mounts a ServiceAccount token. |
-| smithdb.migration.taskdb.postgres.statefulSet.command | list | `[]` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.extraContainerConfig | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.extraEnv | list | `[]` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.initContainers | list | `[]` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.labels | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.livenessProbe.exec.command[0] | string | `"/bin/sh"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.livenessProbe.exec.command[1] | string | `"-c"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.livenessProbe.exec.command[2] | string | `"exec pg_isready -d \"$POSTGRES_DB\" -U \"$POSTGRES_USER\""` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.livenessProbe.failureThreshold | int | `6` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.livenessProbe.periodSeconds | int | `10` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.livenessProbe.timeoutSeconds | int | `1` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.nodeSelector | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.persistence.enabled | bool | `true` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.persistence.size | string | `"50Gi"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.persistence.storageClassName | string | `""` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.persistentVolumeClaimRetentionPolicy | object | `{"whenDeleted":"Delete","whenScaled":"Retain"}` | Delete the migration-scoped taskdb PVC when its StatefulSet is removed. |
-| smithdb.migration.taskdb.postgres.statefulSet.podSecurityContext | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.priorityClassName | string | `""` | Optional priority class for the in-chart SmithDB taskdb Postgres pod. |
-| smithdb.migration.taskdb.postgres.statefulSet.readinessProbe.exec.command[0] | string | `"/bin/sh"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.readinessProbe.exec.command[1] | string | `"-c"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.readinessProbe.exec.command[2] | string | `"exec pg_isready -d \"$POSTGRES_DB\" -U \"$POSTGRES_USER\""` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.readinessProbe.failureThreshold | int | `6` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.readinessProbe.periodSeconds | int | `10` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.readinessProbe.timeoutSeconds | int | `1` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.resources.limits.cpu | string | `"4"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.resources.limits.memory | string | `"8Gi"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.resources.requests.cpu | string | `"2"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.resources.requests.memory | string | `"4Gi"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.securityContext | object | `{}` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.sidecars | list | `[]` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.startupProbe.exec.command[0] | string | `"/bin/sh"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.startupProbe.exec.command[1] | string | `"-c"` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.startupProbe.exec.command[2] | string | `"exec pg_isready -d \"$POSTGRES_DB\" -U \"$POSTGRES_USER\""` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.startupProbe.failureThreshold | int | `6` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.startupProbe.periodSeconds | int | `10` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.startupProbe.timeoutSeconds | int | `1` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.terminationGracePeriodSeconds | int | `30` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.tolerations | list | `[]` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.topologySpreadConstraints | list | `[]` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.updateStrategy | object | `{}` | Optional StatefulSet update strategy for the in-chart SmithDB taskdb Postgres instance. |
-| smithdb.migration.taskdb.postgres.statefulSet.volumeMounts | list | `[]` |  |
-| smithdb.migration.taskdb.postgres.statefulSet.volumes | list | `[]` |  |
 | smithdb.mutations.autoscaling.hpa.enabled | bool | `true` |  |
 | smithdb.mutations.autoscaling.hpa.maxReplicas | int | `5` |  |
 | smithdb.mutations.autoscaling.hpa.minReplicas | int | `1` |  |
@@ -1949,7 +1842,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | config.blobStorage.azureStorageContainerName | string | `""` | Required if using Azure blob storage |
 | config.blobStorage.azureStorageServiceUrlOverride | string | `""` | Optional. Use this to customize the service URL, which by default is 'https://<storage_account_name>.blob.core.windows.net/' |
 | config.blobStorage.bucketName | string | `""` |  |
-| config.blobStorage.chSearchEnabled | bool | `true` |  |
 | config.blobStorage.engine | string | `"S3"` |  |
 | config.blobStorage.external.enabled | bool | `false` | Use your own S3, GCS, or Azure blob storage, configured below. When false and neither bucketName nor azureStorageContainerName is set, the chart deploys RustFS (see `rustfs`) and uses it instead. For production, we strongly recommend external blob storage. |
 | config.blobStorage.kmsEncryptionEnabled | bool | `false` |  |
@@ -2167,28 +2059,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | backend.backfillCheck.ttlSecondsAfterFinished | int | `600` |  |
 | backend.backfillCheck.volumeMounts | list | `[]` |  |
 | backend.backfillCheck.volumes | list | `[]` |  |
-| backend.clickhouseMigrations.affinity | object | `{}` |  |
-| backend.clickhouseMigrations.annotations | object | `{}` |  |
-| backend.clickhouseMigrations.command[0] | string | `"./ch_migration_entrypoint.sh"` |  |
-| backend.clickhouseMigrations.enabled | bool | `true` |  |
-| backend.clickhouseMigrations.extraContainerConfig | object | `{}` |  |
-| backend.clickhouseMigrations.extraEnv | list | `[]` |  |
-| backend.clickhouseMigrations.initContainers | list | `[]` |  |
-| backend.clickhouseMigrations.labels | object | `{}` |  |
-| backend.clickhouseMigrations.nodeSelector | object | `{}` |  |
-| backend.clickhouseMigrations.podSecurityContext | object | `{}` |  |
-| backend.clickhouseMigrations.randomizeName | bool | `false` |  |
-| backend.clickhouseMigrations.resources.limits.cpu | string | `"1000m"` |  |
-| backend.clickhouseMigrations.resources.limits.memory | string | `"1Gi"` |  |
-| backend.clickhouseMigrations.resources.requests.cpu | string | `"200m"` |  |
-| backend.clickhouseMigrations.resources.requests.memory | string | `"500Mi"` |  |
-| backend.clickhouseMigrations.securityContext | object | `{}` |  |
-| backend.clickhouseMigrations.sidecars | list | `[]` |  |
-| backend.clickhouseMigrations.tolerations | list | `[]` |  |
-| backend.clickhouseMigrations.topologySpreadConstraints | list | `[]` |  |
-| backend.clickhouseMigrations.ttlSecondsAfterFinished | int | `600` |  |
-| backend.clickhouseMigrations.volumeMounts | list | `[]` |  |
-| backend.clickhouseMigrations.volumes | list | `[]` |  |
 | backend.containerPort | int | `1984` |  |
 | backend.deployment.affinity | object | `{}` |  |
 | backend.deployment.annotations | object | `{}` |  |
@@ -2292,100 +2162,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | backend.serviceAccount.create | bool | `true` |  |
 | backend.serviceAccount.labels | object | `{}` |  |
 | backend.serviceAccount.name | string | `""` |  |
-
-## Clickhouse
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| clickhouse.config.allowSimdjson | bool | `true` |  |
-| clickhouse.config.logLevel | string | `"warning"` |  |
-| clickhouse.containerHttpPort | int | `8123` |  |
-| clickhouse.containerNativePort | int | `9000` |  |
-| clickhouse.disableSecretCreation | bool | `false` |  |
-| clickhouse.enabled | bool | `true` | Enable ClickHouse for ingestion and queries. Keep enabled when using external ClickHouse.  WARNING: Disabling ClickHouse or switching to an external instance DELETES the chart-managed workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned.  To move off ClickHouse, keep this enabled and first stop only its queries with CLICKHOUSE_QUERY_ENABLED=false in commonEnv. Disable it after Settings > Instance shows 7 days with no reads. |
-| clickhouse.external.clientCert.certSecretKey | string | `"tls.crt"` |  |
-| clickhouse.external.clientCert.keySecretKey | string | `"tls.key"` |  |
-| clickhouse.external.clientCert.secretName | string | `""` |  |
-| clickhouse.external.cluster | string | `""` |  |
-| clickhouse.external.database | string | `"default"` |  |
-| clickhouse.external.databaseSecretKey | string | `"clickhouse_db"` |  |
-| clickhouse.external.enabled | bool | `false` |  |
-| clickhouse.external.existingSecretName | string | `""` |  |
-| clickhouse.external.host | string | `""` |  |
-| clickhouse.external.hostSecretKey | string | `"clickhouse_host"` |  |
-| clickhouse.external.hybrid | bool | `false` | Must be set to true if using managed ClickHouse |
-| clickhouse.external.nativePort | string | `"9000"` |  |
-| clickhouse.external.nativePortSecretKey | string | `"clickhouse_native_port"` |  |
-| clickhouse.external.password | string | `"password"` |  |
-| clickhouse.external.passwordSecretKey | string | `"clickhouse_password"` |  |
-| clickhouse.external.port | string | `"8123"` |  |
-| clickhouse.external.portSecretKey | string | `"clickhouse_port"` |  |
-| clickhouse.external.tls | bool | `false` |  |
-| clickhouse.external.tlsSecretKey | string | `"clickhouse_tls"` |  |
-| clickhouse.external.user | string | `"default"` |  |
-| clickhouse.external.userSecretKey | string | `"clickhouse_user"` |  |
-| clickhouse.metrics.port | int | `9363` |  |
-| clickhouse.name | string | `"clickhouse"` |  |
-| clickhouse.pdb.annotations | object | `{}` |  |
-| clickhouse.pdb.enabled | bool | `false` |  |
-| clickhouse.pdb.labels | object | `{}` |  |
-| clickhouse.pdb.minAvailable | int | `1` |  |
-| clickhouse.service.annotations | object | `{}` |  |
-| clickhouse.service.httpPort | int | `8123` |  |
-| clickhouse.service.labels | object | `{}` |  |
-| clickhouse.service.loadBalancerIP | string | `""` |  |
-| clickhouse.service.loadBalancerSourceRanges | list | `[]` |  |
-| clickhouse.service.nativePort | int | `9000` |  |
-| clickhouse.service.type | string | `"ClusterIP"` |  |
-| clickhouse.serviceAccount.annotations | object | `{}` |  |
-| clickhouse.serviceAccount.automountServiceAccountToken | bool | `true` |  |
-| clickhouse.serviceAccount.create | bool | `true` |  |
-| clickhouse.serviceAccount.labels | object | `{}` |  |
-| clickhouse.serviceAccount.name | string | `""` |  |
-| clickhouse.statefulSet.affinity | object | `{}` |  |
-| clickhouse.statefulSet.annotations | object | `{}` |  |
-| clickhouse.statefulSet.command[0] | string | `"/bin/bash"` |  |
-| clickhouse.statefulSet.command[1] | string | `"-c"` |  |
-| clickhouse.statefulSet.command[2] | string | `"sed 's/id -g/id -gn/' /entrypoint.sh > /tmp/entrypoint.sh; exec bash /tmp/entrypoint.sh"` |  |
-| clickhouse.statefulSet.extraContainerConfig | object | `{}` |  |
-| clickhouse.statefulSet.extraEnv | list | `[]` |  |
-| clickhouse.statefulSet.initContainers | list | `[]` |  |
-| clickhouse.statefulSet.labels | object | `{}` |  |
-| clickhouse.statefulSet.lifecycle | object | `{}` |  |
-| clickhouse.statefulSet.livenessProbe.failureThreshold | int | `6` |  |
-| clickhouse.statefulSet.livenessProbe.httpGet.path | string | `"/ping"` |  |
-| clickhouse.statefulSet.livenessProbe.httpGet.port | int | `8123` |  |
-| clickhouse.statefulSet.livenessProbe.periodSeconds | int | `10` |  |
-| clickhouse.statefulSet.livenessProbe.timeoutSeconds | int | `1` |  |
-| clickhouse.statefulSet.nodeSelector | object | `{}` |  |
-| clickhouse.statefulSet.persistence.enabled | bool | `true` |  |
-| clickhouse.statefulSet.persistence.size | string | `"50Gi"` |  |
-| clickhouse.statefulSet.persistence.storageClassName | string | `""` |  |
-| clickhouse.statefulSet.persistentVolumeClaimRetentionPolicy | object | `{}` |  |
-| clickhouse.statefulSet.podSecurityContext | object | `{}` |  |
-| clickhouse.statefulSet.priorityClassName | string | `""` | Optional priority class for the in-chart ClickHouse pod. |
-| clickhouse.statefulSet.readinessProbe.failureThreshold | int | `6` |  |
-| clickhouse.statefulSet.readinessProbe.httpGet.path | string | `"/ping"` |  |
-| clickhouse.statefulSet.readinessProbe.httpGet.port | int | `8123` |  |
-| clickhouse.statefulSet.readinessProbe.periodSeconds | int | `10` |  |
-| clickhouse.statefulSet.readinessProbe.timeoutSeconds | int | `1` |  |
-| clickhouse.statefulSet.resources.limits.cpu | string | `"8000m"` |  |
-| clickhouse.statefulSet.resources.limits.memory | string | `"32Gi"` |  |
-| clickhouse.statefulSet.resources.requests.cpu | string | `"3500m"` |  |
-| clickhouse.statefulSet.resources.requests.memory | string | `"12Gi"` |  |
-| clickhouse.statefulSet.securityContext | object | `{}` |  |
-| clickhouse.statefulSet.sidecars | list | `[]` |  |
-| clickhouse.statefulSet.startupProbe.failureThreshold | int | `6` |  |
-| clickhouse.statefulSet.startupProbe.httpGet.path | string | `"/ping"` |  |
-| clickhouse.statefulSet.startupProbe.httpGet.port | int | `8123` |  |
-| clickhouse.statefulSet.startupProbe.periodSeconds | int | `10` |  |
-| clickhouse.statefulSet.startupProbe.timeoutSeconds | int | `1` |  |
-| clickhouse.statefulSet.terminationGracePeriodSeconds | int | `30` |  |
-| clickhouse.statefulSet.tolerations | list | `[]` |  |
-| clickhouse.statefulSet.topologySpreadConstraints | list | `[]` |  |
-| clickhouse.statefulSet.updateStrategy | object | `{}` | Leave unset to keep the Kubernetes default RollingUpdate behavior. |
-| clickhouse.statefulSet.volumeMounts | list | `[]` |  |
-| clickhouse.statefulSet.volumes | list | `[]` |  |
 
 ## E2E Test
 

@@ -9,6 +9,7 @@ suite: AUTH_ENDPOINT shared config
 set:
   # validate.yaml requires a blob storage bucket as of v0.18.
   config.blobStorage.bucketName: "langsmith-test"
+  smithdb.config.objectStore.bucket: "smithdb-test"
   insights.enabled: false
   polly.enabled: false
   config.langsmithLicenseKey: "lic"

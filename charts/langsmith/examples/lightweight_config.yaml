@@ -59,10 +59,3 @@ redis:
       requests:
         cpu: 200m
         memory: 500Mi
-
-clickhouse:
-  statefulSet:
-    resources:
-      requests:
-        cpu: 200m
-        memory: 500Mi

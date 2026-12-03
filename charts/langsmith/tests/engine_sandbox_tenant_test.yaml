@@ -9,7 +9,6 @@ templates:
   - templates/secrets.yaml
   - templates/redis/secrets.yaml
   - templates/postgres/secrets.yaml
-  - templates/clickhouse/secrets.yaml
 tests:
   - it: should pass the sandbox tenant to both engine pods
     templates:

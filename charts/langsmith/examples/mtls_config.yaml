@@ -10,13 +10,6 @@ backend:
     fsGroup: 1000
   migrations:
     fsGroup: 1000
-  clickhouseMigrations:
-    fsGroup: 1000
-    extraEnv:
-      # It is required to keep a non-TLS port for migrations job to run on upgrade.
-      # By default it is 9000, this is an example of how to override it.
-      - name: CLICKHOUSE_MIGRATE_NATIVE_PORT
-        value: "9000"
   authBootstrap:
     fsGroup: 1000
 e2eTest:
@@ -58,23 +51,6 @@ config:
     secretName: "custom-ca-secret"
     secretKey: "ca.crt"
 
-# MTLS Configuration for ClickHouse. Note that you MUST keep a non-TLS port for migrations job to run on upgrade. See the comment above, under "backend" for more details.
-# Outside of the 1 migration job that runs on upgrade, the application will always use the secure port.
-clickhouse:
-  external:
-    enabled: true
-    host: "langsmith-clickhouse-mtls.default.svc.cluster.local"
-    port: "8443"
-    nativePort: "9440"
-    user: "default"
-    password: "password"
-    database: "default"
-    tls: true
-    clientCert:
-      secretName: "clickhouse-client-cert"
-      certSecretKey: "tls.crt"
-      keySecretKey: "tls.key"
-
 # External Postgres with mTLS authentication
 postgres:
   external:
@@ -95,3 +71,14 @@ redis:
       secretName: "redis-client-cert" # You will need to create this secret with the client certificate and private key.
       certSecretKey: "tls.crt"  # Key in the secret for the certificate
       keySecretKey: "tls.key"   # Key in the secret for the private key
+
+# Create this Secret for a separate SmithDB metastore. The application Postgres client certificate above is not used by SmithDB.
+smithdb:
+  config:
+    existingSecretName: "smithdb-metastore"
+    metastore:
+      hostSecretKey: "smithdb_metastore_db_host"
+      databaseSecretKey: "smithdb_metastore_db_name"
+      usernameSecretKey: "smithdb_metastore_db_username"
+      passwordSecretKey: "smithdb_metastore_db_password"
+      useSsl: true

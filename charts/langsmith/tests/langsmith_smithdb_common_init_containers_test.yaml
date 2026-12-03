@@ -2,7 +2,6 @@ suite: test smithdb common init containers
 templates:
   - smithdb/query-deployment.yaml
   - smithdb/cluster-manager-deployment.yaml
-  - smithdb/migration-job.yaml
   - smithdb/metastore-migration.yaml
 capabilities:
   majorVersion: 1
@@ -76,25 +75,3 @@ tests:
             name: proxy
             image: example.com/proxy:1.0.0
             restartPolicy: Always
-
-  - it: should add common init containers to the data migration job
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.blobStorage.bucketName: langsmith-blob
-      config.blobStorage.apiURL: http://blob-store:9000
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.enabled: true
-      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
-      smithdb.commonInitContainers:
-        - name: proxy
-          image: example.com/proxy:1.0.0
-          restartPolicy: Always
-    template: smithdb/migration-job.yaml
-    asserts:
-      - equal:
-          path: spec.template.spec.restartPolicy
-          value: Never
-      - equal:
-          path: spec.template.spec.initContainers[0].restartPolicy
-          value: Always

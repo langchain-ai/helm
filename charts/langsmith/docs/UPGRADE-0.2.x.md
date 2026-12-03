@@ -1,6 +1,8 @@
 # Upgrade from v0.1.x to v0.2.x
 
-Langsmith now uses Clickhouse to power analytics/handle runs. This means that you will need to migrate your old runs to the new database. See the Clickhouse section in values.yaml for more information.
+> This guide is only for chart 0.1.x to 0.2.x upgrades. For the archived migration scripts and manifests, use the [0.18 chart source](https://github.com/langchain-ai/helm/tree/langsmith-0.18.13/charts/langsmith/scripts), not the current checkout.
+
+Langsmith 0.2.x uses Clickhouse to power analytics/handle runs. This means that you will need to migrate your old runs to the new database. See the Clickhouse section in values.yaml for more information.
 
 If you don't have the repo added, run the following command to add it:
 ```bash

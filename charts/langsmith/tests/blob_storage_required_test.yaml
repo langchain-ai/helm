@@ -52,6 +52,7 @@ tests:
       config.blobStorage.enabled: true
       config.blobStorage.engine: "gcs"
       config.blobStorage.bucketName: "langsmith-test"
+      smithdb.config.objectStore.bucket: "smithdb-test"
     asserts:
       - notFailedTemplate: {}
 
@@ -59,6 +60,7 @@ tests:
     set:
       config.blobStorage.engine: "Azure"
       config.blobStorage.azureStorageContainerName: "langsmith-test"
+      smithdb.config.objectStore.bucket: "smithdb-test"
     asserts:
       - notFailedTemplate: {}
 

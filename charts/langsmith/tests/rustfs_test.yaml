@@ -10,7 +10,6 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
   - frontend/config-map.yaml
   - operator/config-map.yaml
 release:

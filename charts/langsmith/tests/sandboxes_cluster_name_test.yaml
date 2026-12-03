@@ -5,7 +5,6 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
   - frontend/config-map.yaml
   - backend/deployment.yaml
   - platform-backend/deployment.yaml

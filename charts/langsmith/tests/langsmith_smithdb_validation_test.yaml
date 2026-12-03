@@ -4,7 +4,26 @@ templates:
 set:
   # validate.yaml requires a blob storage bucket as of v0.18.
   config.blobStorage.bucketName: "langsmith-test"
+  smithdb.config.objectStore.bucket: "smithdb-test"
 tests:
+  - it: rejects disabling the Go ingestion queue even when optional validation is skipped
+    set:
+      ingestQueue.enabled: false
+      config.skipValidation: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "ingestQueue.enabled was removed in v0.19: SmithDB and the Go ingest queue always run. Remove it from your values."
+  - it: ignores the removed always-on switches when a v0.18 values file leaves them true
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-secret
+      smithdb.enabled: true
+      smithdb.langsmith.ingestion.enabled: true
+      smithdb.langsmith.query.enabled: "true"
+      ingestQueue.enabled: true
+    asserts:
+      - notFailedTemplate: {}
   - it: should reject Azure object storage without an account name
     values:
       - ./values/smithdb-enabled.yaml
@@ -80,16 +99,6 @@ tests:
       - failedTemplate:
           errorMessage: "smithdb.compactionWorker.autoscaling.minReplicas is no longer supported. Use autoscaling.hpa.* for chart-managed HPA or autoscaling.keda.* for KEDA; only one scaler can be enabled at a time."
 
-  - it: should reject legacy smithdb.migration.deployment values
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      smithdb.migration.deployment.resources.limits.cpu: 4000m
-    asserts:
-      - failedTemplate:
-          errorMessage: "As of v17, the migration workload is configured under smithdb.migration.job. Configuration must be moved from smithdb.migration.deployment to smithdb.migration.job."
-
   - it: should reject legacy flat query autoscaling.enabled
     values:
       - ./values/smithdb-enabled.yaml
@@ -119,7 +128,7 @@ tests:
       smithdb.mutations.deployment.replicas: 0
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.mutations.deployment.replicas must be greater than 0 when smithdb.enabled is true."
+          errorMessage: "smithdb.mutations.deployment.replicas must be greater than 0."
 
   - it: should reject legacy flat mutations autoscaling.enabled
     values:
@@ -140,152 +149,28 @@ tests:
       smithdb.query.deployment.replicas: 0
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.query.deployment.replicas must be greater than 0 when smithdb.enabled is true."
+          errorMessage: "smithdb.query.deployment.replicas must be greater than 0."
 
-  - it: should reject migration before SmithDB ingestion is enabled
-    values:
-      - ./values/smithdb-enabled.yaml
+  - it: rejects disabling SmithDB ingestion
     set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.ingestion.enabled: false
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.enabled: true
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.langsmith.ingestion.enabled must be true when smithdb.langsmith.migration.enabled is true."
-
-  - it: should reject chart-managed taskdb postgres without a password
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.enabled: true
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.migration.taskdb.postgres.auth.password is required when smithdb.migration.taskdb.postgres.enabled is true and auth.existingSecretName is not set."
-
-  - it: should reject a quoted migration Job suspend value
-    set:
-      smithdb.migration.job.suspend: "true"
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.migration.job.suspend must be a boolean. Do not quote true or false."
-
-  - it: should reject non-positive migration parallelism
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.job.parallelism: 0
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.migration.job.parallelism must be greater than 0 when smithdb migration is enabled."
-
-  - it: should reject non-positive taskdb connections per migration pod
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.maxConnectionsPerMigrationPod: 0
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.migration.taskdb.postgres.maxConnectionsPerMigrationPod must be greater than 0."
-
-  - it: should reject external taskdb postgres without a password
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.enabled: true
-      smithdb.migration.taskdb.postgres.external.enabled: true
-      smithdb.migration.taskdb.postgres.external.host: external-taskdb
-      smithdb.migration.taskdb.postgres.external.database: external_taskdb
-      smithdb.migration.taskdb.postgres.external.username: external_user
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.migration.taskdb.postgres.external.password is required when smithdb.migration.taskdb.postgres.external.enabled is true and external.existingSecretName is not set."
-
-  - it: should reject a configuration without an ingestion backend
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      clickhouse.enabled: false
       smithdb.langsmith.ingestion.enabled: false
     asserts:
       - failedTemplate:
-          errorMessage: "At least one ingestion backend must be enabled: clickhouse.enabled or smithdb.langsmith.ingestion.enabled."
+          errorMessage: "smithdb.langsmith.ingestion.enabled was removed in v0.19: SmithDB and the Go ingest queue always run. Remove it from your values."
 
-  - it: should reject a configuration without a query backend
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      clickhouse.enabled: false
-      smithdb.langsmith.query.enabled: false
-    asserts:
-      - failedTemplate:
-          errorMessage: "At least one query backend must be enabled: clickhouse.enabled or smithdb.langsmith.query.enabled."
-
-  - it: should reject external ClickHouse when ClickHouse is disabled
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      clickhouse.enabled: false
-      clickhouse.external.enabled: true
-    asserts:
-      - failedTemplate:
-          errorMessage: "clickhouse.external.enabled must be false when clickhouse.enabled is false."
-
-  - it: should reject SmithDB query routing when SmithDB is disabled
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      smithdb.enabled: false
-      smithdb.langsmith.ingestion.enabled: false
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.enabled must be true when smithdb.langsmith.query.enabled is true."
-
-  - it: should reject a string ClickHouse enabled value even when validation is skipped
-    set:
-      config.skipValidation: true
-      clickhouse.enabled: "false"
-    asserts:
-      - failedTemplate:
-          errorMessage: "clickhouse.enabled must be a boolean. Do not quote true or false."
-
-  - it: should reject a string SmithDB ingestion enabled value
-    set:
-      smithdb.langsmith.ingestion.enabled: "false"
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.langsmith.ingestion.enabled must be a boolean. Do not quote true or false."
-
-  - it: should reject a string SmithDB migration enabled value
-    set:
-      smithdb.langsmith.migration.enabled: "false"
-    asserts:
-      - failedTemplate:
-          errorMessage: "smithdb.langsmith.migration.enabled must be a boolean. Do not quote true or false."
-
-  - it: should reject a string SmithDB query enabled value
+  - it: rejects disabling SmithDB queries
     set:
       smithdb.langsmith.query.enabled: "false"
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.langsmith.query.enabled must be a boolean. Do not quote true or false."
+          errorMessage: "smithdb.langsmith.query.enabled was removed in v0.19: SmithDB and the Go ingest queue always run. Remove it from your values."
+
+  - it: rejects disabling SmithDB
+    set:
+      smithdb.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "smithdb.enabled was removed in v0.19: SmithDB and the Go ingest queue always run. Remove it from your values."
 
   - it: should reject a string SmithDB recovery strategy enabled value
     set:
@@ -310,14 +195,14 @@ tests:
       smithdb.langsmith.dualIngest.enabled: true
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.langsmith.dualIngest.enabled is no longer supported. Use smithdb.langsmith.ingestion.enabled."
+          errorMessage: "smithdb.langsmith.dualIngest.enabled is no longer supported. SmithDB ingestion always runs in v0.19; remove it."
 
   - it: should reject the legacy SmithDB frontend query flag when enabled
     set:
       smithdb.langsmith.frontend.useSmithDBEndpoints: true
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.langsmith.frontend.useSmithDBEndpoints is no longer supported. Use smithdb.langsmith.query.enabled."
+          errorMessage: "smithdb.langsmith.frontend.useSmithDBEndpoints is no longer supported. SmithDB queries always run in v0.19; remove it."
 
   - it: should reject the legacy SmithDB LSM backfill flag when enabled
     set:
@@ -325,17 +210,6 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "smithdb.langsmith.lsmBackfill.enabled is no longer supported. Remove it and follow the SmithDB migration guidance for this chart version."
-
-  - it: should reject SmithDB migration after ClickHouse is disabled
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      config.existingSecretName: langsmith-secret
-      clickhouse.enabled: false
-      smithdb.langsmith.migration.enabled: true
-    asserts:
-      - failedTemplate:
-          errorMessage: "clickhouse.enabled must be true when smithdb.langsmith.migration.enabled is true."
 
   - it: should reject common init containers without an image
     values:
@@ -359,59 +233,73 @@ tests:
       - failedTemplate:
           errorMessage: "smithdb.commonInitContainers[0] must be a container object."
 
-  - it: should reject an unsupported taskdb IAM auth provider
-    values:
-      - ./values/smithdb-enabled.yaml
+  - it: should reject the removed clickhouse value even with validation skipped
     set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.external.enabled: true
-      smithdb.migration.taskdb.postgres.external.host: external-taskdb
-      smithdb.migration.taskdb.postgres.external.useSsl: true
-      smithdb.migration.taskdb.postgres.external.iamAuthProvider: gcp
+      config.skipValidation: true
+      clickhouse.enabled: false
     asserts:
       - failedTemplate:
-          errorPattern: 'smithdb.migration.taskdb.postgres.external.iamAuthProvider must be one of \[aws, azure\], got "gcp"'
+          errorMessage: "clickhouse was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading."
 
-  - it: should reject taskdb IAM auth without SSL
-    values:
-      - ./values/smithdb-enabled.yaml
+  - it: should reject the removed images.clickhouseImage value even with validation skipped
     set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.external.enabled: true
-      smithdb.migration.taskdb.postgres.external.host: external-taskdb
-      smithdb.migration.taskdb.postgres.external.iamAuthProvider: aws
+      config.skipValidation: true
+      images.clickhouseImage: {}
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.migration.taskdb.postgres.external.useSsl must be true when smithdb.migration.taskdb.postgres.external.iamAuthProvider is set."
+          errorMessage: "images.clickhouseImage was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading."
 
-  - it: should reject taskdb IAM auth for the chart-managed taskdb
-    values:
-      - ./values/smithdb-enabled.yaml
+  - it: should reject the removed backend.clickhouseMigrations value even with validation skipped
     set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
-      smithdb.migration.taskdb.postgres.external.iamAuthProvider: aws
+      config.skipValidation: true
+      backend.clickhouseMigrations.enabled: false
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.migration.taskdb.postgres.external.iamAuthProvider requires smithdb.migration.taskdb.postgres.external.enabled to be true."
+          errorMessage: "backend.clickhouseMigrations was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading."
 
-  - it: should still require the taskdb host when IAM auth drops the password requirement
-    values:
-      - ./values/smithdb-enabled.yaml
+  - it: should reject the removed config.blobStorage.chSearchEnabled value even with validation skipped
     set:
-      config.existingSecretName: langsmith-secret
-      smithdb.langsmith.query.enabled: false
-      smithdb.langsmith.migration.enabled: true
-      smithdb.migration.taskdb.postgres.external.enabled: true
-      smithdb.migration.taskdb.postgres.external.useSsl: true
-      smithdb.migration.taskdb.postgres.external.iamAuthProvider: aws
-      smithdb.migration.taskdb.postgres.external.iamUsername: smithdb_migration_iam
+      config.skipValidation: true
+      config.blobStorage.chSearchEnabled: false
     asserts:
       - failedTemplate:
-          errorMessage: "smithdb.migration.taskdb.postgres.external.host is required when smithdb.migration.taskdb.postgres.external.enabled is true and external.existingSecretName is not set."
+          errorMessage: "config.blobStorage.chSearchEnabled was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading."
+
+  - it: should reject the removed smithdb.langsmith.migration value even with validation skipped
+    set:
+      config.skipValidation: true
+      smithdb.langsmith.migration.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "smithdb.langsmith.migration was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading."
+
+  - it: should reject the removed smithdb.migration value even with validation skipped
+    set:
+      config.skipValidation: true
+      smithdb.migration: {}
+    asserts:
+      - failedTemplate:
+          errorMessage: "smithdb.migration was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading."
+
+  - it: should reject a legacy ClickHouse env override in a component
+    set:
+      config.skipValidation: true
+      queue.deployment.extraEnv:
+        - name: CLICKHOUSE_QUERY_ENABLED
+          value: "false"
+    asserts:
+      - failedTemplate:
+          errorMessage: "CLICKHOUSE_QUERY_ENABLED was removed from chart values in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading."
+
+  - it: should require a SmithDB metastore secret with an external application database
+    set:
+      config.existingSecretName: langsmith-secret
+      config.authType: mixed
+      config.basicAuth.enabled: true
+      config.basicAuth.initialOrgAdminEmail: dev@example.com
+      insights.enabled: false
+      polly.enabled: false
+      postgres.external.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "smithdb.config.existingSecretName is required when not using the bundled PostgreSQL metastore."

@@ -5,7 +5,6 @@ templates:
   - secrets.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
   - frontend/config-map.yaml
   - frontend/deployment.yaml
   - ingress.yaml
@@ -21,6 +20,7 @@ templates:
 set:
   # validate.yaml requires a blob storage bucket as of v0.18.
   config.blobStorage.bucketName: "langsmith-test"
+  smithdb.config.objectStore.bucket: "smithdb-test"
 tests:
   - it: should not render sandbox runtime resources by default
     set:

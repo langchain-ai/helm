@@ -9,7 +9,6 @@ templates:
   - frontend/config-map.yaml
   - redis/secrets.yaml
   - postgres/secrets.yaml
-  - clickhouse/secrets.yaml
 set:
   config.skipValidation: true
   fleet.enabled: true

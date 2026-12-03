@@ -159,7 +159,6 @@ queue:
         memory: 500Mi
 
 ingestQueue:
-  enabled: true
   deployment:
     replicas: 1
     resources:
@@ -175,13 +174,6 @@ postgres:
         memory: 500Mi
 
 redis:
-  statefulSet:
-    resources:
-      requests:
-        cpu: 100m
-        memory: 500Mi
-
-clickhouse:
   statefulSet:
     resources:
       requests:

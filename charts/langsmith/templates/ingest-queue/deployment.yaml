@@ -18,7 +18,6 @@
 {{- include "langsmith.sandboxes.ownClusterEnv" . }}
 {{- end }}
 {{- end -}}
-{{- if .Values.ingestQueue.enabled }}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "ingestQueueEnvVars" . | fromYamlArray) .Values.ingestQueue.deployment.extraEnv -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.ingestQueue.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray)  -}}
@@ -156,5 +155,4 @@ spec:
 {{- if .Values.ingestQueue.rollout.enabled }}
   strategy:
     {{- toYaml .Values.ingestQueue.rollout.strategy | nindent 4 }}
-{{- end }}
 {{- end }}
