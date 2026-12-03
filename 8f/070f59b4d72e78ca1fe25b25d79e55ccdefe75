@@ -1,0 +1,31 @@
+charts/mission-control/README.md
+  s_54544d8ee4ad7a::t_a0618efb79bb82 20,149
+charts/mission-control/README.md.gotmpl
+  s_54544d8ee4ad7a::t_4914beb7db0004 20
+charts/mission-control/templates/NOTES.txt
+  s_54544d8ee4ad7a::t_ee19dfc5ad9609 28-33
+charts/mission-control/templates/_helpers.tpl
+  s_54544d8ee4ad7a::t_e8efa4deba32bf 239-241,255-256
+charts/mission-control/templates/_validate.tpl
+  s_54544d8ee4ad7a::t_439e7c3386941a 31-35
+charts/mission-control/tests/mode_test.yaml
+  s_54544d8ee4ad7a::t_e8d90074c3e169 414-455
+charts/mission-control/values.yaml
+  s_54544d8ee4ad7a::t_f160573aeb11bb 33-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8f070f59b4d72e78ca1fe25b25d79e55ccdefe75",
+  "prompts": {},
+  "sessions": {
+    "s_54544d8ee4ad7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_54544d8ee4ad7a",
+        "model": "unknown"
+      },
+      "human_author": "gdibben <gethin.dibben@langchain.dev>"
+    }
+  }
+}

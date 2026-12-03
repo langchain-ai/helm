@@ -1,0 +1,32 @@
+charts/langsmith/templates/_helpers.tpl
+  s_a4f506e1a1c40f::t_2cad0fe17b1ec6 1446-1450
+charts/langsmith/README.md
+  s_a4f506e1a1c40f::t_2afdddbfa45721 2634-2638
+charts/langsmith/templates/platform-backend/deployment.yaml
+  s_a4f506e1a1c40f::t_3c4f2c6df8b7be 101-102
+charts/langsmith/tests/agent_gateway_test.yaml
+  s_a4f506e1a1c40f::t_efd8a71bb77686 141,161,170,172,174,180,182,195,204-207,212,221-224,229-239,250
+  s_a4f506e1a1c40f::t_e73255858131b7 151-152
+  s_a4f506e1a1c40f::t_2a47deac47bf04 100
+charts/langsmith/README.md.gotmpl
+  s_a4f506e1a1c40f::t_64c38ea0d7524d 265-269
+charts/langsmith/templates/frontend/config-map.yaml
+  s_a4f506e1a1c40f::t_3cf77ef488b031 1488,1490
+  s_a4f506e1a1c40f::t_990d607822c728 618,620
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6d2cd213e054a8733c9fa853efb88bbb3777a6f9",
+  "prompts": {},
+  "sessions": {
+    "s_a4f506e1a1c40f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac528a8c-a020-49de-95f0-8ad1e8207c85",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "Brian Vander Schaaf <brian@langchain.dev>"
+    }
+  }
+}
