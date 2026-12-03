@@ -1731,6 +1731,13 @@ smithdb:
         scaleUpStabilizationWindowSeconds: 300
         scaleDownStabilizationWindowSeconds: 900
         scalePodCount: 1
+      keda:
+        # -- Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling.
+        enabled: false
+        minReplicaCount: 1
+        maxReplicaCount: 10
+        # -- Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled.
+        triggers: []
 
   mutations:
     enabled: false
@@ -1803,6 +1810,13 @@ smithdb:
         scaleUpStabilizationWindowSeconds: 300
         scaleDownStabilizationWindowSeconds: 900
         scalePodCount: 1
+      keda:
+        # -- Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling.
+        enabled: false
+        minReplicaCount: 1
+        maxReplicaCount: 5
+        # -- Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled.
+        triggers: []
 
   runRules:
     enabled: false
@@ -1875,6 +1889,13 @@ smithdb:
         scaleUpStabilizationWindowSeconds: 90
         scaleDownStabilizationWindowSeconds: 900
         scalePodCount: 1
+      keda:
+        # -- Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling.
+        enabled: false
+        minReplicaCount: 1
+        maxReplicaCount: 5
+        # -- Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled.
+        triggers: []
 
   statsQuery:
     enabled: false
@@ -1947,6 +1968,13 @@ smithdb:
         scaleUpStabilizationWindowSeconds: 300
         scaleDownStabilizationWindowSeconds: 900
         scalePodCount: 1
+      keda:
+        # -- Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling.
+        enabled: false
+        minReplicaCount: 1
+        maxReplicaCount: 5
+        # -- Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled.
+        triggers: []
 
   exportQuery:
     enabled: false
@@ -2019,6 +2047,13 @@ smithdb:
         scaleUpStabilizationWindowSeconds: 300
         scaleDownStabilizationWindowSeconds: 900
         scalePodCount: 1
+      keda:
+        # -- Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling.
+        enabled: false
+        minReplicaCount: 1
+        maxReplicaCount: 5
+        # -- Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled.
+        triggers: []
 
   ingestion:
     name: "ingestion"
