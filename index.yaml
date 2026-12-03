@@ -13867,6 +13867,18 @@ entries:
     version: 0.18.0-rc.2
   mission-control:
   - apiVersion: v2
+    appVersion: 2.0.0
+    created: "2026-12-03T07:23:00.043161494Z"
+    description: Mission Control to deploy and manage Langsmith in EKS
+    digest: 7877681953fe7970c519c9bf8e1a386ade659e0caa82f797e788e9e26bbffa10
+    maintainers:
+    - email: gethin.dibben@langchain.dev
+      name: gethin-langchain
+    name: mission-control
+    urls:
+    - https://github.com/langchain-ai/helm/releases/download/mission-control-2.0.0/mission-control-2.0.0.tgz
+    version: 2.0.0
+  - apiVersion: v2
     appVersion: 1.2.10
     created: "2026-10-20T06:43:08.691952279Z"
     description: Mission Control to deploy and manage Langsmith in EKS
@@ -14029,4 +14041,4 @@ entries:
     urls:
     - https://github.com/langchain-ai/helm/releases/download/open-gpts-0.1.0/open-gpts-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-03T04:35:46.326923011Z"
+generated: "2026-12-03T07:23:00.044186171Z"
