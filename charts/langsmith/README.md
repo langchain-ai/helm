@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.11](https://img.shields.io/badge/Version-0.19.0--rc.11-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.15](https://img.shields.io/badge/Version-0.19.0--rc.15-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -86,6 +86,32 @@ The query disk cache limit is set automatically from the PVC storage request or,
 | Compaction | 2 CPU, 4Gi memory | 4 CPU, 8Gi memory | 8 CPU, 16Gi memory |
 | Compaction worker | 8 CPU, 16Gi memory, 100Gi cache | 16 CPU, 32Gi memory, 100Gi cache | 28 CPU, 50Gi memory, 300Gi cache |
 | Cluster manager | 250m CPU, 256Mi memory | 250m CPU, 256Mi memory | 2 CPU, 2Gi memory |
+
+### Schedule export query replicas
+
+On the `cluster` topology, you can use [KEDA's cron scaler](https://keda.sh/docs/2.18/scalers/cron/) for the separate export query service. Install KEDA and its CRDs before enabling this option. If the export HPA already exists, disable it in a Helm upgrade before enabling KEDA; set `smithdb.exportQuery.deployment.replicas` to the desired fixed count for that intermediate upgrade. Do not run another autoscaler against the same Deployment.
+
+```yaml
+smithdb:
+  exportQuery:
+    enabled: true
+    autoscaling:
+      hpa:
+        enabled: false
+      keda:
+        enabled: true
+        minReplicaCount: 1
+        maxReplicaCount: 5
+        extraTriggers:
+          - type: cron
+            metadata:
+              timezone: America/Los_Angeles
+              start: "0 8 * * 1-5"
+              end: "0 18 * * 1-5"
+              desiredReplicas: "4"
+```
+
+This example sets a floor of four replicas during weekday business hours and one outside that window. CPU load can raise the replica count in either window. Keep at least one replica so the export service continues to serve requests.
 
 ### Unified topology
 
@@ -1353,6 +1379,11 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.exportQuery.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.exportQuery.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.exportQuery.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.exportQuery.autoscaling.keda.enabled | bool | `false` | Use KEDA instead of the chart-managed HPA. Requires KEDA to be installed and hpa.enabled to be false. |
+| smithdb.exportQuery.autoscaling.keda.extraTriggers | list | `[]` | Additional KEDA triggers, such as cron, evaluated alongside CPU utilization. |
+| smithdb.exportQuery.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.exportQuery.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.exportQuery.autoscaling.keda.targetCPUUtilizationPercentage | int | `40` |  |
 | smithdb.exportQuery.containerGrpcPort | int | `8080` |  |
 | smithdb.exportQuery.containerPort | int | `8060` |  |
 | smithdb.exportQuery.deployment.affinity | object | `{}` |  |

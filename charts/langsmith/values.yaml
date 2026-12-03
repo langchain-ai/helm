@@ -2022,6 +2022,14 @@ smithdb:
         scaleUpStabilizationWindowSeconds: 300
         scaleDownStabilizationWindowSeconds: 900
         scalePodCount: 1
+      keda:
+        # -- Use KEDA instead of the chart-managed HPA. Requires KEDA to be installed and hpa.enabled to be false.
+        enabled: false
+        minReplicaCount: 1
+        maxReplicaCount: 5
+        targetCPUUtilizationPercentage: 40
+        # -- Additional KEDA triggers, such as cron, evaluated alongside CPU utilization.
+        extraTriggers: []
 
   ingestion:
     name: "ingestion"
