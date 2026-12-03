@@ -1353,7 +1353,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.exportQuery.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.exportQuery.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.exportQuery.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
-| smithdb.exportQuery.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Remove any existing export HPA in a prior Helm upgrade before enabling KEDA. |
+| smithdb.exportQuery.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
 | smithdb.exportQuery.autoscaling.keda.maxReplicaCount | int | `5` |  |
 | smithdb.exportQuery.autoscaling.keda.minReplicaCount | int | `1` |  |
 | smithdb.exportQuery.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
@@ -1603,6 +1603,10 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.mutations.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.mutations.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.mutations.autoscaling.hpa.targetCPUUtilizationPercentage | int | `50` |  |
+| smithdb.mutations.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.mutations.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.mutations.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.mutations.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.mutations.containerGrpcPort | int | `8080` |  |
 | smithdb.mutations.containerPort | int | `8060` |  |
 | smithdb.mutations.deployment.affinity | object | `{}` |  |
@@ -1659,6 +1663,10 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.query.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.query.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.query.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.query.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.query.autoscaling.keda.maxReplicaCount | int | `10` |  |
+| smithdb.query.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.query.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.query.containerGrpcPort | int | `8080` |  |
 | smithdb.query.containerPort | int | `8060` |  |
 | smithdb.query.deployment.affinity | object | `{}` |  |
@@ -1716,6 +1724,10 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.runRules.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.runRules.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `90` |  |
 | smithdb.runRules.autoscaling.hpa.targetCPUUtilizationPercentage | int | `50` |  |
+| smithdb.runRules.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.runRules.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.runRules.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.runRules.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.runRules.containerGrpcPort | int | `8080` |  |
 | smithdb.runRules.containerPort | int | `8060` |  |
 | smithdb.runRules.deployment.affinity | object | `{}` |  |
@@ -1773,6 +1785,10 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.statsQuery.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.statsQuery.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.statsQuery.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.statsQuery.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.statsQuery.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.statsQuery.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.statsQuery.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.statsQuery.containerGrpcPort | int | `8080` |  |
 | smithdb.statsQuery.containerPort | int | `8060` |  |
 | smithdb.statsQuery.deployment.affinity | object | `{}` |  |
