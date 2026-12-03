@@ -6,6 +6,13 @@ set:
   config.blobStorage.bucketName: "langsmith-test"
   smithdb.config.objectStore.bucket: "smithdb-test"
 tests:
+  - it: rejects disabling the Go ingestion queue even when optional validation is skipped
+    set:
+      ingestQueue.enabled: false
+      config.skipValidation: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "ingestQueue.enabled must be true in v0.19: SmithDB ingestion requires the Go ingestion queue."
   - it: should reject Azure object storage without an account name
     values:
       - ./values/smithdb-enabled.yaml

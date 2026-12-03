@@ -37,6 +37,9 @@ AWS Marketplace Helm template verification).
 {{- if not (and (kindIs "bool" .Values.smithdb.langsmith.query.enabled) .Values.smithdb.langsmith.query.enabled) -}}
 {{- fail "smithdb.langsmith.query.enabled must be true in v0.19." -}}
 {{- end -}}
+{{- if not (and (kindIs "bool" .Values.ingestQueue.enabled) .Values.ingestQueue.enabled) -}}
+{{- fail "ingestQueue.enabled must be true in v0.19: SmithDB ingestion requires the Go ingestion queue." -}}
+{{- end -}}
 {{- if not (kindIs "bool" .Values.smithdb.recoveryStrategy.enabled) -}}
 {{- fail "smithdb.recoveryStrategy.enabled must be a boolean. Do not quote true or false." -}}
 {{- end -}}

@@ -67,7 +67,12 @@ queue:
         memory: 500Mi
 
 ingestQueue:
-  enabled: false
+  deployment:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
 
 postgres:
   statefulSet:
