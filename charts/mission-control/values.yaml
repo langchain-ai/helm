@@ -29,6 +29,29 @@ config:
   # provisioned by your own IaC pipeline instead of this chart's release.
   strictReadOnly: false
 
+  # -- Run mode. Leave empty (default) for the existing behaviour, where
+  # `strictReadOnly` and `features.*` decide everything. `manage` (Manage existing
+  # LangSmith) is for a LangSmith that is already installed: the same console as
+  # the default, which can upgrade it, change its license key and deploy, and it
+  # requires `auth.enabled: true`. `observability` is a
+  # read-only console, identical to `strictReadOnly: true`. `install` runs the
+  # guided install flow: `features.deploy`, `features.deployClusterScopedResources`
+  # and `features.configSave` are forced on. `install` cannot be combined with
+  # `strictReadOnly: true`.
+  mode: ""
+
+  # Settings used by the guided install flow. Only read when `mode: install`.
+  install:
+    # -- Namespace LangSmith is installed into. Defaults to the Mission Control
+    # namespace. When it differs, the chart also creates the namespace-scoped Role
+    # and RoleBinding there. The namespace must already exist; this chart creates none.
+    langsmithNamespace: ""
+    # -- Image registry the install flow pre-fills for LangSmith images (the
+    # Mission Control images use `images.registry`). Empty = Docker Hub.
+    registry: ""
+    # -- Name of an existing image pull Secret for that registry.
+    registryPullSecret: ""
+
   # Backend API authentication (HTTP Basic Auth).
   # Keep config.auth.enabled=true in production.
   #
@@ -50,9 +73,10 @@ config:
     usernameKey: username
     # -- Key in `existingSecret` holding the basic-auth password.
     passwordKey: password
-    # -- Optional: key in `existingSecret` holding the JWT signing secret.
-    # Required when backend.replicas > 1 so all pods can validate each other's tokens.
-    # Generate with: openssl rand -base64 32
+    # -- Optional: key in `existingSecret` holding your own JWT signing secret (generate with: openssl rand -base64 32).
+    # Leave empty (default) and the chart generates a random key once and keeps it across upgrades, shared by every
+    # replica. Where the chart is rendered without cluster access (`helm template`, some GitOps tools), a new key is
+    # made on each render, which signs everyone out: set this there.
     jwtSecretKey: ""
     # -- Optional: comma-separated list of origins allowed to make credentialed requests.
     # Required only when the backend and frontend are served from different hostnames.
@@ -127,26 +151,37 @@ images:
   backendImage:
     repository: langchain/mission-control-backend
     pullPolicy: IfNotPresent
-    # -- Backend image tag. Defaults to `latest`; pin to a specific release like `1.2.2`
-    # for reproducible deploys. Versioned tags are published alongside `latest` on every release.
-    tag: latest
+    # -- Backend image tag. Empty (default) uses the chart's `appVersion`, so the image always matches the chart.
+    # Set a tag such as `2.0.0` to pin one, or `latest` to follow the moving tag.
+    tag: ""
   frontendImage:
     repository: langchain/mission-control-frontend
     pullPolicy: IfNotPresent
-    # -- Frontend image tag. Defaults to `latest`; pin to a specific release like `1.2.2`
-    # for reproducible deploys. Versioned tags are published alongside `latest` on every release.
-    tag: latest
+    # -- Frontend image tag. Empty (default) uses the chart's `appVersion`, so the image always matches the chart.
+    # Set a tag such as `2.0.0` to pin one, or `latest` to follow the moving tag.
+    tag: ""
 
 # Backend (FastAPI) component.
 backend:
-  # -- Replica count. Set > 1 only when config.auth.jwtSecretKey is set so all pods validate each other's tokens.
+  # -- Replica count. Every replica shares one session-signing key (see config.auth.jwtSecretKey).
   replicas: 1
   # -- Optional priority class for the backend pod.
   priorityClassName: ""
-  # -- Pod-level security context.
-  podSecurityContext: {}
-  # -- Container-level security context.
-  securityContext: {}
+  # -- Pod-level security context. The defaults run the backend as a non-root user; `fsGroup` keeps the diagnostics volume
+  # writable for it. Set only the keys you want to change, they are merged with these. Set a key to `null` to remove it.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container-level security context. Merged with these defaults key by key.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
   # -- Additional environment variables passed to the backend container.
   extraEnv: []
   resources:
@@ -186,14 +221,25 @@ backend:
 
 # Frontend (static React app served by an HTTP server) component.
 frontend:
-  # -- Controls whether the frontend pod automatically mounts a ServiceAccount token.
-  automountServiceAccountToken: true
+  # -- Controls whether the frontend pod automatically mounts a ServiceAccount token. The console never calls the Kubernetes API, so the default is false.
+  automountServiceAccountToken: false
   # -- Replica count.
   replicas: 1
-  # -- Pod-level security context.
-  podSecurityContext: {}
-  # -- Container-level security context.
-  securityContext: {}
+  # -- Pod-level security context. The defaults run the frontend as a non-root user. Set only the keys you want to change,
+  # they are merged with these. Set a key to `null` to remove it.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container-level security context. The frontend needs no writable filesystem. Merged with these defaults key by key.
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   priorityClassName: ""
   # -- Additional environment variables passed to the frontend container.
   extraEnv: []
