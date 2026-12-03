@@ -1,4 +1,3 @@
-{{- if .Values.smithdb.enabled }}
 {{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" (concat .Values.commonEnv .Values.smithdb.commonEnv) "chart" (include "langsmith.smithdb.componentEnv" (dict "root" . "service" "METASTORE_MIGRATE" "displayName" "smithdb-metastore-migrate") | fromYamlArray) "extraEnv" .Values.smithdb.metastoreMigration.job.extraEnv) | fromYamlArray -}}
 {{- $bundled := include "langsmith.smithdb.bundledMetastore" . -}}
 {{- $podTemplate := include "langsmith.smithdb.metastoreMigrationPod" (dict "root" . "envVars" $envVars "bundled" $bundled) -}}
@@ -35,7 +34,6 @@ spec:
   activeDeadlineSeconds: {{ . }}
   {{- end }}
   template:{{ $podTemplate }}
-{{- end }}
 
 {{- define "langsmith.smithdb.metastoreMigrationPod" }}
 {{- $envVars := .envVars -}}

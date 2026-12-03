@@ -103,7 +103,7 @@ The query disk cache limit is set automatically from the PVC storage request or,
 
 ## Trajectory backend
 
-Online evaluations on trajectories use an internal gRPC listener in `platformBackend` on port `8086`, enabled when both `smithdb.enabled` and `smithdb.langsmith.query.enabled` are true. Otherwise, no trajectory listener, Service, or endpoint is configured. It shares the HTTP backend's SmithDB routing, resources, and scaling; readiness uses `/ready` while active.
+Online evaluations on trajectories use an internal gRPC listener in `platformBackend` on port `8086`, exposed in-cluster by the trajectory Service. It shares the HTTP backend's SmithDB routing, resources, and scaling; readiness uses `/ready`.
 
 The trajectory Service is cluster-internal; no public route is added. Trajectory processing can be memory intensive, consider setting [GOMEMLIMIT](https://pkg.go.dev/runtime#hdr-Environment_Variables) relative to your memory limit to mitigate OOMKilled errors for this service. If setting `GOMEMLIMIT` through `platformBackend.deployment.extraEnv`, account for the combined HTTP and trajectory workload and leave headroom below the container memory limit.
 
@@ -835,7 +835,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | ingestQueue.deployment.topologySpreadConstraints | list | `[]` |  |
 | ingestQueue.deployment.volumeMounts | list | `[]` |  |
 | ingestQueue.deployment.volumes | list | `[]` |  |
-| ingestQueue.enabled | bool | `true` |  |
 | ingestQueue.name | string | `"ingest-queue"` |  |
 | ingestQueue.pdb.annotations | object | `{}` |  |
 | ingestQueue.pdb.enabled | bool | `false` |  |
@@ -1368,7 +1367,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.config.objectStore.s3.region | string | `""` | Defaults to the SmithDB S3 client default when empty. |
 | smithdb.config.objectStore.s3.secretAccessKeySecretKey | string | `""` |  |
 | smithdb.config.objectStore.type | string | `"s3"` | Supported values: s3, gcs, azure. |
-| smithdb.enabled | bool | `true` | Deploy the SmithDB workloads required for LangSmith tracing. |
 | smithdb.exportQuery.autoscaling.hpa.enabled | bool | `true` |  |
 | smithdb.exportQuery.autoscaling.hpa.maxReplicas | int | `5` |  |
 | smithdb.exportQuery.autoscaling.hpa.minReplicas | int | `1` |  |
@@ -1485,8 +1483,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.ingestion.service.annotations | object | `{}` |  |
 | smithdb.ingestion.service.labels | object | `{}` |  |
 | smithdb.ingestion.service.port | int | `8082` |  |
-| smithdb.langsmith.ingestion.enabled | bool | `true` | Enable SmithDB ingestion. Required in v0.19. |
-| smithdb.langsmith.query.enabled | bool | `true` | Enable SmithDB queries. Required in v0.19. |
 | smithdb.metastoreMigration.command[0] | string | `"./smithdb"` |  |
 | smithdb.metastoreMigration.command[1] | string | `"metastore-migrate"` |  |
 | smithdb.metastoreMigration.job.activeDeadlineSeconds | int | `600` |  |

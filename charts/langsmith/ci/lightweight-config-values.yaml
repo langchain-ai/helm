@@ -159,7 +159,6 @@ queue:
         memory: 500Mi
 
 ingestQueue:
-  enabled: true
   deployment:
     replicas: 1
     resources:

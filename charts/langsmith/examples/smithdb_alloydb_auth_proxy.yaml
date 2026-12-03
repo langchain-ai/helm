@@ -5,8 +5,6 @@
 #   smithdb_metastore_db_username: <database user or IAM principal>
 #   smithdb_metastore_db_password: <database password, or an empty value for IAM authentication>
 smithdb:
-  enabled: true
-
   serviceAccount:
     annotations:
       # Configure Workload Identity for this Kubernetes ServiceAccount.

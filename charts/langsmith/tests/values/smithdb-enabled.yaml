@@ -9,7 +9,6 @@ config:
     jwtSecret: "YOUR_JWT_SECRET"
 
 smithdb:
-  enabled: true
   config:
     existingSecretName: "smithdb-secret"
     metastore:
@@ -19,8 +18,3 @@ smithdb:
       passwordSecretKey: "smithdb_metastore_db_password"
     objectStore:
       bucket: "smithdb-bucket"
-  langsmith:
-    ingestion:
-      enabled: true
-    query:
-      enabled: true

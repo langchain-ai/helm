@@ -1493,8 +1493,6 @@ aceBackend:
     automountServiceAccountToken: true
 
 smithdb:
-  # -- Deploy the SmithDB workloads required for LangSmith tracing.
-  enabled: true
   # -- Per-replica CPU, memory, and cache volume size for SmithDB runtime components: small, medium, or large. See the README.
   resourceTier: "small"
   # -- SmithDB workload layout: cluster runs query, ingestion, compaction, and the cluster manager as separate workloads; unified runs them all in one `smithdb all` pod with one replica. smithdb.resourceTier sizes either layout.
@@ -1502,13 +1500,6 @@ smithdb:
   cache:
     # -- StorageClass for the generated SmithDB cache volumes. Empty uses the cluster default. A component's deployment.volumes replaces the generated volume.
     storageClassName: ""
-  langsmith:
-    ingestion:
-      # -- Enable SmithDB ingestion. Required in v0.19.
-      enabled: true
-    query:
-      # -- Enable SmithDB queries. Required in v0.19.
-      enabled: true
   # -- Name segment used for SmithDB resources.
   name: "smithdb"
   # -- Shared ServiceAccount for SmithDB workloads.
@@ -3602,7 +3593,6 @@ queue:
     automountServiceAccountToken: true
 
 ingestQueue:
-  enabled: true
   name: "ingest-queue"
   containerPort: 1989
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/

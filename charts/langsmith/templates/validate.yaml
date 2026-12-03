@@ -16,29 +16,29 @@ AWS Marketplace Helm template verification).
 ================================================================================
 */}}
 
+{{- $smithdbLangsmith := .Values.smithdb.langsmith | default dict -}}
 {{- range $setting := list
   (dict "parent" .Values "key" "clickhouse" "path" "clickhouse")
   (dict "parent" .Values.images "key" "clickhouseImage" "path" "images.clickhouseImage")
   (dict "parent" .Values.backend "key" "clickhouseMigrations" "path" "backend.clickhouseMigrations")
   (dict "parent" .Values.config.blobStorage "key" "chSearchEnabled" "path" "config.blobStorage.chSearchEnabled")
   (dict "parent" .Values.smithdb "key" "migration" "path" "smithdb.migration")
-  (dict "parent" .Values.smithdb.langsmith "key" "migration" "path" "smithdb.langsmith.migration") -}}
+  (dict "parent" $smithdbLangsmith "key" "migration" "path" "smithdb.langsmith.migration") -}}
 {{- if hasKey $setting.parent $setting.key -}}
 {{- fail (printf "%s was removed in v0.19. Complete ClickHouse migration on v0.18 and remove this setting before upgrading." $setting.path) -}}
 {{- end -}}
 {{- end -}}
 {{- include "langsmith.rejectClickHouseEnv" .Values -}}
-{{- if not (and (kindIs "bool" .Values.smithdb.enabled) .Values.smithdb.enabled) -}}
-{{- fail "smithdb.enabled must be true in v0.19." -}}
+{{- /* SmithDB and the Go ingest queue always run in v0.19, so their switches were removed. A
+leftover `true` from a v0.18 values file is harmless; any other value would now be ignored. */ -}}
+{{- range $path, $value := dict
+  "smithdb.enabled" (dig "enabled" true .Values.smithdb)
+  "smithdb.langsmith.ingestion.enabled" (dig "ingestion" "enabled" true $smithdbLangsmith)
+  "smithdb.langsmith.query.enabled" (dig "query" "enabled" true $smithdbLangsmith)
+  "ingestQueue.enabled" (dig "enabled" true .Values.ingestQueue) -}}
+{{- if ne (toString $value) "true" -}}
+{{- fail (printf "%s was removed in v0.19: SmithDB and the Go ingest queue always run. Remove it from your values." $path) -}}
 {{- end -}}
-{{- if not (and (kindIs "bool" .Values.smithdb.langsmith.ingestion.enabled) .Values.smithdb.langsmith.ingestion.enabled) -}}
-{{- fail "smithdb.langsmith.ingestion.enabled must be true in v0.19." -}}
-{{- end -}}
-{{- if not (and (kindIs "bool" .Values.smithdb.langsmith.query.enabled) .Values.smithdb.langsmith.query.enabled) -}}
-{{- fail "smithdb.langsmith.query.enabled must be true in v0.19." -}}
-{{- end -}}
-{{- if not (and (kindIs "bool" .Values.ingestQueue.enabled) .Values.ingestQueue.enabled) -}}
-{{- fail "ingestQueue.enabled must be true in v0.19: SmithDB ingestion requires the Go ingestion queue." -}}
 {{- end -}}
 {{- if not (kindIs "bool" .Values.smithdb.recoveryStrategy.enabled) -}}
 {{- fail "smithdb.recoveryStrategy.enabled must be a boolean. Do not quote true or false." -}}
@@ -123,20 +123,20 @@ AWS Marketplace Helm template verification).
 {{- fail (printf "images.%s is deprecated: this workload now runs on the consolidated backend image. Configure images.backendImage instead (and mirror only that image)." $key) -}}
 {{- end -}}
 {{- end -}}
-{{- if hasKey .Values.smithdb.langsmith "dualIngest" -}}
-{{- $legacySmithdbDualIngest := get .Values.smithdb.langsmith "dualIngest" -}}
+{{- if hasKey $smithdbLangsmith "dualIngest" -}}
+{{- $legacySmithdbDualIngest := get $smithdbLangsmith "dualIngest" -}}
 {{- if eq (lower (toString (get $legacySmithdbDualIngest "enabled"))) "true" -}}
-{{- fail "smithdb.langsmith.dualIngest.enabled is no longer supported. Use smithdb.langsmith.ingestion.enabled." -}}
+{{- fail "smithdb.langsmith.dualIngest.enabled is no longer supported. SmithDB ingestion always runs in v0.19; remove it." -}}
 {{- end -}}
 {{- end -}}
-{{- if hasKey .Values.smithdb.langsmith "frontend" -}}
-{{- $legacySmithdbFrontend := get .Values.smithdb.langsmith "frontend" -}}
+{{- if hasKey $smithdbLangsmith "frontend" -}}
+{{- $legacySmithdbFrontend := get $smithdbLangsmith "frontend" -}}
 {{- if eq (lower (toString (get $legacySmithdbFrontend "useSmithDBEndpoints"))) "true" -}}
-{{- fail "smithdb.langsmith.frontend.useSmithDBEndpoints is no longer supported. Use smithdb.langsmith.query.enabled." -}}
+{{- fail "smithdb.langsmith.frontend.useSmithDBEndpoints is no longer supported. SmithDB queries always run in v0.19; remove it." -}}
 {{- end -}}
 {{- end -}}
-{{- if hasKey .Values.smithdb.langsmith "lsmBackfill" -}}
-{{- $legacySmithdbLsmBackfill := get .Values.smithdb.langsmith "lsmBackfill" -}}
+{{- if hasKey $smithdbLangsmith "lsmBackfill" -}}
+{{- $legacySmithdbLsmBackfill := get $smithdbLangsmith "lsmBackfill" -}}
 {{- if eq (lower (toString (get $legacySmithdbLsmBackfill "enabled"))) "true" -}}
 {{- fail "smithdb.langsmith.lsmBackfill.enabled is no longer supported. Remove it and follow the SmithDB migration guidance for this chart version." -}}
 {{- end -}}
@@ -534,7 +534,6 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- end -}}
 
 {{- /* Validate SmithDB configuration */ -}}
-{{- if .Values.smithdb.enabled -}}
 {{- if .Values.smithdb.commonInitContainers -}}
 {{- range $index, $initContainer := .Values.smithdb.commonInitContainers -}}
 {{- if not (kindIs "map" $initContainer) -}}
@@ -557,12 +556,12 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- range $keyName := list "hostSecretKey" "databaseSecretKey" "usernameSecretKey" -}}
 {{- $keyValue := get $.Values.smithdb.config.metastore $keyName -}}
 {{- if not $keyValue -}}
-{{- fail (printf "smithdb.config.metastore.%s is required when smithdb.enabled is true." $keyName) -}}
+{{- fail (printf "smithdb.config.metastore.%s is required when smithdb.config.existingSecretName is set." $keyName) -}}
 {{- end -}}
 {{- end -}}
 {{- $iamAuthProvider := .Values.smithdb.config.metastore.iamAuthProvider -}}
 {{- if and (not .Values.smithdb.config.metastore.passwordSecretKey) (not $iamAuthProvider) -}}
-{{- fail "smithdb.config.metastore.passwordSecretKey is required when smithdb.enabled is true unless smithdb.config.metastore.iamAuthProvider is set." -}}
+{{- fail "smithdb.config.metastore.passwordSecretKey is required when smithdb.config.existingSecretName is set, unless smithdb.config.metastore.iamAuthProvider is set." -}}
 {{- end -}}
 {{- if and $iamAuthProvider (not .Values.smithdb.config.metastore.useSsl) -}}
 {{- fail "smithdb.config.metastore.useSsl must be true when smithdb.config.metastore.iamAuthProvider is set." -}}
@@ -595,11 +594,11 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
   "clusterManager" .Values.smithdb.clusterManager
 -}}
 {{- range $workloadName, $workload := $smithdbWorkloads -}}
-{{- if and $.Values.smithdb.enabled (dig "enabled" true $workload) (lt (int $workload.deployment.replicas) 1) -}}
-{{- fail (printf "smithdb.%s.deployment.replicas must be greater than 0 when smithdb.enabled is true." $workloadName) -}}
+{{- if and (dig "enabled" true $workload) (lt (int $workload.deployment.replicas) 1) -}}
+{{- fail (printf "smithdb.%s.deployment.replicas must be greater than 0." $workloadName) -}}
 {{- end -}}
 {{- end -}}
-{{- if and .Values.smithdb.enabled .Values.smithdb.recoveryStrategy.enabled (or (not (kindIs "string" .Values.smithdb.recoveryStrategy.retentionWindow)) (empty .Values.smithdb.recoveryStrategy.retentionWindow)) -}}
+{{- if and .Values.smithdb.recoveryStrategy.enabled (or (not (kindIs "string" .Values.smithdb.recoveryStrategy.retentionWindow)) (empty .Values.smithdb.recoveryStrategy.retentionWindow)) -}}
 {{- fail "smithdb.recoveryStrategy.retentionWindow must be a non-empty duration string when smithdb.recoveryStrategy.enabled is true." -}}
 {{- end -}}
 {{- $smithdbServiceWorkloads := dict
@@ -613,21 +612,21 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
   "clusterManager" .Values.smithdb.clusterManager
 -}}
 {{- range $workloadName, $workload := $smithdbServiceWorkloads -}}
-{{- if and $.Values.smithdb.enabled (dig "enabled" true $workload) $workload.service.type (ne $workload.service.type "ClusterIP") -}}
+{{- if and (dig "enabled" true $workload) $workload.service.type (ne $workload.service.type "ClusterIP") -}}
 {{- fail (printf "smithdb.%s.service.type must be ClusterIP." $workloadName) -}}
 {{- end -}}
 {{- end -}}
-{{- if and .Values.smithdb.enabled (ne (toString .Values.smithdb.compactionWorker.maxConcurrentJobs) "") (lt (int .Values.smithdb.compactionWorker.maxConcurrentJobs) 1) -}}
+{{- if and (ne (toString .Values.smithdb.compactionWorker.maxConcurrentJobs) "") (lt (int .Values.smithdb.compactionWorker.maxConcurrentJobs) 1) -}}
 {{- fail "smithdb.compactionWorker.maxConcurrentJobs must be greater than 0 when set." -}}
 {{- end -}}
 {{- $cwAutoscaling := .Values.smithdb.compactionWorker.autoscaling -}}
 {{- $legacyCompactionWorkerAutoscalingKeys := list "enabled" "minReplicas" "maxReplicas" "targetCPUUtilizationPercentage" "scaleUpStabilizationWindowSeconds" "scaleDownStabilizationWindowSeconds" "scalePodCount" "createHpa" "type" -}}
 {{- range $legacyCompactionWorkerAutoscalingKeys -}}
-{{- if and $.Values.smithdb.enabled (hasKey $cwAutoscaling .) -}}
+{{- if hasKey $cwAutoscaling . -}}
 {{- fail (printf "smithdb.compactionWorker.autoscaling.%s is no longer supported. Use autoscaling.hpa.* for chart-managed HPA or autoscaling.keda.* for KEDA; only one scaler can be enabled at a time." .) -}}
 {{- end -}}
 {{- end -}}
-{{- if and .Values.smithdb.enabled $cwAutoscaling.hpa.enabled (dig "keda" "enabled" false $cwAutoscaling) -}}
+{{- if and $cwAutoscaling.hpa.enabled (dig "keda" "enabled" false $cwAutoscaling) -}}
 {{- fail "Only one of smithdb.compactionWorker.autoscaling.hpa.enabled or smithdb.compactionWorker.autoscaling.keda.enabled can be enabled at the same time." -}}
 {{- end -}}
 {{- $legacySmithdbHpaAutoscalingKeys := list "enabled" "minReplicas" "maxReplicas" "targetCPUUtilizationPercentage" "scaleUpStabilizationWindowSeconds" "scaleDownStabilizationWindowSeconds" "scalePodCount" "createHpa" "type" -}}
@@ -642,18 +641,17 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- range $workloadName, $workload := $smithdbHpaAutoscalingWorkloads -}}
 {{- $autoscaling := dig "autoscaling" (dict) $workload -}}
 {{- range $legacySmithdbHpaAutoscalingKeys -}}
-{{- if and $.Values.smithdb.enabled (hasKey $autoscaling .) -}}
+{{- if hasKey $autoscaling . -}}
 {{- fail (printf "smithdb.%s.autoscaling.%s is no longer supported. Use autoscaling.hpa.enabled with hpa.minReplicas, hpa.maxReplicas, and related hpa.* fields." $workloadName .) -}}
 {{- end -}}
 {{- end -}}
 {{- $hpa := dig "hpa" (dict) $autoscaling -}}
-{{- if and $.Values.smithdb.enabled (dig "enabled" true $workload) (dig "enabled" false $hpa) -}}
+{{- if and (dig "enabled" true $workload) (dig "enabled" false $hpa) -}}
 {{- if lt (int $hpa.minReplicas) 1 -}}
 {{- fail (printf "smithdb.%s.autoscaling.hpa.minReplicas must be greater than 0 when autoscaling.hpa.enabled is true." $workloadName) -}}
 {{- end -}}
 {{- if lt (int $hpa.maxReplicas) (int $hpa.minReplicas) -}}
 {{- fail (printf "smithdb.%s.autoscaling.hpa.maxReplicas must be >= hpa.minReplicas when autoscaling.hpa.enabled is true." $workloadName) -}}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

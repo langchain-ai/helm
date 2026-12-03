@@ -235,10 +235,6 @@ dnsConfig:
 {{- end }}
 {{- end }}
 
-{{- define "langsmith.trajectoryEnabled" -}}
-{{- and .Values.smithdb.enabled .Values.smithdb.langsmith.query.enabled -}}
-{{- end -}}
-
 {{/*
 Allowed long-lived days as JSON. Fails at render time on values the backend refuses at startup.
 */}}
@@ -262,10 +258,8 @@ Allowed long-lived days as JSON. Fails at render time on values the backend refu
 Template containing common environment variables that are used by several services.
 */}}
 {{- define "langsmith.commonEnv" -}}
-{{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_BACKEND_SERVICE_URL
   value: "{{ include "langsmith.fullname" . }}-trajectory-backend:8086"
-{{- end }}
 - name: POSTGRES_DATABASE_URI
   valueFrom:
     secretKeyRef:
@@ -530,14 +524,12 @@ Template containing common environment variables that are used by several servic
 - name: SSL_CERT_FILE
   value: /etc/ssl/certs/custom-ca-certificates.crt
 {{- end }}
-{{- if .Values.ingestQueue.enabled }}
 - name: GO_QUEUE_ENABLED_ALL
   value: "true"
 - name: GO_FEEDBACK_QUEUE_ENABLED_ALL
   value: "true"
 - name: FF_PERSIST_BATCHED_RUNS_SUCCESS_LOGGING
   value: "true"
-{{- end }}
 {{- if or .Values.config.agentBuilder.enabled .Values.fleet.enabled }}
 - name: AGENT_BUILDER_ENCRYPTION_KEY
   valueFrom:
@@ -739,14 +731,14 @@ Args: root, component.
 Non-empty when SmithDB runs as separate per-role workloads (smithdb.topology cluster).
 */}}
 {{- define "langsmith.smithdb.clusterTopology" -}}
-{{- if and .Values.smithdb.enabled (eq .Values.smithdb.topology "cluster") -}}true{{- end -}}
+{{- if eq .Values.smithdb.topology "cluster" -}}true{{- end -}}
 {{- end }}
 
 {{/*
 Non-empty when SmithDB runs as one `smithdb all` workload (smithdb.topology unified).
 */}}
 {{- define "langsmith.smithdb.unifiedTopology" -}}
-{{- if and .Values.smithdb.enabled (eq .Values.smithdb.topology "unified") -}}true{{- end -}}
+{{- if eq .Values.smithdb.topology "unified" -}}true{{- end -}}
 {{- end }}
 
 {{/*
@@ -864,9 +856,7 @@ Args: root, service, displayName.
 {{- $root := .root -}}
 {{- $service := .service -}}
 {{- $envVars := include "langsmith.smithdb.serviceEnv" (dict "root" $root "service" $service "displayName" .displayName) | fromYamlArray -}}
-{{- if $root.Values.smithdb.enabled }}
 {{- $envVars = concat $envVars (include "langsmith.smithdb.clusterManagerClientEnv" (dict "root" $root "service" $service) | fromYamlArray) -}}
-{{- end }}
 {{- if eq $service "QUERY" }}
 {{- $envVars = concat $envVars (include "langsmith.smithdb.queryEnv" $root | fromYamlArray) -}}
 {{- end }}
