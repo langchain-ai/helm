@@ -190,6 +190,30 @@ Environment variables used to default agent server checkpointers without overrid
       key: mongodb_connection_url
 {{- end }}
 {{- end }}
+
+{{/*
+The API Server Service type. An explicit apiServer.service.type wins. Otherwise
+the type is ClusterIP, unless the release already has an API Service of another
+type: charts before 0.4.0 defaulted to LoadBalancer, and switching such a Service
+to ClusterIP would remove its external address without anyone choosing it. The
+render fails then and asks for an explicit type. lookup returns nothing under
+helm template and client-side dry runs, so those render ClusterIP.
+*/}}
+{{- define "langGraphCloud.apiServerServiceType" -}}
+{{- if .Values.apiServer.service.type -}}
+{{- .Values.apiServer.service.type -}}
+{{- else -}}
+{{- $name := printf "%s-%s" (include "langGraphCloud.fullname" .) .Values.apiServer.name -}}
+{{- $namespace := .Values.namespace | default .Release.Namespace -}}
+{{- $existing := lookup "v1" "Service" $namespace $name | default dict -}}
+{{- $existingType := dig "spec" "type" "" $existing -}}
+{{- if and $existingType (ne $existingType "ClusterIP") -}}
+{{- fail (printf "apiServer.service.type is not set and the existing API Service %s/%s is a %s. The default is now ClusterIP, which would remove its external address. Set apiServer.service.type to %s to keep it, or to ClusterIP to make the API internal (see the chart README, Upgrading to 0.4.0)." $namespace $name $existingType $existingType) -}}
+{{- end -}}
+ClusterIP
+{{- end -}}
+{{- end -}}
+
 {{- define "apiServer.serviceAccountName" -}}
 {{- if .Values.apiServer.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langGraphCloud.fullname" .) .Values.apiServer.name) .Values.apiServer.serviceAccount.name | trunc 63 | trimSuffix "-" }}
@@ -271,5 +295,32 @@ Creates the image reference used for LangGraph Cloud deployments. If registry is
 {{ .Values.images.registry }}/{{ $imageConfig.repository }}:{{ $imageConfig.tag | default .Chart.AppVersion }}
 {{- else -}}
 {{ $imageConfig.repository }}:{{ $imageConfig.tag | default .Chart.AppVersion }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Redis args capping its memory at 75% of the container memory limit, with
+noeviction: a full Redis refuses writes with OOM errors until keys expire,
+instead of being OOM-killed and restarting empty, which drops queued runs and
+open streams. The other quarter is headroom for a write that starts under the
+cap and runs past it, and for allocator fragmentation. Takes the container's
+resources. Renders nothing without a memory limit, since there is nothing to
+size the cap from. Values numbers arrive as float64, --set integers as int64.
+*/}}
+{{- define "langGraphCloud.redisMaxMemoryArgs" -}}
+{{- $limit := dig "limits" "memory" "" (default (dict) .) -}}
+{{- $bytes := 0.0 -}}
+{{- if or (kindIs "float64" $limit) (kindIs "int64" $limit) (kindIs "int" $limit) -}}
+{{- $bytes = float64 $limit -}}
+{{- else if $limit -}}
+{{- $suffix := regexFind "(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)$" $limit -}}
+{{- $units := dict "" 1 "m" 0.001 "k" 1e3 "M" 1e6 "G" 1e9 "T" 1e12 "P" 1e15 "E" 1e18 "Ki" 1024 "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 "Pi" 1125899906842624 "Ei" 1152921504606846976 -}}
+{{- $bytes = mulf (trimSuffix $suffix $limit) (index $units $suffix) -}}
+{{- end -}}
+{{- if gt $bytes 0.0 -}}
+- --maxmemory
+- {{ mulf $bytes 0.75 | floor | int64 | quote }}
+- --maxmemory-policy
+- noeviction
 {{- end -}}
 {{- end -}}

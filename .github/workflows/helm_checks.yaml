@@ -30,7 +30,7 @@ jobs:
               raise SystemExit("No LangSmith install test values found")
           matrix = [
               {"chart-name": chart, "values-file": "", "name": chart}
-              for chart in ("langgraph-cloud", "langsmith-auth-proxy", "langsmith-connector")
+              for chart in ("langgraph-cloud", "langsmith-auth-proxy", "langsmith-connector", "langsmith-sandbox")
           ]
           matrix.extend(
               {"chart-name": "langsmith", "values-file": case.name, "name": f"langsmith, {case.stem}"}
@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/setup-python@v4
         with:
-          python-version: '3.9'
+          python-version: '3.12'
           check-latest: true
 
       - name: Set up chart-testing
@@ -108,6 +108,11 @@ jobs:
       - name: Install Helm Unittest
         run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version 0.7.0
 
+      - name: Build chart dependencies
+        # charts/langsmith vendors charts/langsmith-sandbox, whose templates render
+        # its same-cluster sandbox runtime.
+        run: helm dependency build charts/${{ matrix.chart-name }}
+
       - name: Run chart unittest
         run: helm unittest charts/${{ matrix.chart-name }}
 
@@ -137,6 +142,8 @@ jobs:
           docker exec chart-testing-control-plane crictl pull docker.io/postgres:14.7
           docker exec chart-testing-control-plane crictl pull docker.io/clickhouse/clickhouse-server:25.4
           docker exec chart-testing-control-plane crictl pull docker.io/mongo:7
+          docker exec chart-testing-control-plane crictl pull docker.io/rustfs/rustfs:1.0.0-beta.7
+          docker exec chart-testing-control-plane crictl pull docker.io/rustfs/rc:v0.1.18
 
       - name: Setup Redis with TLS for Custom CA Testing (LangSmith only)
         if: matrix.values-file == 'custom-ca-external-redis-values.yaml'
@@ -251,9 +258,16 @@ jobs:
             kubectl logs -n default "$pod" --tail=200 || true
           done
 
+  sandbox-chart-pairing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check langsmith and langsmith-sandbox ship the same release
+        run: .github/scripts/check-sandbox-chart-pairing.sh
+
   langsmith:
     name: lint-test (langsmith)
-    needs: [test-matrix, lint-test]
+    needs: [test-matrix, lint-test, sandbox-chart-pairing]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -261,4 +275,5 @@ jobs:
         env:
           MATRIX_RESULT: ${{ needs.test-matrix.result }}
           TEST_RESULT: ${{ needs.lint-test.result }}
-        run: test "$MATRIX_RESULT" = success && test "$TEST_RESULT" = success
+          PAIRING_RESULT: ${{ needs.sandbox-chart-pairing.result }}
+        run: test "$MATRIX_RESULT" = success && test "$TEST_RESULT" = success && test "$PAIRING_RESULT" = success

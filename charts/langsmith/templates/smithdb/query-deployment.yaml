@@ -23,7 +23,7 @@ metadata:
       {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
-  {{- if not .Values.smithdb.query.autoscaling.hpa.enabled }}
+  {{- if not (or .Values.smithdb.query.autoscaling.hpa.enabled .Values.smithdb.query.autoscaling.keda.enabled) }}
   replicas: {{ .Values.smithdb.query.deployment.replicas }}
   {{- end }}
   strategy:
@@ -89,6 +89,7 @@ spec:
               valueFrom:
                 resourceFieldRef:
                   resource: limits.memory
+                  divisor: "0"
             {{- end }}
             {{- with $envVars }}
             {{- toYaml . | nindent 12 }}

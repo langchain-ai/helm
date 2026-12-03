@@ -1,0 +1,44 @@
+suite: image registry prefix
+templates:
+  - backend/statefulset.yaml
+  - frontend/deployment.yaml
+release:
+  name: mc
+  namespace: mcns
+tests:
+  - it: backend image uses the repository as-is when no registry is set
+    template: backend/statefulset.yaml
+    set:
+      images.registry: ""
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^langchain/mission-control-backend:'
+
+  - it: backend image is prefixed with images.registry
+    template: backend/statefulset.yaml
+    set:
+      images.registry: registry.example.com
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^registry\.example\.com/langchain/mission-control-backend:'
+
+  - it: frontend image is prefixed with images.registry
+    template: frontend/deployment.yaml
+    set:
+      images.registry: registry.example.com
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^registry\.example\.com/langchain/mission-control-frontend:'
+
+  - it: backend uses the configured image pull secrets
+    template: backend/statefulset.yaml
+    set:
+      images.imagePullSecrets:
+        - name: my-pull-secret
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets[0].name
+          value: my-pull-secret

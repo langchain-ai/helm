@@ -48,7 +48,7 @@ AWS Marketplace Helm template verification).
 {{- fail "smithdb.topology must be one of: cluster, unified." -}}
 {{- end -}}
 {{- if include "langsmith.smithdb.unifiedTopology" . -}}
-{{- range $component := list "mutations" "runRules" "statsQuery" -}}
+{{- range $component := list "mutations" "runRules" "statsQuery" "exportQuery" -}}
 {{- if (index $.Values.smithdb $component).enabled -}}
 {{- fail (printf "smithdb.%s.enabled is not supported with smithdb.topology unified; the unified pod serves every query path." $component) -}}
 {{- end -}}
@@ -65,6 +65,31 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- if eq (dig "data" "AUTH_TYPE" "" $existingConfig) "oauth" -}}
 {{- fail "This release runs OAuth with PKCE (AUTH_TYPE=oauth), which this chart version no longer supports. First switch to OAuth with a client secret on your current chart version: set config.authType to 'mixed' and config.oauth.oauthClientSecret, then run helm upgrade without changing the chart version. Then upgrade to this version: https://docs.langchain.com/langsmith/self-host-sso" -}}
 {{- end -}}
+{{- /* The proxy URL is stored in a plaintext ConfigMap, so refuse credentials even when optional validation is skipped. */ -}}
+{{- if contains "@" ((.Values.fleet.egressProxy | default dict).url | default "") -}}
+{{- fail "fleet.egressProxy.url must not contain credentials: it is stored in a ConfigMap. For a proxy that needs a password, leave it empty and set HTTPS_PROXY and NO_PROXY from a Secret in each Fleet deployment's extraEnv." -}}
+{{- end -}}
+{{- /* Deployment namespaces get Secret access, so reject system namespaces and ambiguous ownership even when other checks are skipped. */ -}}
+{{- $namespaceOwners := dict -}}
+{{- range $workspaceId, $namespaces := (.Values.config.deployment.namespaces | default dict) -}}
+{{- if not (regexMatch "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" $workspaceId) -}}
+{{- fail (printf "config.deployment.namespaces keys must be workspace IDs, got %s" $workspaceId) -}}
+{{- end -}}
+{{- range $ns := $namespaces -}}
+{{- if or (regexMatch "^(kube|gke|gmp)-" $ns) (has $ns (list "default" "crossplane-system" "istio-system" "istio-ingress" "buildkit-system" "cert-manager" "external-secrets" "gatekeeper-system" "keda" "karpenter" "observability" "sandbox" "sandbox-workloads")) -}}
+{{- fail (printf "config.deployment.namespaces must not list the system namespace %s" $ns) -}}
+{{- end -}}
+{{- if and (hasKey $namespaceOwners $ns) (ne (get $namespaceOwners $ns) $workspaceId) -}}
+{{- fail (printf "config.deployment.namespaces lists namespace %s under more than one workspace" $ns) -}}
+{{- end -}}
+{{- $_ := set $namespaceOwners $ns $workspaceId -}}
+{{- end -}}
+{{- end -}}
+{{- /* TODO: allow the shared ingress once the operator routes deployments outside the release namespace. */ -}}
+{{- if and .Values.config.deployment.namespaces (not (or .Values.gateway.enabled .Values.istioGateway.enabled)) -}}
+{{- fail "config.deployment.namespaces needs gateway.enabled or istioGateway.enabled: the shared ingress only routes deployments in the release namespace" -}}
+{{- end -}}
+
 {{- if not .Values.config.skipValidation -}}
 
 {{- /* Validate deprecated fleet server value keys */ -}}
@@ -188,6 +213,22 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- fail "Basic auth is enabled but config.authType is not set to 'mixed'." -}}
 {{- end -}}
 
+{{- /* Validate recovery admin configuration */ -}}
+{{- if .Values.config.recoveryAdmin.enabled -}}
+{{- if ne .Values.config.authType "mixed" -}}
+{{- fail "config.recoveryAdmin.enabled requires config.authType to be 'mixed'." -}}
+{{- end -}}
+{{- if not .Values.config.oauth.enabled -}}
+{{- fail "config.recoveryAdmin.enabled requires config.oauth.enabled to be true. Recovery admin is a self-hosted SSO fallback and has no effect without OAuth configured." -}}
+{{- end -}}
+{{- if not .Values.config.recoveryAdmin.email -}}
+{{- fail "config.recoveryAdmin.email is required when config.recoveryAdmin.enabled is true." -}}
+{{- end -}}
+{{- if and (not .Values.config.existingSecretName) (not .Values.config.recoveryAdmin.passwordHash) -}}
+{{- fail "config.recoveryAdmin.passwordHash is required when config.recoveryAdmin.enabled is true. This can alternatively be set within .Values.config.existingSecretName." -}}
+{{- end -}}
+{{- end -}}
+
 {{- /* Validate initial org admin email */ -}}
 {{- if or .Values.config.basicAuth.enabled -}}
 {{- if not (or .Values.config.initialOrgAdminEmail .Values.config.basicAuth.initialOrgAdminEmail) -}}
@@ -207,15 +248,110 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- if not .Values.redis.external.enabled -}}
 {{- fail "redis.external.enabled must be true when redis.external.cluster.enabled is true." -}}
 {{- end -}}
+{{- if not (or .Values.redis.external.connectionUrl .Values.redis.external.cluster.nodeUris .Values.redis.external.existingSecretName .Values.redis.disableSecretCreation .Values.config.disableSecretCreation) -}}
+{{- fail "redis.external.connectionUrl (or redis.external.existingSecretName) is required when redis.external.cluster.enabled is true." -}}
+{{- end -}}
 {{- end -}}
 
+{{- /* langsmith-sandbox is a dependency only so the sandboxes/* templates can
+render through its shared templates. Enabling it here would add a second
+runtime to this install, with or without sandboxes.enabled. */ -}}
+{{- if ((index .Values "langsmith-sandbox" | default dict).sandboxHost | default dict).enabled -}}
+{{- fail "langsmith-sandbox.sandboxHost.enabled must stay false in the langsmith chart. Run sandboxes in this cluster with sandboxes.enabled, or install the langsmith-sandbox chart as its own release for a separate cluster." -}}
+{{- end -}}
 {{- /* Validate sandbox configuration */ -}}
 {{- if .Values.sandboxes.enabled -}}
+{{- /* The topology keys from before external: refuse them, so a values file that
+still sets them fails instead of deploying the embedded runtime next to an
+external one. */ -}}
+{{- if hasKey .Values.sandboxes "deploymentMode" -}}
+{{- fail "sandboxes.deploymentMode was replaced by sandboxes.external.enabled. Set sandboxes.external.enabled to true when the runtime is installed with the langsmith-sandbox chart, and remove sandboxes.deploymentMode." -}}
+{{- end -}}
+{{- if hasKey .Values.sandboxes "hostIngressEndpoint" -}}
+{{- fail "sandboxes.hostIngressEndpoint moved to sandboxes.external.hostIngressEndpoint." -}}
+{{- end -}}
+{{- $external := .Values.sandboxes.external.enabled -}}
+{{- if and $external (not .Values.config.hostname) -}}
+{{- fail "config.hostname is required when sandboxes.external.enabled is true so sandbox-host can reach the LangSmith API." -}}
+{{- end -}}
+{{- if and $external (regexMatch "^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::[0-9]+)?(?:/.*)?$" .Values.config.hostname) -}}
+{{- fail "config.hostname must be externally reachable when sandboxes.external.enabled is true." -}}
+{{- end -}}
+{{- if and $external (regexMatch "\\.svc(\\.[a-zA-Z0-9.-]+)?(:[0-9]+)?(/.*)?$" .Values.config.hostname) -}}
+{{- fail "config.hostname must not be an in-cluster service address when sandboxes.external.enabled is true." -}}
+{{- end -}}
+{{- $hostIngressEndpoint := .Values.sandboxes.external.hostIngressEndpoint | default "" -}}
+{{- if and $hostIngressEndpoint (not (regexMatch "^https?://[^/?#]+$" $hostIngressEndpoint)) -}}
+{{- fail "sandboxes.external.hostIngressEndpoint must be an http(s) origin without a path, query string, or fragment." -}}
+{{- end -}}
+{{- $sandboxClusterName := .Values.sandboxes.clusterName | default "" -}}
+{{- if and $sandboxClusterName (or (gt (len $sandboxClusterName) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $sandboxClusterName))) -}}
+{{- fail "sandboxes.clusterName must be a DNS label: up to 63 lowercase letters, digits or hyphens, starting and ending with a letter or digit." -}}
+{{- end -}}
+{{- $serviceUrlBaseUrl := .Values.sandboxes.serviceUrlBaseUrl | default "" -}}
+{{- if $serviceUrlBaseUrl -}}
+{{- if not (regexMatch "^https?://" $serviceUrlBaseUrl) -}}
+{{- fail "sandboxes.serviceUrlBaseUrl must start with http:// or https://." -}}
+{{- end -}}
+{{- if not (regexMatch "^https?://[^/?#]+$" $serviceUrlBaseUrl) -}}
+{{- fail "sandboxes.serviceUrlBaseUrl must not include a path, query string, or fragment." -}}
+{{- end -}}
+{{- $serviceUrlHost := regexReplaceAll "^https?://" $serviceUrlBaseUrl "" -}}
+{{- if and .Values.ingress.enabled (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" $serviceUrlHost)) -}}
+{{- fail "sandboxes.serviceUrlBaseUrl host must be a DNS hostname without a port when ingress.enabled is true." -}}
+{{- end -}}
+{{- end -}}
+{{- if and (not .Values.config.existingSecretName) (not .Values.config.disableSecretCreation) (not .Values.sandboxes.callbackSigningJwk) -}}
+{{- fail "sandboxes.callbackSigningJwk is required when sandboxes.enabled is true and the chart manages the LangSmith app Secret. When config.existingSecretName is set, add key sandbox_callback_signing_jwk to the existing Secret instead." -}}
+{{- end -}}
+{{- if and .Values.config.existingSecretName .Values.sandboxes.callbackSigningJwk -}}
+{{- fail "sandboxes.callbackSigningJwk cannot be used when config.existingSecretName is set. Add key sandbox_callback_signing_jwk to the existing Secret instead." -}}
+{{- end -}}
+{{- $sandboxServiceAuth := .Values.sandboxes.serviceAuth | default dict -}}
+{{- if or .Values.config.existingSecretName .Values.config.disableSecretCreation -}}
+{{- if or $sandboxServiceAuth.secret $sandboxServiceAuth.previousSecret -}}
+{{- fail "sandboxes.serviceAuth.secret and sandboxes.serviceAuth.previousSecret cannot be used with config.existingSecretName or config.disableSecretCreation. Add the values to your Secret and set sandboxes.serviceAuth.secretKey and sandboxes.serviceAuth.previousSecretKey." -}}
+{{- end -}}
+{{- else if or $sandboxServiceAuth.secretKey $sandboxServiceAuth.previousSecretKey -}}
+{{- fail "sandboxes.serviceAuth.secretKey and sandboxes.serviceAuth.previousSecretKey name keys in config.existingSecretName. With the chart-managed Secret, set sandboxes.serviceAuth.secret and sandboxes.serviceAuth.previousSecret instead." -}}
+{{- end -}}
+{{- /* A separate runtime cluster runs next to untrusted sandbox code, so it
+gets its own service-auth secret. api_key_salt also signs LangSmith's general
+service-to-service calls and must not leave this cluster. */ -}}
+{{- if $external -}}
+{{- if or .Values.config.existingSecretName .Values.config.disableSecretCreation -}}
+{{- $serviceAuthKey := $sandboxServiceAuth.secretKey | default "" | toString -}}
+{{- if or (not $serviceAuthKey) (eq $serviceAuthKey "api_key_salt") -}}
+{{- fail "sandboxes.external.enabled needs a dedicated sandbox service-auth secret. Add a new random value to config.existingSecretName under its own key, for example sandbox_service_auth_secret, and set sandboxes.serviceAuth.secretKey to that key. Do not use api_key_salt." -}}
+{{- end -}}
+{{- else -}}
+{{- $serviceAuthSecret := $sandboxServiceAuth.secret | default "" | toString -}}
+{{- if or (not $serviceAuthSecret) (eq $serviceAuthSecret (.Values.config.apiKeySalt | default "" | toString)) -}}
+{{- fail "sandboxes.external.enabled needs a dedicated sandbox service-auth secret. Set sandboxes.serviceAuth.secret to a new random value, different from config.apiKeySalt, and put the same value in the langsmith-sandbox release's Secret." -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $ownCluster := .Values.sandboxes.ownCluster | default dict -}}
+{{- if and (hasKey $ownCluster "enabled") (not (kindIs "bool" $ownCluster.enabled)) -}}
+{{- fail "sandboxes.ownCluster.enabled must be true or false." -}}
+{{- end -}}
+{{- if and $external (hasKey $ownCluster "enabled") (not $ownCluster.enabled) -}}
+{{- fail "sandboxes.ownCluster.enabled: false cannot be set with sandboxes.external.enabled: the external runtime is this install's own cluster." -}}
+{{- end -}}
+{{- /* These configure sandbox-host, which this release does not render in
+an external runtime. Fail rather than accept settings that would do nothing. */ -}}
+{{- if $external -}}
+{{- $separateHttpProxy := ((.Values.sandboxes.authProxy | default dict).httpProxy) | default dict -}}
+{{- if or $separateHttpProxy.url $separateHttpProxy.noProxy -}}
+{{- fail "sandboxes.authProxy.httpProxy has no effect when sandboxes.external.enabled is true. Configure authProxy.httpProxy in the langsmith-sandbox chart instead." -}}
+{{- end -}}
+{{- if (.Values.sandboxes.juicefs.redis | default dict).iamAuthProvider -}}
+{{- fail "sandboxes.juicefs.redis.iamAuthProvider has no effect when sandboxes.external.enabled is true. Set juicefs.redis.iamAuthProvider in the langsmith-sandbox chart instead." -}}
+{{- end -}}
+{{- end -}}
+{{- if eq (include "langsmith.sandboxes.ownClusterEnabled" .) "true" -}}
 {{- if not .Values.images.sandboxHostImage.repository -}}
 {{- fail "images.sandboxHostImage.repository is required when sandboxes.enabled is true." -}}
-{{- end -}}
-{{- if not .Values.images.sandboxHostImage.tag -}}
-{{- fail "images.sandboxHostImage.tag is required when sandboxes.enabled is true." -}}
 {{- end -}}
 {{- /* The host needs netns, iptables and mount propagation. Fail here, not at CrashLoop. */ -}}
 {{- if and (hasKey .Values.sandboxes.sandboxHost.deployment.securityContext "privileged") (not .Values.sandboxes.sandboxHost.deployment.securityContext.privileged) -}}
@@ -234,19 +370,6 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- end -}}
 {{- if lt (int $autoscaling.maxReplicas) (int $autoscaling.minReplicas) -}}
 {{- fail "sandboxes.sandboxHost.autoscaling.maxReplicas must be greater than or equal to minReplicas." -}}
-{{- end -}}
-{{- end -}}
-{{- $serviceUrlBaseUrl := .Values.sandboxes.serviceUrlBaseUrl | default "" -}}
-{{- if $serviceUrlBaseUrl -}}
-{{- if not (regexMatch "^https?://" $serviceUrlBaseUrl) -}}
-{{- fail "sandboxes.serviceUrlBaseUrl must start with http:// or https://." -}}
-{{- end -}}
-{{- if not (regexMatch "^https?://[^/?#]+$" $serviceUrlBaseUrl) -}}
-{{- fail "sandboxes.serviceUrlBaseUrl must not include a path, query string, or fragment." -}}
-{{- end -}}
-{{- $serviceUrlHost := regexReplaceAll "^https?://" $serviceUrlBaseUrl "" -}}
-{{- if and .Values.ingress.enabled (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" $serviceUrlHost)) -}}
-{{- fail "sandboxes.serviceUrlBaseUrl host must be a DNS hostname without a port when ingress.enabled is true." -}}
 {{- end -}}
 {{- end -}}
 {{- $httpProxy := ((.Values.sandboxes.authProxy | default dict).httpProxy) | default dict -}}
@@ -316,18 +439,13 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- fail "sandboxes.juicefs.hostMount.mountOptions must not set --cache-dir; configure sandboxes.juicefs.hostMount.cacheDirs instead." -}}
 {{- end -}}
 {{- end -}}
-{{- if and (not .Values.config.existingSecretName) (not .Values.config.disableSecretCreation) (not .Values.sandboxes.callbackSigningJwk) -}}
-{{- fail "sandboxes.callbackSigningJwk is required when sandboxes.enabled is true and the chart manages the LangSmith app Secret. When config.existingSecretName is set, add key sandbox_callback_signing_jwk to the existing Secret instead." -}}
-{{- end -}}
-{{- if and .Values.config.existingSecretName .Values.sandboxes.callbackSigningJwk -}}
-{{- fail "sandboxes.callbackSigningJwk cannot be used when config.existingSecretName is set. Add key sandbox_callback_signing_jwk to the existing Secret instead." -}}
-{{- end -}}
 {{- $proxyCaMode := .Values.sandboxes.proxyCa.mode -}}
 {{- if not (or (eq $proxyCaMode "generatedSecret") (eq $proxyCaMode "existingSecret")) -}}
 {{- fail "sandboxes.proxyCa.mode must be one of generatedSecret or existingSecret." -}}
 {{- end -}}
 {{- if and (eq $proxyCaMode "existingSecret") (not .Values.sandboxes.proxyCa.existingSecretName) -}}
 {{- fail "sandboxes.proxyCa.existingSecretName is required when sandboxes.proxyCa.mode is existingSecret." -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -395,12 +513,27 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- fail "When tracing is enabled (config.observability.tracing.enabled=true), config.observability.tracing.endpoint must be provided" -}}
 {{- end -}}
 
-{{- if and .Values.config.blobStorage.enabled (not .Values.config.blobStorage.engine) -}}
-{{- fail "When blob storage is enabled (config.blobStorage.enabled=true), config.blobStorage.engine must be one of [S3, GCS, Azure]" -}}
+{{- /* Blob storage is required and always on as of v0.18: external storage, or the in-chart RustFS. */ -}}
+{{- $blobStorage := .Values.config.blobStorage -}}
+{{- $blobDocs := "See https://docs.langchain.com/langsmith/self-host-blob-storage" -}}
+{{- if and (hasKey $blobStorage "enabled") (not $blobStorage.enabled) -}}
+{{- fail (printf "config.blobStorage.enabled has been removed: blob storage is required as of LangSmith v0.18. Remove the setting to use the RustFS the chart deploys, or configure your own storage under config.blobStorage. %s" $blobDocs) -}}
 {{- end -}}
-
-{{- if and .Values.config.blobStorage.enabled (not (or (eq .Values.config.blobStorage.engine "S3") (eq .Values.config.blobStorage.engine "s3") (eq .Values.config.blobStorage.engine "GCS") (eq .Values.config.blobStorage.engine "gcs") (eq .Values.config.blobStorage.engine "Azure") (eq .Values.config.blobStorage.engine "azure"))) -}}
-{{- fail "When blob storage is enabled (config.blobStorage.enabled=true), config.blobStorage.engine must be one of [S3, GCS, Azure]" -}}
+{{- $blobEngine := lower ($blobStorage.engine | default "") -}}
+{{- if eq (include "langsmith.blobStorage.bundled" .) "true" -}}
+{{- if ne $blobEngine "s3" -}}
+{{- fail (printf "config.blobStorage.engine is %q but no bucket is configured: set config.blobStorage.bucketName (S3/GCS) or config.blobStorage.azureStorageContainerName (Azure), or keep engine S3 to use the RustFS the chart deploys. %s" ($blobStorage.engine | default "") $blobDocs) -}}
+{{- end -}}
+{{- else -}}
+{{- if not (has $blobEngine (list "s3" "gcs" "azure")) -}}
+{{- fail (printf "config.blobStorage.engine must be one of [S3, GCS, Azure]. %s" $blobDocs) -}}
+{{- end -}}
+{{- if and (has $blobEngine (list "s3" "gcs")) (not $blobStorage.bucketName) -}}
+{{- fail (printf "config.blobStorage.bucketName is required when config.blobStorage.external.enabled is true. %s" $blobDocs) -}}
+{{- end -}}
+{{- if and (eq $blobEngine "azure") (not $blobStorage.azureStorageContainerName) -}}
+{{- fail (printf "config.blobStorage.azureStorageContainerName is required when config.blobStorage.external.enabled is true. %s" $blobDocs) -}}
+{{- end -}}
 {{- end -}}
 
 {{- /* Validate postgres mTLS configuration */ -}}
@@ -462,6 +595,7 @@ lookup is empty under helm template and GitOps renders, so those skip this check
   "mutations" .Values.smithdb.mutations
   "runRules" .Values.smithdb.runRules
   "statsQuery" .Values.smithdb.statsQuery
+  "exportQuery" .Values.smithdb.exportQuery
   "ingestion" .Values.smithdb.ingestion
   "compaction" .Values.smithdb.compaction
   "compactionWorker" .Values.smithdb.compactionWorker
@@ -568,6 +702,7 @@ lookup is empty under helm template and GitOps renders, so those skip this check
   "mutations" .Values.smithdb.mutations
   "runRules" .Values.smithdb.runRules
   "statsQuery" .Values.smithdb.statsQuery
+  "exportQuery" .Values.smithdb.exportQuery
   "ingestion" .Values.smithdb.ingestion
   "compaction" .Values.smithdb.compaction
   "clusterManager" .Values.smithdb.clusterManager
@@ -596,6 +731,7 @@ lookup is empty under helm template and GitOps renders, so those skip this check
   "mutations" .Values.smithdb.mutations
   "runRules" .Values.smithdb.runRules
   "statsQuery" .Values.smithdb.statsQuery
+  "exportQuery" .Values.smithdb.exportQuery
   "ingestion" .Values.smithdb.ingestion
 -}}
 {{- range $workloadName, $workload := $smithdbHpaAutoscalingWorkloads -}}
@@ -651,6 +787,9 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- if hasKey .Values.config "polly" -}}
 {{- fail "config.polly is no longer supported (the bundled-agent bootstrap path was removed in chart 0.15.1). Use the top-level polly block: polly.enabled, polly.encryptionKey, etc." -}}
 {{- end -}}
+{{- if .Values.fleet.agentAccessToken.signingJwks -}}
+{{- fail "fleet.agentAccessToken.signingJwks was removed: agent access tokens are signed by the first RSA key after key 0 in config.signingJwks. Add your RSA key to config.signingJwks after key 0, then unset fleet.agentAccessToken.signingJwks." -}}
+{{- end -}}
 
 {{- /* Validate autoscaling configuration for all services */ -}}
 {{- $autoscalingServices := dict
@@ -678,6 +817,33 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- end -}}
 {{- if hasKey $autoscaling "enabled" -}}
 {{- fail (printf "%s.autoscaling.enabled is deprecated. Please use %s.autoscaling.hpa.enabled and/or %s.autoscaling.keda.enabled instead." $serviceName $serviceName $serviceName) -}}
+{{- end -}}
+{{- end -}}
+{{- if eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" -}}
+{{- $chartManagesSecret := not (or .Values.config.existingSecretName .Values.config.disableSecretCreation) -}}
+{{- if not .Values.config.hostname -}}
+{{- fail "config.hostname is required when fleet.agentAccessToken.enabled is true." -}}
+{{- end -}}
+{{- if $chartManagesSecret -}}
+{{- include "langsmith.fleet.validateSigningJwks" .Values.config.signingJwks -}}
+{{- else if .Values.config.signingJwks -}}
+{{- fail "config.signingJwks cannot be used with config.existingSecretName or config.disableSecretCreation. Put the key set in your Secret under langsmith_signing_jwks instead." -}}
+{{- end -}}
+{{- $componentOf := dict -}}
+{{- range $component, $name := include "langsmith.fleet.serviceAccountNames" . | fromYaml -}}
+{{- if eq $name "default" -}}
+{{- fail (printf "fleet.agentAccessToken.enabled needs a service account of its own for each Fleet pod. Set fleet.%s.serviceAccount.create to true, or set fleet.%s.serviceAccount.name." $component $component) -}}
+{{- end -}}
+{{- with index $componentOf $name -}}
+{{- fail (printf "fleet.agentAccessToken.enabled needs a service account of its own for each Fleet pod, because platform-backend accepts the pod tokens of a service account from one Deployment only. fleet.%s and fleet.%s both use %q." . $component $name) -}}
+{{- end -}}
+{{- $_ := set $componentOf $name $component -}}
+{{- end -}}
+{{- if and .Values.platformBackend.rbac.create (eq (include "platformBackend.serviceAccountName" .) "default") -}}
+{{- fail "fleet.agentAccessToken.enabled needs a service account of its own for platform-backend, because the chart grants it cluster access to review pod tokens. Set platformBackend.serviceAccount.create to true, set platformBackend.serviceAccount.name, or set platformBackend.rbac.create to false and grant that access yourself." -}}
+{{- end -}}
+{{- if not .Values.platformBackend.serviceAccount.automountServiceAccountToken -}}
+{{- fail "fleet.agentAccessToken.enabled requires platformBackend.serviceAccount.automountServiceAccountToken to be true: platform-backend calls the Kubernetes API to check Fleet's pod tokens." -}}
 {{- end -}}
 {{- end -}}
 

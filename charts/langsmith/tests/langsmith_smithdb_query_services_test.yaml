@@ -2,7 +2,9 @@ suite: test smithdb separate query services
 templates:
   - config-map.yaml
   - smithdb/query-services-deployments.yaml
+  - smithdb/query-deployment.yaml
   - smithdb/query-services-hpas.yaml
+  - smithdb/query-services-scaled-objects.yaml
   - smithdb/services.yaml
   - smithdb/pdbs.yaml
 tests:
@@ -23,10 +25,11 @@ tests:
       smithdb.mutations.enabled: true
       smithdb.runRules.enabled: true
       smithdb.statsQuery.enabled: true
+      smithdb.exportQuery.enabled: true
     template: smithdb/query-services-deployments.yaml
     asserts:
       - hasDocuments:
-          count: 3
+          count: 4
       - equal:
           path: metadata.name
           value: RELEASE-NAME-langsmith-smithdb-mutations
@@ -55,6 +58,16 @@ tests:
             name: SMITHDB_QUERY__CLUSTER_MANAGER__SERVICE_TYPE
             value: rules_query
         documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-smithdb-export
+        documentIndex: 3
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__CLUSTER_MANAGER__SERVICE_TYPE
+            value: export_query
+        documentIndex: 3
 
   - it: should enable distributed stats on stats-query only
     values:
@@ -105,6 +118,55 @@ tests:
             name: SMITHDB_QUERY__EXECUTION_CONFIG__DISTRIBUTED_RUN_STATS_QUERY_ENABLED
             value: "true"
 
+  - it: should give run-rules 2m request and query timeouts
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.mutations.enabled: true
+      smithdb.runRules.enabled: true
+      smithdb.statsQuery.enabled: true
+    template: smithdb/query-services-deployments.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__REQUEST_TIMEOUT
+            value: "2m"
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__EXECUTION_CONFIG__QUERY_TIMEOUT
+            value: "2m"
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: SMITHDB_QUERY__EXECUTION_CONFIG__QUERY_TIMEOUT
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: SMITHDB_QUERY__EXECUTION_CONFIG__QUERY_TIMEOUT
+        documentIndex: 2
+
+  - it: should disable memory attribution on every separate query service
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.mutations.enabled: true
+      smithdb.runRules.enabled: true
+      smithdb.statsQuery.enabled: true
+    template: smithdb/query-services-deployments.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_QUERY__MEMORY_ATTRIBUTION_ENABLED
+            value: "false"
+
   - it: should render an HPA for an enabled separate query service
     values:
       - ./values/smithdb-enabled.yaml
@@ -124,6 +186,60 @@ tests:
           path: spec.metrics[0].resource.target.averageUtilization
           value: 50
 
+  - it: should pass the configured triggers to KEDA without pinning replicas
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.query.autoscaling.hpa.enabled: false
+      smithdb.query.autoscaling.keda.enabled: true
+      smithdb.query.autoscaling.keda.triggers:
+        - type: cpu
+          metricType: Utilization
+          metadata: {value: "40"}
+      smithdb.exportQuery.enabled: true
+      smithdb.exportQuery.autoscaling.hpa.enabled: false
+      smithdb.exportQuery.autoscaling.keda.enabled: true
+      smithdb.exportQuery.autoscaling.keda.triggers:
+        - type: cron
+          metadata: {timezone: Etc/UTC, start: "0 8 * * 1-5", end: "0 18 * * 1-5", desiredReplicas: "4"}
+    asserts:
+      - notExists:
+          path: spec.replicas
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.replicas
+        template: smithdb/query-services-deployments.yaml
+      - hasDocuments:
+          count: 2
+        template: smithdb/query-services-scaled-objects.yaml
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-smithdb-query
+        documentIndex: 0
+        template: smithdb/query-services-scaled-objects.yaml
+      - equal:
+          path: spec.triggers
+          value:
+            - type: cron
+              metadata: {timezone: Etc/UTC, start: "0 8 * * 1-5", end: "0 18 * * 1-5", desiredReplicas: "4"}
+        documentIndex: 1
+        template: smithdb/query-services-scaled-objects.yaml
+
+  - it: should reject enabling both HPA and KEDA for a query service
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.mutations.enabled: true
+      smithdb.mutations.autoscaling.keda.enabled: true
+      smithdb.mutations.autoscaling.keda.triggers:
+        - type: cpu
+          metricType: Utilization
+          metadata: {value: "40"}
+    template: smithdb/query-services-scaled-objects.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: Only one of smithdb.mutations.autoscaling.hpa.enabled or smithdb.mutations.autoscaling.keda.enabled can be enabled at the same time.
+
   - it: should render services for enabled separate query workloads
     values:
       - ./values/smithdb-enabled.yaml
@@ -131,6 +247,7 @@ tests:
       smithdb.mutations.enabled: true
       smithdb.runRules.enabled: true
       smithdb.statsQuery.enabled: true
+      smithdb.exportQuery.enabled: true
     template: smithdb/services.yaml
     asserts:
       - equal:
@@ -145,6 +262,10 @@ tests:
           path: metadata.name
           value: RELEASE-NAME-langsmith-smithdb-stats-query
         documentIndex: 3
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-smithdb-export
+        documentIndex: 4
 
   - it: should render a PDB for an enabled separate query workload
     values:
@@ -170,6 +291,7 @@ tests:
       smithdb.mutations.enabled: true
       smithdb.runRules.enabled: true
       smithdb.statsQuery.enabled: true
+      smithdb.exportQuery.enabled: true
     template: config-map.yaml
     asserts:
       - equal:
@@ -187,6 +309,9 @@ tests:
       - equal:
           path: data.SMITHDB_STATS_QUERY_SERVICE_MAX_CALL_RECV_MSG_SIZE
           value: "1073741824"
+      - equal:
+          path: data.SMITHDB_EXPORT_SERVICE_URL
+          value: RELEASE-NAME-langsmith-smithdb-export.NAMESPACE.svc.cluster.local:8080
 
   - it: should keep routing mutations to query when separate services are disabled
     values:
@@ -202,3 +327,5 @@ tests:
           path: data.SMITHDB_INTERNAL_QUERY_SERVICE_URL
       - notExists:
           path: data.SMITHDB_STATS_QUERY_SERVICE_URL
+      - notExists:
+          path: data.SMITHDB_EXPORT_SERVICE_URL
