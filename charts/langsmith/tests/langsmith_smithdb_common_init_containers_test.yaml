@@ -1,6 +1,6 @@
 suite: test smithdb common init containers
 templates:
-  - smithdb/query-deployment.yaml
+  - smithdb/query-services-deployments.yaml
   - smithdb/cluster-manager-deployment.yaml
   - smithdb/migration-job.yaml
   - smithdb/metastore-migration.yaml
@@ -11,7 +11,7 @@ tests:
   - it: should omit common init containers by default
     values:
       - ./values/smithdb-enabled.yaml
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - notExists:
           path: spec.template.spec.initContainers
@@ -28,7 +28,7 @@ tests:
       smithdb.query.deployment.initContainers:
         - name: setup
           image: example.com/setup:1.0.0
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0]

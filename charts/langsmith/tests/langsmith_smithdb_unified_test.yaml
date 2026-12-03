@@ -3,7 +3,7 @@ templates:
   - config-map.yaml
   - smithdb/unified-deployment.yaml
   - smithdb/unified-service.yaml
-  - smithdb/query-deployment.yaml
+  - smithdb/query-services-deployments.yaml
   - smithdb/ingestion-deployment.yaml
   - smithdb/compaction-deployment.yaml
   - smithdb/compaction-worker-deployment.yaml
@@ -76,7 +76,7 @@ tests:
     set:
       smithdb.topology: unified
     templates:
-      - smithdb/query-deployment.yaml
+      - smithdb/query-services-deployments.yaml
       - smithdb/ingestion-deployment.yaml
       - smithdb/compaction-deployment.yaml
       - smithdb/compaction-worker-deployment.yaml

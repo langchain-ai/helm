@@ -8,8 +8,8 @@ templates:
   - postgres/secrets.yaml
   - clickhouse/secrets.yaml
   - frontend/config-map.yaml
-  - smithdb/query-deployment.yaml
-  - smithdb/query-hpa.yaml
+  - smithdb/query-services-deployments.yaml
+  - smithdb/query-services-hpas.yaml
   - smithdb/ingestion-deployment.yaml
   - smithdb/ingestion-hpa.yaml
   - smithdb/compaction-deployment.yaml
@@ -31,7 +31,7 @@ tests:
   - it: should render smithdb workloads when enabled
     values:
       - ./values/smithdb-enabled.yaml
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - isKind:
           of: Deployment
@@ -100,7 +100,7 @@ tests:
     set:
       smithdb.config.objectStore.s3.kmsEncryptionEnabled: true
       smithdb.config.objectStore.s3.kmsKeyArn: arn:aws:kms:us-west-2:123456789012:key/smithdb
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -117,7 +117,7 @@ tests:
       - ./values/smithdb-enabled.yaml
     set:
       smithdb.config.objectStore.s3.kmsKeyArn: arn:aws:kms:us-west-2:123456789012:key/smithdb
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -290,7 +290,7 @@ tests:
       smithdb.config.objectStore.azure.endpoint: http://azurite:10000/smithdbstorage
       smithdb.config.objectStore.azure.allowHttp: true
       smithdb.config.objectStore.azure.accessKeySecretKey: azure_access_key
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -327,7 +327,7 @@ tests:
       smithdb.config.objectStore.type: gcs
       smithdb.config.objectStore.bucket: smithdb-bucket
       smithdb.config.objectStore.gcs.endpoint: https://storage.example.com/
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -345,7 +345,7 @@ tests:
     set:
       smithdb.config.objectStore.type: gcs
       smithdb.config.objectStore.bucket: smithdb-bucket
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -382,7 +382,7 @@ tests:
       - ./values/smithdb-enabled.yaml
     set:
       smithdb.resourceTier: medium
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].resources
@@ -490,7 +490,7 @@ tests:
       smithdb.resourceTier: large
       smithdb.query.deployment.resources.requests.cpu: 750m
       smithdb.query.deployment.resources.limits.cpu: "1"
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[0].resources
@@ -522,7 +522,7 @@ tests:
         - name: cache
           emptyDir:
             sizeLimit: 500Gi
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.volumes
@@ -565,7 +565,7 @@ tests:
                 resources:
                   requests:
                     storage: 500Gi
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - equal:
           path: spec.template.spec.volumes[0].ephemeral.volumeClaimTemplate.spec.storageClassName
@@ -591,7 +591,7 @@ tests:
         - name: cache
           emptyDir:
             sizeLimit: 200Gi
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -618,7 +618,7 @@ tests:
       commonEnv:
         - name: BEACON_ENDPOINT
           value: https://dev.beacon.langchain.com
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -685,7 +685,7 @@ tests:
     set:
       config.telemetry.logs: false
       config.telemetry.traces: true
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -726,7 +726,7 @@ tests:
       - ./values/smithdb-enabled.yaml
     set:
       smithdb.query.deployment.resources.limits.ephemeral-storage: 500Gi
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -742,7 +742,7 @@ tests:
       - ./values/smithdb-enabled.yaml
     set:
       smithdb.query.deployment.resources.limits.memory: 16Gi
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -756,7 +756,7 @@ tests:
   - it: should back the SmithDB query disk cache with a writable /data volume
     values:
       - ./values/smithdb-enabled.yaml
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.volumes
@@ -783,7 +783,7 @@ tests:
       config.observability.tracing.endpoint: default-otel-collector:4317
       config.observability.tracing.useTls: false
       config.observability.tracing.exporter: grpc
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -833,7 +833,7 @@ tests:
       config.observability.tracing.endpoint: secure-otel-collector:4317
       config.observability.tracing.useTls: true
       config.observability.tracing.exporter: grpc
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -862,7 +862,7 @@ tests:
     set:
       config.observability.tracing.endpoint: http://otel-collector:4317
       config.observability.tracing.exporter: grpc
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -882,7 +882,7 @@ tests:
       config.observability.tracing.enabled: true
       config.observability.tracing.endpoint: http://otel-collector:4318/v1/traces
       config.observability.tracing.exporter: http
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -926,7 +926,7 @@ tests:
         prometheus.io/scrape: "true"
         prometheus.io/path: /metrics
         prometheus.io/port: "8060"
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - equal:
           path: spec.template.metadata.annotations["prometheus.io/scrape"]
@@ -1015,7 +1015,7 @@ tests:
       smithdb.langsmith.ingestion.enabled: false
       smithdb.langsmith.query.enabled: false
     templates:
-      - smithdb/query-deployment.yaml
+      - smithdb/query-services-deployments.yaml
       - smithdb/ingestion-deployment.yaml
       - smithdb/compaction-deployment.yaml
       - smithdb/compaction-worker-deployment.yaml
@@ -1179,7 +1179,7 @@ tests:
   - it: should enable query HPA by default
     values:
       - ./values/smithdb-enabled.yaml
-    template: smithdb/query-hpa.yaml
+    template: smithdb/query-services-hpas.yaml
     asserts:
       - equal:
           path: spec.minReplicas
@@ -1194,7 +1194,7 @@ tests:
   - it: should omit query deployment replicas when HPA enabled by default
     values:
       - ./values/smithdb-enabled.yaml
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     asserts:
       - notExists:
           path: spec.replicas

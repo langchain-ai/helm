@@ -2,13 +2,12 @@ suite: test smithdb separate query services
 templates:
   - config-map.yaml
   - smithdb/query-services-deployments.yaml
-  - smithdb/query-deployment.yaml
   - smithdb/query-services-hpas.yaml
   - smithdb/query-services-scaled-objects.yaml
   - smithdb/services.yaml
   - smithdb/pdbs.yaml
 tests:
-  - it: should disable separate query services by default
+  - it: should render only the primary query service by default
     values:
       - ./values/smithdb-enabled.yaml
     templates:
@@ -16,7 +15,10 @@ tests:
       - smithdb/query-services-hpas.yaml
     asserts:
       - hasDocuments:
-          count: 0
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-smithdb-query
 
   - it: should render all enabled separate query deployments
     values:
@@ -29,45 +31,55 @@ tests:
     template: smithdb/query-services-deployments.yaml
     asserts:
       - hasDocuments:
-          count: 4
+          count: 5
       - equal:
           path: metadata.name
-          value: RELEASE-NAME-langsmith-smithdb-mutations
+          value: RELEASE-NAME-langsmith-smithdb-query
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: SMITHDB_QUERY__CLUSTER_MANAGER__SERVICE_TYPE
         documentIndex: 0
       - equal:
           path: metadata.name
-          value: RELEASE-NAME-langsmith-smithdb-run-rules
+          value: RELEASE-NAME-langsmith-smithdb-mutations
         documentIndex: 1
       - equal:
           path: metadata.name
-          value: RELEASE-NAME-langsmith-smithdb-stats-query
+          value: RELEASE-NAME-langsmith-smithdb-run-rules
         documentIndex: 2
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-smithdb-stats-query
+        documentIndex: 3
       - equal:
           path: spec.template.spec.containers[0].command
           value: ["./smithdb", "query"]
-        documentIndex: 2
+        documentIndex: 3
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: SMITHDB_QUERY__GRPC_PORT
             value: "8080"
-        documentIndex: 1
+        documentIndex: 2
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: SMITHDB_QUERY__CLUSTER_MANAGER__SERVICE_TYPE
             value: rules_query
-        documentIndex: 1
+        documentIndex: 2
       - equal:
           path: metadata.name
           value: RELEASE-NAME-langsmith-smithdb-export
-        documentIndex: 3
+        documentIndex: 4
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: SMITHDB_QUERY__CLUSTER_MANAGER__SERVICE_TYPE
             value: export_query
-        documentIndex: 3
+        documentIndex: 4
 
   - it: should enable distributed stats on stats-query only
     values:
@@ -83,19 +95,19 @@ tests:
           content:
             name: SMITHDB_QUERY__EXECUTION_CONFIG__DISTRIBUTED_RUN_STATS_QUERY_ENABLED
             value: "true"
-        documentIndex: 2
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          any: true
-          content:
-            name: SMITHDB_QUERY__EXECUTION_CONFIG__DISTRIBUTED_RUN_STATS_QUERY_ENABLED
-        documentIndex: 0
+        documentIndex: 3
       - notContains:
           path: spec.template.spec.containers[0].env
           any: true
           content:
             name: SMITHDB_QUERY__EXECUTION_CONFIG__DISTRIBUTED_RUN_STATS_QUERY_ENABLED
         documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: SMITHDB_QUERY__EXECUTION_CONFIG__DISTRIBUTED_RUN_STATS_QUERY_ENABLED
+        documentIndex: 2
 
   - it: should let extraEnv override distributed stats on stats-query
     values:
@@ -112,6 +124,7 @@ tests:
           content:
             name: SMITHDB_QUERY__EXECUTION_CONFIG__DISTRIBUTED_RUN_STATS_QUERY_ENABLED
             value: "false"
+        documentIndex: 1
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
@@ -132,25 +145,25 @@ tests:
           content:
             name: SMITHDB_QUERY__REQUEST_TIMEOUT
             value: "2m"
-        documentIndex: 1
+        documentIndex: 2
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: SMITHDB_QUERY__EXECUTION_CONFIG__QUERY_TIMEOUT
             value: "2m"
+        documentIndex: 2
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: SMITHDB_QUERY__EXECUTION_CONFIG__QUERY_TIMEOUT
         documentIndex: 1
       - notContains:
           path: spec.template.spec.containers[0].env
           any: true
           content:
             name: SMITHDB_QUERY__EXECUTION_CONFIG__QUERY_TIMEOUT
-        documentIndex: 0
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          any: true
-          content:
-            name: SMITHDB_QUERY__EXECUTION_CONFIG__QUERY_TIMEOUT
-        documentIndex: 2
+        documentIndex: 3
 
   - it: should disable memory attribution on every separate query service
     values:
@@ -175,16 +188,19 @@ tests:
     template: smithdb/query-services-hpas.yaml
     asserts:
       - hasDocuments:
-          count: 1
+          count: 2
       - equal:
           path: metadata.name
           value: RELEASE-NAME-langsmith-smithdb-mutations
+        documentIndex: 1
       - equal:
           path: spec.maxReplicas
           value: 5
+        documentIndex: 1
       - equal:
           path: spec.metrics[0].resource.target.averageUtilization
           value: 50
+        documentIndex: 1
 
   - it: should pass the configured triggers to KEDA without pinning replicas
     values:
@@ -203,9 +219,6 @@ tests:
         - type: cron
           metadata: {timezone: Etc/UTC, start: "0 8 * * 1-5", end: "0 18 * * 1-5", desiredReplicas: "4"}
     asserts:
-      - notExists:
-          path: spec.replicas
-        template: smithdb/query-deployment.yaml
       - notExists:
           path: spec.replicas
         template: smithdb/query-services-deployments.yaml
