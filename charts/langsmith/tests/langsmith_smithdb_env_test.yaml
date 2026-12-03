@@ -1,6 +1,6 @@
 suite: SmithDB env
 templates:
-  - smithdb/query-deployment.yaml
+  - smithdb/query-services-deployments.yaml
 values:
   - ./values/smithdb-enabled.yaml
 tests:

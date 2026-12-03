@@ -1,6 +1,5 @@
 suite: test smithdb cache volume budgets
 templates:
-- smithdb/query-deployment.yaml
 - smithdb/query-services-deployments.yaml
 tests:
 - it: should keep all generated PVC cache budgets independent of node storage
@@ -196,7 +195,7 @@ tests:
   - notExists:
       path: spec.template.spec.volumes
 - it: should reject an existing PVC used as the cache
-  template: smithdb/query-deployment.yaml
+  template: smithdb/query-services-deployments.yaml
   values:
   - ./values/smithdb-enabled.yaml
   set:

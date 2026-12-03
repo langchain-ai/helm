@@ -25,7 +25,7 @@ templates:
   - smithdb/compaction-deployment.yaml
   - smithdb/compaction-worker-deployment.yaml
   - smithdb/ingestion-deployment.yaml
-  - smithdb/query-deployment.yaml
+  - smithdb/query-services-deployments.yaml
 tests:
   - it: does not render backend priorityClassName by default
     template: backend/deployment.yaml
@@ -223,7 +223,7 @@ tests:
           value: workload-priority
 
   - it: renders a configured SmithDB query priorityClassName
-    template: smithdb/query-deployment.yaml
+    template: smithdb/query-services-deployments.yaml
     values:
       - ./values/smithdb-enabled.yaml
     set:

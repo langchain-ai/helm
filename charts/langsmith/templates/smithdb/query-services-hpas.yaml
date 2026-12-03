@@ -1,7 +1,7 @@
 {{- if include "langsmith.smithdb.clusterTopology" . }}
-{{- range $component := list "mutations" "runRules" "statsQuery" "exportQuery" }}
+{{- range $component := list "query" "mutations" "runRules" "statsQuery" "exportQuery" }}
 {{ $componentValues := index $.Values.smithdb $component }}
-{{- if and $componentValues.enabled $componentValues.autoscaling.hpa.enabled }}
+{{- if and (dig "enabled" true $componentValues) $componentValues.autoscaling.hpa.enabled }}
 {{- $componentName := include "langsmith.smithdb.componentName" (dict "root" $ "component" $component) }}
 ---
 apiVersion: autoscaling/v2

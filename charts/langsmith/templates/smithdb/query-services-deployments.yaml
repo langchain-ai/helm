@@ -1,7 +1,7 @@
 {{- if include "langsmith.smithdb.clusterTopology" . }}
-{{- range $component := list "mutations" "runRules" "statsQuery" "exportQuery" }}
+{{- range $component := list "query" "mutations" "runRules" "statsQuery" "exportQuery" }}
 {{ $componentValues := index $.Values.smithdb $component }}
-{{- if $componentValues.enabled }}
+{{- if dig "enabled" true $componentValues }}
 {{- $componentName := include "langsmith.smithdb.componentName" (dict "root" $ "component" $component) }}
 {{- $displayName := printf "smithdb-%s" $componentValues.name }}
 {{- $clusterManagerServiceTypes := dict "mutations" "mutations" "runRules" "rules_query" "statsQuery" "stats_query" "exportQuery" "export_query" }}
@@ -91,8 +91,10 @@ spec:
             - name: SMITHDB_QUERY__LONG_TERM_RETENTION
               value: {{ printf "%ss" (toString $.Values.config.ttl.ttl_period_seconds.longlived) | quote }}
             {{- end }}
+            {{- with index $clusterManagerServiceTypes $component }}
             - name: SMITHDB_QUERY__CLUSTER_MANAGER__SERVICE_TYPE
-              value: {{ index $clusterManagerServiceTypes $component | quote }}
+              value: {{ . | quote }}
+            {{- end }}
             {{- if and (eq $component "statsQuery") (not $hasDistributedRunStats) }}
             - name: SMITHDB_QUERY__EXECUTION_CONFIG__DISTRIBUTED_RUN_STATS_QUERY_ENABLED
               value: "true"
