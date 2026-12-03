@@ -215,9 +215,6 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 
 {{- /* Validate recovery admin configuration */ -}}
 {{- if .Values.config.recoveryAdmin.enabled -}}
-{{- if ne .Values.config.authType "mixed" -}}
-{{- fail "config.recoveryAdmin.enabled requires config.authType to be 'mixed'." -}}
-{{- end -}}
 {{- if not .Values.config.oauth.enabled -}}
 {{- fail "config.recoveryAdmin.enabled requires config.oauth.enabled to be true. Recovery admin is a self-hosted SSO fallback and has no effect without OAuth configured." -}}
 {{- end -}}

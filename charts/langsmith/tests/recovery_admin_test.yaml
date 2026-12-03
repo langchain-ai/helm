@@ -77,17 +77,6 @@ tests:
                 key: recovery_admin_password_hash
                 optional: false
 
-  - it: fails when enabled without authType mixed
-    template: validate.yaml
-    set:
-      config.recoveryAdmin.enabled: true
-      config.recoveryAdmin.email: "admin@example.com"
-      config.recoveryAdmin.passwordHash: "hash"
-      config.authType: "oauth"
-    asserts:
-      - failedTemplate:
-          errorMessage: "config.recoveryAdmin.enabled requires config.authType to be 'mixed'."
-
   - it: fails when enabled without oauth.enabled
     template: validate.yaml
     set:
