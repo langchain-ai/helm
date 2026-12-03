@@ -4,6 +4,9 @@
 {{- if $export.autoscaling.hpa.enabled }}
 {{- fail "Only one of smithdb.exportQuery.autoscaling.hpa.enabled or smithdb.exportQuery.autoscaling.keda.enabled can be enabled at the same time." }}
 {{- end }}
+{{- if not $keda.triggers }}
+{{- fail "Set smithdb.exportQuery.autoscaling.keda.triggers when enabling KEDA for export." }}
+{{- end }}
 {{- $name := include "langsmith.smithdb.componentName" (dict "root" . "component" "exportQuery") }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
@@ -20,12 +23,5 @@ spec:
     name: {{ $name }}
   minReplicaCount: {{ $keda.minReplicaCount }}
   maxReplicaCount: {{ $keda.maxReplicaCount }}
-  triggers:
-    - type: cpu
-      metricType: Utilization
-      metadata:
-        value: {{ $keda.targetCPUUtilizationPercentage | quote }}
-    {{- with $keda.extraTriggers }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
+  triggers: {{- toYaml $keda.triggers | nindent 4 }}
 {{- end }}

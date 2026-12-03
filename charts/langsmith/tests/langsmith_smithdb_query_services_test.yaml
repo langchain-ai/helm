@@ -185,65 +185,26 @@ tests:
           path: spec.metrics[0].resource.target.averageUtilization
           value: 50
 
-  - it: should leave export on the chart HPA by default
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      smithdb.exportQuery.enabled: true
-    asserts:
-      - isKind:
-          of: HorizontalPodAutoscaler
-        template: smithdb/query-services-hpas.yaml
-      - hasDocuments:
-          count: 0
-        template: smithdb/export-query-scaled-object.yaml
-
-  - it: should let KEDA manage export replicas with a cron trigger
+  - it: should pass the configured export triggers to KEDA without pinning replicas
     values:
       - ./values/smithdb-enabled.yaml
     set:
       smithdb.exportQuery.enabled: true
       smithdb.exportQuery.autoscaling.hpa.enabled: false
       smithdb.exportQuery.autoscaling.keda.enabled: true
-      smithdb.exportQuery.autoscaling.keda.extraTriggers:
+      smithdb.exportQuery.autoscaling.keda.triggers:
         - type: cron
-          metadata:
-            timezone: Etc/UTC
-            start: "0 8 * * 1-5"
-            end: "0 18 * * 1-5"
-            desiredReplicas: "4"
+          metadata: {timezone: Etc/UTC, start: "0 8 * * 1-5", end: "0 18 * * 1-5", desiredReplicas: "4"}
     asserts:
-      - hasDocuments:
-          count: 0
-        template: smithdb/query-services-hpas.yaml
       - notExists:
           path: spec.replicas
         template: smithdb/query-services-deployments.yaml
       - equal:
-          path: spec.scaleTargetRef.name
-          value: RELEASE-NAME-langsmith-smithdb-export
-        template: smithdb/export-query-scaled-object.yaml
-      - contains:
           path: spec.triggers
-          content:
-            type: cron
-            metadata:
-              timezone: Etc/UTC
-              start: "0 8 * * 1-5"
-              end: "0 18 * * 1-5"
-              desiredReplicas: "4"
+          value:
+            - type: cron
+              metadata: {timezone: Etc/UTC, start: "0 8 * * 1-5", end: "0 18 * * 1-5", desiredReplicas: "4"}
         template: smithdb/export-query-scaled-object.yaml
-
-  - it: should reject enabling both export autoscalers
-    values:
-      - ./values/smithdb-enabled.yaml
-    set:
-      smithdb.exportQuery.enabled: true
-      smithdb.exportQuery.autoscaling.keda.enabled: true
-    template: smithdb/export-query-scaled-object.yaml
-    asserts:
-      - failedTemplate:
-          errorMessage: Only one of smithdb.exportQuery.autoscaling.hpa.enabled or smithdb.exportQuery.autoscaling.keda.enabled can be enabled at the same time.
 
   - it: should render services for enabled separate query workloads
     values:

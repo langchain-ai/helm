@@ -2023,13 +2023,12 @@ smithdb:
         scaleDownStabilizationWindowSeconds: 900
         scalePodCount: 1
       keda:
-        # -- Use KEDA instead of the chart-managed HPA. Requires KEDA to be installed and hpa.enabled to be false.
+        # -- Requires KEDA to be installed. Remove any existing export HPA in a prior Helm upgrade before enabling KEDA.
         enabled: false
         minReplicaCount: 1
         maxReplicaCount: 5
-        targetCPUUtilizationPercentage: 40
-        # -- Additional KEDA triggers, such as cron, evaluated alongside CPU utilization.
-        extraTriggers: []
+        # -- Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled.
+        triggers: []
 
   ingestion:
     name: "ingestion"
