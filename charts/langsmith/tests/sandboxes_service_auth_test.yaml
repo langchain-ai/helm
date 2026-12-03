@@ -84,7 +84,7 @@ tests:
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       sandboxes.enabled: true
       sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
       sandboxes.callbackSigningJwk: test-callback-jwk
