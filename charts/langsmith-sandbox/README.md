@@ -1,6 +1,6 @@
 # langsmith-sandbox
 
-![Version: 0.18.0-rc.9](https://img.shields.io/badge/Version-0.18.0--rc.9-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
+![Version: 0.18.0-rc.11](https://img.shields.io/badge/Version-0.18.0--rc.11-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.6rc1](https://img.shields.io/badge/AppVersion-0.19.6rc1-informational?style=flat-square)
 
 Helm chart to deploy the LangSmith sandbox runtime in a dedicated Kubernetes cluster.
 
@@ -131,6 +131,8 @@ The Ingress routes only `/internal/SandboxHost/` (host RPCs) and `/guest-operati
 | juicefsFormatJob.securityContext.allowPrivilegeEscalation | bool | `false` |  |
 | juicefsFormatJob.securityContext.capabilities.drop[0] | string | `"ALL"` |  |
 | juicefsFormatJob.tolerations | list | `[]` |  |
+| juicefsFormatJob.volumeMounts | list | `[]` |  |
+| juicefsFormatJob.volumes | list | `[]` |  |
 | nameOverride | string | `""` | Provide a name in place of `langsmith-sandbox`. |
 | namespace | string | `""` | Namespace to install into. Defaults to the Helm release namespace. |
 | proxyCa.existingSecretName | string | `""` | Existing TLS Secret containing tls.crt and tls.key. |
