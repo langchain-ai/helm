@@ -3,6 +3,20 @@ entries:
   langgraph-cloud:
   - apiVersion: v2
     appVersion: 0.2.3
+    created: "2026-12-03T17:07:34.190855284Z"
+    description: Helm chart to deploy the LangGraph Cloud application and all services
+      it depends on.
+    digest: f7d09f310743599c1f5be38fd5d619d383ff2e3c83e2911239b38f7eeecd522e
+    maintainers:
+    - email: ankush@langchain.dev
+      name: Ankush
+    name: langgraph-cloud
+    type: application
+    urls:
+    - https://github.com/langchain-ai/helm/releases/download/langgraph-cloud-0.4.1/langgraph-cloud-0.4.1.tgz
+    version: 0.4.1
+  - apiVersion: v2
+    appVersion: 0.2.3
     created: "2026-12-01T20:49:42.70755035Z"
     description: Helm chart to deploy the LangGraph Cloud application and all services
       it depends on.
@@ -14041,4 +14055,4 @@ entries:
     urls:
     - https://github.com/langchain-ai/helm/releases/download/open-gpts-0.1.0/open-gpts-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-03T07:23:00.044186171Z"
+generated: "2026-12-03T17:07:34.192000845Z"
