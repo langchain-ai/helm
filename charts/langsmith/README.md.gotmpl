@@ -69,7 +69,7 @@ When `sandboxes.enabled=true`, configure limits under `sandboxes.quotas`: `maxSa
 
 ## Sandbox host pools
 
-`sandboxes.sandboxHost` runs one host Deployment, the default pool. An all-arm64 cluster needs no pool: put the default hosts on arm64 nodes with `sandboxes.sandboxHost.deployment.nodeSelector` and set `sandboxes.guestArchitecture: arm64`. To run amd64 and arm64 hosts side by side, keep the default pool on one architecture, add `kubernetes.io/arch` to its nodeSelector, and add a pool for the other under `sandboxes.sandboxHost.pools`:
+`sandboxes.sandboxHost` runs one host Deployment, the default pool. Add a pool under `sandboxes.sandboxHost.pools` for each other kind of sandbox node: arm64 nodes beside amd64 ones, or a newer CPU generation beside the current one. An all-arm64 cluster needs no pool: put the default hosts on arm64 nodes with `sandboxes.sandboxHost.deployment.nodeSelector` and set `sandboxes.guestArchitecture: arm64`. This keeps amd64 hosts as the default pool and adds an arm64 pool and a pool for a newer amd64 generation:
 
 ```yaml
 sandboxes:
@@ -86,9 +86,11 @@ sandboxes:
           nodeSelector:
             sandbox.langsmith.com/host: "true"
             kubernetes.io/arch: arm64
+      amd64-next:
+        enabled: true
 ```
 
-`sandboxes.guestArchitecture` names the default pool's architecture, and is required once a pool is enabled: sandboxes that name no architecture, and snapshot builds, run on hosts of it. A pool inherits the default's `deployment` and `autoscaling` settings and overrides what it sets (maps merge key by key; lists and scalars, including `nodeSelector`, replace), takes its own `cacheDirs` for the JuiceFS cache, and runs as `<release-fullname>-<sandboxHost.name>-<pool>`. `sandboxes.sandboxHost.pdb` covers every pool with one budget. Mirror the sandbox-host image with every platform (`crane copy --all-platforms`), enable a pool only after every existing host runs a release that supports pools, and never delete a pool's Deployment with `--cascade=orphan`, which lets the default Deployment adopt its ReplicaSet. The `langsmith-sandbox` chart takes the same settings under `sandboxHost.pools` for a separate sandbox cluster.
+Give each pool nodes that no other pool's node selector, the default's included, matches: `amd64-next` takes its default node selector, `sandbox.langsmith.com/host-pool: amd64-next`, so its nodes carry that label and not `sandbox.langsmith.com/host=true`. Saved memory resumes only on a host with the same CPU model, so a sandbox stopped on one generation resumes on a ready host of it, or boots from its disks when none is ready. `sandboxes.guestArchitecture` names the default pool's architecture, and is required once a pool is enabled: sandboxes that name no architecture, and snapshot builds, run on hosts of it. A pool inherits the default's `deployment` and `autoscaling` settings and overrides what it sets (maps merge key by key; lists and scalars, including `nodeSelector`, replace), takes its own `cacheDirs` for the JuiceFS cache, and runs as `<release-fullname>-<sandboxHost.name>-<pool>`. `sandboxes.sandboxHost.pdb` covers every pool with one budget. Mirror the sandbox-host image with every platform (`crane copy --all-platforms`), enable a pool only after every existing host runs a release that supports pools, and never delete a pool's Deployment with `--cascade=orphan`, which lets the default Deployment adopt its ReplicaSet. The `langsmith-sandbox` chart takes the same settings under `sandboxHost.pools` for a separate sandbox cluster.
 
 ## SmithDB resource tiers
 

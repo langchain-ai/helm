@@ -1,5 +1,6 @@
-# Layered over sandboxes-enabled.yaml: an amd64 default pool and an arm64 pool,
-# plus a disabled pool that must render nothing.
+# Layered over sandboxes-enabled.yaml: an amd64 default pool, an arm64 pool, a
+# pool for a newer amd64 CPU generation on nodes labeled only with its pool
+# name, and a disabled pool that must render nothing.
 sandboxes:
   guestArchitecture: amd64
   sandboxHost:
@@ -33,5 +34,10 @@ sandboxes:
           maxReplicas: 3
         cacheDirs:
           - /mnt/nvme/juicefs-cache
+      amd64-next:
+        enabled: true
+        autoscaling:
+          minReplicas: 1
+          maxReplicas: 4
       spare:
         enabled: false

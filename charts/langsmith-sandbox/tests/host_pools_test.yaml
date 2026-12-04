@@ -13,15 +13,19 @@ tests:
     template: sandbox-host-deployment.yaml
     asserts:
       - hasDocuments:
-          count: 2
+          count: 3
       - equal:
           path: metadata.name
           value: RELEASE-NAME-langsmith-sandbox-sandbox-host
         documentIndex: 0
       - equal:
           path: metadata.name
-          value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host-amd64-next
         documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+        documentIndex: 2
 
   - it: should leave the default host without pool settings
     values:
@@ -176,20 +180,54 @@ tests:
           value:
             kubernetes.io/arch: arm64
 
-  - it: should place a pool without a nodeSelector on nodes labeled with its pool
+  # A newer CPU generation of the default's architecture gets its own pool too:
+  # saved memory resumes only on the CPU that captured it.
+  - it: should run a newer amd64 generation as its own pool on nodes labeled with its pool
     values:
       - ./values/enabled.yaml
-    set:
-      sandboxHost.pools.gpu.enabled: true
+      - ./values/pools.yaml
     template: sandbox-host-deployment.yaml
     documentSelector:
       path: metadata.name
-      value: RELEASE-NAME-langsmith-sandbox-sandbox-host-gpu
+      value: RELEASE-NAME-langsmith-sandbox-sandbox-host-amd64-next
     asserts:
       - equal:
           path: spec.template.spec.nodeSelector
           value:
-            sandbox.langsmith.com/host-pool: gpu
+            sandbox.langsmith.com/host-pool: amd64-next
+      - equal:
+          path: spec.selector.matchLabels["sandbox.langsmith.com/host-pool"]
+          value: amd64-next
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests
+          value:
+            cpu: "8"
+            memory: 2Gi
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_POOL
+            value: amd64-next
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DEFAULT_ONLY
+            value: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_AUTOSCALE_MIN_REPLICAS
+            value: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_AUTOSCALE_MAX_REPLICAS
+            value: "4"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_JUICEFS_MOUNT_OPTIONS
+            value: '["--cache-dir=/var/cache/juicefs","--cache-size=51200","--cache-large-write"]'
 
   - it: should apply empty and false overrides to the pool alone
     values:
@@ -250,6 +288,7 @@ tests:
               - deployments
             resourceNames:
               - RELEASE-NAME-langsmith-sandbox-sandbox-host
+              - RELEASE-NAME-langsmith-sandbox-sandbox-host-amd64-next
               - RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
             verbs:
               - get
@@ -275,7 +314,7 @@ tests:
     template: NOTES.txt
     asserts:
       - matchRegexRaw:
-          pattern: "Host pools enabled: arm64. Set sandboxes.guestArchitecture in the langsmith release"
+          pattern: "Host pools enabled: amd64-next, arm64. Set sandboxes.guestArchitecture in the langsmith release"
 
   - it: should not mention pools when none is enabled
     values:

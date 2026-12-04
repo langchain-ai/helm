@@ -279,7 +279,7 @@ sandboxes:
       replicas: 1
       terminationGracePeriodSeconds: 300
       priorityClassName: ""
-      # -- Node selector for sandbox-host pods. Required: host pods must land on KVM-capable nodes, linux/amd64 or linux/arm64, and a toleration alone does not attract them there. With a host pool of another CPU architecture, include `kubernetes.io/arch` so these hosts stay on their own nodes.
+      # -- Node selector for sandbox-host pods. Required: host pods must land on KVM-capable nodes, linux/amd64 or linux/arm64, and a toleration alone does not attract them there. With host pools, match only the default pool's nodes, for example by including `kubernetes.io/arch` beside an arm64 pool, so these hosts stay on their own nodes.
       nodeSelector: {}
       # -- Tolerations for sandbox-host pods. The default expects sandbox-host nodes tainted `sandbox.langsmith.com/host=true:NoSchedule`; override this if your sandbox node pool uses different taints.
       tolerations:
@@ -320,7 +320,7 @@ sandboxes:
       headroomHosts: 1
       # -- Hold the replica target at its recent peak this long before shrinking, so load dips do not thrash the pool.
       scaleDownStabilizationSeconds: 300
-    # -- Extra sandbox-host Deployments keyed by pool name, a DNS label other than `default`, typically one per CPU architecture so amd64 and arm64 hosts run side by side. The settings above stay the default pool. A pool takes `enabled`; `deployment` and `autoscaling` settings merged over the ones above (maps merge key by key, lists and scalars replace); and `cacheDirs`, replacing sandboxes.juicefs.hostMount.cacheDirs on its nodes. Its `deployment.nodeSelector` replaces the default's and defaults to `sandbox.langsmith.com/host-pool: <pool>`; tolerations are inherited. Each pool runs as `<release-fullname>-<name>-<pool>`; with autoscaling enabled, each pool sizes itself. Example: `arm64: {enabled: true, deployment: {nodeSelector: {kubernetes.io/arch: arm64}}}`. Requires sandboxes.guestArchitecture.
+    # -- Extra sandbox-host Deployments keyed by pool name, a DNS label other than `default`, one per kind of sandbox node, such as arm64 nodes beside amd64 ones or a newer CPU generation beside the current one. The settings above stay the default pool. A pool takes `enabled`; `deployment` and `autoscaling` settings merged over the ones above (maps merge key by key, lists and scalars replace); and `cacheDirs`, replacing sandboxes.juicefs.hostMount.cacheDirs on its nodes. Its `deployment.nodeSelector` replaces the default's and defaults to `sandbox.langsmith.com/host-pool: <pool>`; tolerations are inherited. Each pool runs as `<release-fullname>-<name>-<pool>`; with autoscaling enabled, each pool sizes itself. Give each pool nodes that no other pool's node selector, the default's included, matches. Examples: `arm64: {enabled: true, deployment: {nodeSelector: {kubernetes.io/arch: arm64}}}`; `amd64-next: {enabled: true}` on nodes labeled only `sandbox.langsmith.com/host-pool=amd64-next`. Requires sandboxes.guestArchitecture.
     pools: {}
     # -- Disruption budget for sandbox-host, capping concurrent evictions since each drain suspends every microVM on that host. maxUnavailable keeps a small pool drainable; setting minAvailable overrides it.
     pdb:
