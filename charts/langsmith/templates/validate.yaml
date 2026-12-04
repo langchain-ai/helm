@@ -613,15 +613,20 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- end -}}
 {{- $byoc := .Values.smithdb.migration.byocDestination -}}
 {{- if and .Values.smithdb.langsmith.migration.enabled $byoc.enabled -}}
+{{- if not (has $byoc.cloud (list "aws" "gcp")) -}}
+{{- fail (printf "smithdb.migration.byocDestination.cloud must be aws or gcp, got %q." (toString $byoc.cloud)) -}}
+{{- end -}}
+{{- $byocGCP := eq $byoc.cloud "gcp" -}}
 {{- $byocSources := include "langsmith.smithdb.migration.byocSourceEnv" . | fromYaml -}}
-{{- range $name := list "SH_TO_BYOC_S3_BUCKET" "SH_TO_BYOC_S3_REGION" -}}
+{{- /* The inventory jobs pick GCS from the endpoint, so it must be set on gcp. */ -}}
+{{- range $name := ternary (list "SH_TO_BYOC_S3_BUCKET" "SH_TO_BYOC_S3_ENDPOINT") (list "SH_TO_BYOC_S3_BUCKET" "SH_TO_BYOC_S3_REGION") $byocGCP -}}
 {{- if not (hasKey $byocSources $name) -}}
 {{- fail (printf "%s must be set in commonEnv or smithdb.commonEnv when smithdb.migration.byocDestination.enabled is true." $name) -}}
 {{- end -}}
 {{- end -}}
-{{- range $key := list "host" "database" "username" -}}
+{{- range $key := ternary (list "instanceConnectionName" "database" "username") (list "host" "database" "username") $byocGCP -}}
 {{- if not (get $byoc.metastore $key) -}}
-{{- fail (printf "smithdb.migration.byocDestination.metastore.%s is required when smithdb.migration.byocDestination.enabled is true." $key) -}}
+{{- fail (printf "smithdb.migration.byocDestination.metastore.%s is required when smithdb.migration.byocDestination.cloud is %s." $key $byoc.cloud) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

@@ -280,6 +280,88 @@ tests:
           content:
             name: SMITHDB_MIGRATION__METASTORE__AWS_CREDENTIAL_OVERRIDES__REGION
             value: us-east-2
+  - it: should point the migration at a GCP BYOC destination through the Cloud SQL Auth Proxy
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+      commonEnv:
+        - { name: SH_TO_BYOC_S3_BUCKET, value: byoc-bucket }
+        - { name: SH_TO_BYOC_S3_ENDPOINT, value: "https://storage.googleapis.com" }
+      smithdb.migration.byocDestination:
+        enabled: true
+        cloud: gcp
+        metastore:
+          database: smithdb
+          username: sh-writer@sh-project.iam
+          instanceConnectionName: byoc-project:us-west1:byoc-metastore
+    template: smithdb/migration-job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE__TYPE
+            value: gcs
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE__GCS__BUCKET
+            value: byoc-bucket
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__OBJECT_STORE__GCS__BUCKET
+            value: byoc-bucket
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__DEFAULT_URI
+            value: gs://
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__HOST
+            value: 127.0.0.1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__PORT
+            value: "15432"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__USERNAME
+            value: sh-writer@sh-project.iam
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__USE_SSL
+            value: "false"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__IAM_AUTH_PROVIDER
+            value: aws
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: byoc-cloud-sql-proxy
+      - equal:
+          path: spec.template.spec.initContainers[0].restartPolicy
+          value: Always
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: --psc
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: --auto-iam-authn
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: --port=15432
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: byoc-project:us-west1:byoc-metastore
   - it: should configure Azure Blob Storage for SmithDB
     values:
       - ./values/smithdb-enabled.yaml
