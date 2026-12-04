@@ -860,7 +860,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | istioGateway.labels | object | `{}` |  |
 | istioGateway.name | string | `"istio-gateway"` |  |
 | istioGateway.namespace | string | `"istio-system"` |  |
-| istioGateway.virtualService.enabled | bool | `true` | Create the VirtualService that routes the LangSmith hostname to the frontend. Set to false when another VirtualService already routes that hostname on this gateway. LangSmith Deployment VirtualServices are not affected. |
+| istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |

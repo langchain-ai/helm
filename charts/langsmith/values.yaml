@@ -162,7 +162,7 @@ istioGateway:
   annotations: {}
   labels: {}
   virtualService:
-    # -- Create the VirtualService that routes the LangSmith hostname to the frontend. Set to false when another VirtualService already routes that hostname on this gateway. LangSmith Deployment VirtualServices are not affected.
+    # -- BYOC only. Leave enabled.
     enabled: true
 
 
