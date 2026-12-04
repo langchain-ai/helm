@@ -161,6 +161,9 @@ istioGateway:
   namespace: "istio-system"
   annotations: {}
   labels: {}
+  virtualService:
+    # -- Create the VirtualService that routes the LangSmith hostname to the frontend. Set to false when another VirtualService already routes that hostname on this gateway. LangSmith Deployment VirtualServices are not affected.
+    enabled: true
 
 
 # -- LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart.
