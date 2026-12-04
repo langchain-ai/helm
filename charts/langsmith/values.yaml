@@ -189,6 +189,8 @@ sandboxes:
   serviceUrlBaseUrl: ""
   # -- Name of the sandbox runtime cluster this install uses, set as SANDBOX_K8S_CLUSTER_NAME on platform-backend and ingest-queue. Empty keeps the default, `incluster`. Choose it at install time: renaming hides every existing sandbox, private registry and host record. Do not also set SANDBOX_K8S_CLUSTER_NAME through extraEnv.
   clusterName: ""
+  # -- CPU architecture of the default sandbox-host nodes, `amd64` or `arm64`, set as SANDBOX_GUEST_ARCHITECTURE on platform-backend and ingest-queue. Sandboxes that name no architecture, and snapshot builds, run on hosts of it. Set `arm64` when the default hosts run on arm64 nodes, and set it whenever hosts of two architectures serve this install (host pools here or in the langsmith-sandbox release); required with sandboxHost.pools enabled. Empty places sandboxes on any host and checks images for amd64. Do not also set SANDBOX_GUEST_ARCHITECTURE through extraEnv.
+  guestArchitecture: ""
   ownCluster:
     # -- Whether this install runs its own sandbox cluster: the in-cluster sandbox runtime this release renders, or the external runtime when `sandboxes.external.enabled` is true. Set it to false to remove the in-cluster runtime, which stops its sandboxes, and serve sandboxes only from clusters registered through the instance admin API. It cannot be false with `sandboxes.external.enabled`. An added cluster is not configured here: register it through the instance admin API. The `serviceAuth.secretKey` of the `langsmith-sandbox` release installed in that cluster holds the registered secret, which must differ from every other cluster's, this install's own included.
     enabled: true
@@ -277,7 +279,7 @@ sandboxes:
       replicas: 1
       terminationGracePeriodSeconds: 300
       priorityClassName: ""
-      # -- Node selector for sandbox-host pods. Required: host pods must land on KVM-capable nodes, and a toleration alone does not attract them there.
+      # -- Node selector for sandbox-host pods. Required: host pods must land on KVM-capable nodes, linux/amd64 or linux/arm64, and a toleration alone does not attract them there. With host pools, match only the default pool's nodes, for example by including `kubernetes.io/arch` beside an arm64 pool, so these hosts stay on their own nodes.
       nodeSelector: {}
       # -- Tolerations for sandbox-host pods. The default expects sandbox-host nodes tainted `sandbox.langsmith.com/host=true:NoSchedule`; override this if your sandbox node pool uses different taints.
       tolerations:
@@ -318,6 +320,8 @@ sandboxes:
       headroomHosts: 1
       # -- Hold the replica target at its recent peak this long before shrinking, so load dips do not thrash the pool.
       scaleDownStabilizationSeconds: 300
+    # -- Extra sandbox-host Deployments keyed by pool name, a DNS label other than `default`, one per kind of sandbox node, such as arm64 nodes beside amd64 ones or a newer CPU generation beside the current one. The settings above stay the default pool. A pool takes `enabled`; `deployment` and `autoscaling` settings merged over the ones above (maps merge key by key, lists and scalars replace); and `cacheDirs`, replacing sandboxes.juicefs.hostMount.cacheDirs on its nodes. Its `deployment.nodeSelector` replaces the default's and defaults to `sandbox.langsmith.com/host-pool: <pool>`; tolerations are inherited. Each pool runs as `<release-fullname>-<name>-<pool>`; with autoscaling enabled, each pool sizes itself. Give each pool nodes that no other pool's node selector, the default's included, matches. Examples: `arm64: {enabled: true, deployment: {nodeSelector: {kubernetes.io/arch: arm64}}}`; `amd64-next: {enabled: true}` on nodes labeled only `sandbox.langsmith.com/host-pool=amd64-next`. Requires sandboxes.guestArchitecture.
+    pools: {}
     # -- Disruption budget for sandbox-host, capping concurrent evictions since each drain suspends every microVM on that host. maxUnavailable keeps a small pool drainable; setting minAvailable overrides it.
     pdb:
       enabled: false
