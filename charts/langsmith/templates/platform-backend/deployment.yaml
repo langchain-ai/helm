@@ -1,6 +1,9 @@
 {{- define "platformBackendEnvVars" -}}
 - name: PORT
   value: {{ .Values.platformBackend.containerPort | quote }}
+{{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded }}
+{{ include "agentGatewayEnvVars" . }}
+{{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_GRPC_ENABLED
   value: "true"

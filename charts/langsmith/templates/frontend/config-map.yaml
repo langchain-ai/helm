@@ -615,14 +615,16 @@ data:
     {{- if .Values.agentGateway.enabled }}
         # Extended timeout for long-running LLM calls; upgrade headers for future WebSocket support
         location /{{ .Values.config.basePath }}/gateway/ {
+            {{- if not .Values.agentGateway.embedded }}
             rewrite /{{ .Values.config.basePath }}/gateway/(.*) /$1  break;
+            {{- end }}
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection $connection_upgrade;
             proxy_http_version 1.1;
             proxy_buffering off;
             proxy_cache off;
             proxy_read_timeout 900;
-            proxy_pass http://{{ include "langsmith.fullname" . }}-{{ .Values.agentGateway.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.agentGateway.service.port }};
+            proxy_pass {{ include "agentGateway.endpoint" . }};
         }
     {{- end }}
 
@@ -1483,14 +1485,16 @@ data:
     {{- if .Values.agentGateway.enabled }}
         # Extended timeout for long-running LLM calls; upgrade headers for future WebSocket support
         location /gateway/ {
+            {{- if not .Values.agentGateway.embedded }}
             rewrite /gateway/(.*) /$1  break;
+            {{- end }}
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection $connection_upgrade;
             proxy_http_version 1.1;
             proxy_buffering off;
             proxy_cache off;
             proxy_read_timeout 900;
-            proxy_pass http://{{ include "langsmith.fullname" . }}-{{ .Values.agentGateway.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.agentGateway.service.port }};
+            proxy_pass {{ include "agentGateway.endpoint" . }};
         }
     {{- end }}
       }

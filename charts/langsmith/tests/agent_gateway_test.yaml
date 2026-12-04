@@ -3,6 +3,252 @@ set:
   config.existingSecretName: langsmith-secrets
   config.skipValidation: true
 tests:
+
+  - it: standalone mode creates gateway deployment
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: standalone mode creates gateway service
+    template: templates/agent-gateway/service.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: standalone mode creates gateway hpa
+    template: templates/agent-gateway/hpa.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: standalone mode creates gateway service-account
+    template: templates/agent-gateway/service-account.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: standalone internal gateway URL uses the correct service
+    template: templates/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: false
+    asserts:
+      - equal:
+          path: data.AGENT_GATEWAY_URL
+          value: http://RELEASE-NAME-langsmith-agent-gateway.NAMESPACE.svc.cluster.local:8083
+      - equal:
+          path: data.DEFAULT_ORG_FEATURE_LLM_GATEWAY_ENABLED
+          value: "true"
+
+  - it: embedded mode omits gateway deployment
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: embedded mode omits gateway service
+    template: templates/agent-gateway/service.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: embedded mode omits gateway hpa
+    template: templates/agent-gateway/hpa.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: embedded mode omits gateway service-account
+    template: templates/agent-gateway/service-account.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: embedded internal gateway URL uses the correct service
+    template: templates/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+    asserts:
+      - equal:
+          path: data.AGENT_GATEWAY_URL
+          value: http://RELEASE-NAME-langsmith-platform-backend.NAMESPACE.svc.cluster.local:1986/gateway/
+      - equal:
+          path: data.DEFAULT_ORG_FEATURE_LLM_GATEWAY_ENABLED
+          value: "true"
+
+  - it: disabled mode omits gateway deployment
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: disabled mode omits gateway service
+    template: templates/agent-gateway/service.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: disabled mode omits gateway hpa
+    template: templates/agent-gateway/hpa.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: disabled mode omits gateway service-account
+    template: templates/agent-gateway/service-account.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.embedded: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: mounts the gateway in-process with Presidio, no second port
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+      presidioAnalyzer.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value:
+            path: /ok
+            port: 1986
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITH_AGENT_GATEWAY_PORT
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRESIDIO_ANALYZER_URL
+            value: http://RELEASE-NAME-langsmith-presidio-analyzer.NAMESPACE.svc.cluster.local:3000
+      - lengthEqual:
+          path: spec.template.spec.containers[0].ports
+          count: 1
+
+  - it: does not add a gateway port to the platform backend service
+    template: templates/platform-backend/service.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+
+  - it: does not enable an embedded listener while the gateway is disabled
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.embedded: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+
+  - it: routes root gateway traffic to platform backend without stripping the prefix
+    template: templates/frontend/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+      config.basePath: ""
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986/gateway/;'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /gateway/ \{\s*rewrite'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'proxy_pass http://RELEASE-NAME-langsmith-agent-gateway'
+
+  - it: routes base-path gateway traffic to platform backend without stripping the prefix
+    template: templates/frontend/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+      config.basePath: "smith"
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /smith/gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986/gateway/;'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /smith/gateway/ \{\s*rewrite'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'proxy_pass http://RELEASE-NAME-langsmith-agent-gateway'
+
+  - it: standalone mode still strips the gateway prefix before proxying
+    template: templates/frontend/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: false
+      config.basePath: ""
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /gateway/ \{\s*rewrite /gateway/\(\.\*\) /\$1  break;'
+
+  - it: routes custom internal gateway URLs through the namespace override
+    template: templates/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+      namespace: custom
+      clusterDomain: example.local
+    asserts:
+      - equal:
+          path: data.AGENT_GATEWAY_URL
+          value: http://RELEASE-NAME-langsmith-platform-backend.custom.svc.example.local:1986/gateway/
+
   - it: enables the LLM gateway feature when the agent gateway is enabled
     template: templates/config-map.yaml
     set:

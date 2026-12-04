@@ -2671,6 +2671,36 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 ## Agent Gateway (Optional)
 
+For small self-hosted installations, run the LLM gateway inside the platform-backend
+process instead of deploying a separate gateway service:
+
+```yaml
+agentGateway:
+  enabled: true
+  embedded: true
+```
+
+This requires a backend image with embedded gateway support. The platform-backend
+process mounts the gateway's router at `/gateway` on its existing port and Service
+-- no second containerPort, Service port, or listener. Frontend `/gateway/` routes
+(including a configured base path) and internal `AGENT_GATEWAY_URL` use that same
+Service. Gateway authentication and provider routing are unchanged; no gateway
+sidecar, Deployment, Service, ServiceAccount, or HPA is created.
+
+Gateway traffic shares platform-backend CPU, memory, service account, availability,
+restarts, and scaling. Increase `platformBackend.deployment.resources` for the
+combined workload and tune platform-backend replicas/autoscaling; there are no
+independent gateway resource limits or scaling in this mode. Provider IAM permissions
+must be attached to the platform-backend service account. Standalone
+`agentGateway.deployment`, `agentGateway.autoscaling`, `agentGateway.service`, and
+`agentGateway.serviceAccount` settings are not applied; use
+`platformBackend.deployment.extraEnv` for gateway-specific environment overrides.
+Optional Presidio Analyzer remains a separate service.
+
+Set `embedded: false` (the default), with `enabled: true`, to retain or
+restore the separate gateway deployment and independent scaling. Switching modes
+restarts the affected workloads and may interrupt in-flight model streams.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | agentGateway.autoscaling.createHpa | bool | `true` |  |
@@ -2717,6 +2747,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | agentGateway.deployment.tolerations | list | `[]` |  |
 | agentGateway.deployment.volumeMounts | list | `[]` |  |
 | agentGateway.deployment.volumes | list | `[]` |  |
+| agentGateway.embedded | bool | `false` |  |
 | agentGateway.enabled | bool | `false` |  |
 | agentGateway.name | string | `"agent-gateway"` |  |
 | agentGateway.service.annotations | object | `{}` |  |
