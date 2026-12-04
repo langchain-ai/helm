@@ -1,0 +1,29 @@
+# Install mode - the guided install flow (kubectl langsmith install).
+#
+# Mission Control runs with the write access the install needs and walks the
+# customer through license, preflight, configuration and deploy.
+#
+#   helm install mission-control . -f examples/install-mode.yaml
+#
+# For a read-only console on an existing Helm install use `mode: observability`
+# (the same as `strictReadOnly: true`). `install` cannot be combined with
+# `strictReadOnly: true`.
+
+config:
+  mode: install
+  # Required: install mode refuses to render with sign-in off.
+  auth:
+    enabled: true
+  install:
+    # Optional: install LangSmith into a different namespace. It must already
+    # exist; the chart then adds the namespace-scoped Role and RoleBinding there.
+    # langsmithNamespace: langsmith
+    # Optional: pre-fill the image registry the install pulls LangSmith images from.
+    # registry: registry.example.com/langchain
+    # registryPullSecret: regcred
+
+# Optional: pull Mission Control's own images from a private registry.
+# images:
+#   registry: registry.example.com
+#   imagePullSecrets:
+#     - name: regcred

@@ -1,0 +1,455 @@
+suite: config.mode (observability and install)
+templates:
+  - backend/statefulset.yaml
+  - backend/cluster-role.yaml
+  - backend/role.yaml
+  - backend/role-binding.yaml
+  - backend/role-langsmith-namespace.yaml
+release:
+  name: mc
+  namespace: mcns
+tests:
+  - it: leaves behaviour unchanged when mode is unset (no MC_MODE env)
+    template: backend/statefulset.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "install"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "observability"
+
+  - it: does not render the LangSmith-namespace Role when mode is unset
+    template: backend/role-langsmith-namespace.yaml
+    set:
+      config.install.langsmithNamespace: langsmith
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects an unknown mode
+    template: backend/statefulset.yaml
+    set:
+      config.mode: bogus
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.mode must be'
+
+  - it: rejects install mode combined with strictReadOnly
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+      config.strictReadOnly: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'cannot be combined with config.strictReadOnly'
+
+  # ── observability ──────────────────────────────────────────────────────
+  - it: observability sets MC_MODE and turns every write feature off
+    template: backend/statefulset.yaml
+    set:
+      config.mode: observability
+      config.features.deploy: true
+      config.features.deployClusterScopedResources: true
+      config.features.contention: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "observability"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_DEPLOY
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_DEPLOY_CLUSTER_SCOPED_RESOURCES
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_CONTENTION
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_CONFIG_SAVE
+            value: "false"
+
+  - it: observability ClusterRole has no cluster-scoped write rules
+    template: backend/cluster-role.yaml
+    set:
+      config.mode: observability
+      config.features.deploy: true
+      config.features.deployClusterScopedResources: true
+    asserts:
+      - notContains:
+          path: rules
+          content:
+            apiGroups: ["rbac.authorization.k8s.io"]
+            resources: ["clusterroles", "clusterrolebindings"]
+            verbs: ["create", "update", "patch", "delete"]
+      - notContains:
+          path: rules
+          content:
+            apiGroups: ["apiextensions.k8s.io"]
+            resources: ["customresourcedefinitions"]
+            verbs: ["create", "update", "patch", "delete"]
+
+  - it: observability renders no namespace Role even with deploy requested
+    template: backend/role.yaml
+    set:
+      config.mode: observability
+      config.features.deploy: true
+      config.auth.enabled: false
+      config.features.configSave: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # ── install ────────────────────────────────────────────────────────────
+  - it: install mode refuses to render with sign-in turned off
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+      config.auth.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: 'requires config.auth.enabled=true'
+
+  - it: install mode renders with sign-in on
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+      config.auth.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: observability and the default mode still render with sign-in off
+    template: backend/statefulset.yaml
+    set:
+      config.auth.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: install sets MC_MODE and forces deploy, cluster-scoped deploy and configSave on
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+      config.features.deploy: false
+      config.features.deployClusterScopedResources: false
+      config.features.configSave: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "install"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_DEPLOY
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_DEPLOY_CLUSTER_SCOPED_RESOURCES
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_CONFIG_SAVE
+            value: "true"
+
+  - it: install leaves unrelated feature flags as configured
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+      config.features.contention: false
+      config.features.alerts: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_CONTENTION
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FEATURE_ALERTS
+            value: "false"
+
+  - it: install grants cluster-scoped write for the LangSmith chart's own resources
+    template: backend/cluster-role.yaml
+    set:
+      config.mode: install
+      config.features.deploy: false
+      config.features.deployClusterScopedResources: false
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["rbac.authorization.k8s.io"]
+            resources: ["clusterroles", "clusterrolebindings"]
+            verbs: ["create", "update", "patch", "delete"]
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["apiextensions.k8s.io"]
+            resources: ["customresourcedefinitions"]
+            verbs: ["create", "update", "patch", "delete"]
+
+  - it: install renders the namespace Role in the Mission Control namespace
+    template: backend/role.yaml
+    set:
+      config.mode: install
+    asserts:
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.namespace
+          value: mcns
+
+  - it: install passes the LangSmith namespace, registry and pull secret to the backend
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+      config.install.langsmithNamespace: langsmith
+      config.install.registry: registry.example.com/langchain
+      config.install.registryPullSecret: regcred
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_INSTALL_LANGSMITH_NAMESPACE
+            value: langsmith
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_INSTALL_REGISTRY
+            value: registry.example.com/langchain
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_INSTALL_REGISTRY_PULL_SECRET
+            value: regcred
+
+  - it: install defaults the LangSmith namespace to the Mission Control namespace
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_INSTALL_LANGSMITH_NAMESPACE
+            value: mcns
+
+  # ── separate LangSmith namespace ───────────────────────────────────────
+  - it: install with a separate LangSmith namespace renders a Role there
+    template: backend/role-langsmith-namespace.yaml
+    documentIndex: 0
+    set:
+      config.mode: install
+      config.install.langsmithNamespace: langsmith
+    asserts:
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.namespace
+          value: langsmith
+
+  - it: the LangSmith namespace RoleBinding binds the Mission Control ServiceAccount
+    template: backend/role-langsmith-namespace.yaml
+    documentIndex: 1
+    set:
+      config.mode: install
+      config.install.langsmithNamespace: langsmith
+    asserts:
+      - isKind:
+          of: RoleBinding
+      - equal:
+          path: metadata.namespace
+          value: langsmith
+      - equal:
+          path: subjects[0].namespace
+          value: mcns
+
+  - it: no extra Role when LangSmith shares the Mission Control namespace
+    template: backend/role-langsmith-namespace.yaml
+    set:
+      config.mode: install
+      config.install.langsmithNamespace: mcns
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: no extra Role when backend.rbac.create is false
+    template: backend/role-langsmith-namespace.yaml
+    set:
+      config.mode: install
+      config.install.langsmithNamespace: langsmith
+      backend.rbac.create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # ── install state Secret ───────────────────────────────────────────────
+  - it: install mode lets the backend update and delete only the install-state Secret by name
+    template: backend/role.yaml
+    set:
+      config.mode: install
+    asserts:
+      - contains:
+          path: rules[1].resourceNames
+          content: mission-control-install-state
+
+  - it: install mode also lets the backend update the license Secret by name
+    template: backend/role.yaml
+    set:
+      config.mode: install
+    asserts:
+      - contains:
+          path: rules[1].resourceNames
+          content: mission-control-license
+
+  - it: install mode also lets the backend update the install-config Secret by name
+    template: backend/role.yaml
+    set:
+      config.mode: install
+    asserts:
+      - contains:
+          path: rules[1].resourceNames
+          content: mission-control-install-config
+
+  - it: install mode also lets the backend update the registry pull Secret by name
+    template: backend/role.yaml
+    set:
+      config.mode: install
+    asserts:
+      - contains:
+          path: rules[1].resourceNames
+          content: langsmith-registry-pull
+
+  - it: install mode lets the backend write the app Secret and the external database Secrets by name
+    template: backend/role.yaml
+    set:
+      config.mode: install
+    asserts:
+      - contains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-app
+      - contains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-postgres
+      - contains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-redis
+      - contains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-smithdb
+
+  - it: the app and external database Secrets are not granted outside install mode
+    template: backend/role.yaml
+    set:
+      config.features.deploy: true
+    asserts:
+      - notContains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-app
+      - notContains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-postgres
+      - notContains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-redis
+      - notContains:
+          path: rules[1].resourceNames
+          content: langsmith-mc-smithdb
+
+  - it: the install-state Secret is not granted outside install mode
+    template: backend/role.yaml
+    set:
+      config.features.deploy: true
+    asserts:
+      - notContains:
+          path: rules[1].resourceNames
+          content: mission-control-install-state
+
+  - it: the license Secret is not granted outside install mode
+    template: backend/role.yaml
+    set:
+      config.features.deploy: true
+    asserts:
+      - notContains:
+          path: rules[1].resourceNames
+          content: mission-control-license
+
+  - it: the install-config Secret is not granted outside install mode
+    template: backend/role.yaml
+    set:
+      config.features.deploy: true
+    asserts:
+      - notContains:
+          path: rules[1].resourceNames
+          content: mission-control-install-config
+
+  - it: the registry pull Secret is not granted outside install mode
+    template: backend/role.yaml
+    set:
+      config.features.deploy: true
+    asserts:
+      - notContains:
+          path: rules[1].resourceNames
+          content: langsmith-registry-pull
+
+  # ── manage: an existing LangSmith, the classic console under its own name ──
+  - it: manage renders exactly like the unset mode (no MC_MODE env, the classic features)
+    template: backend/statefulset.yaml
+    set:
+      config.mode: manage
+      config.auth.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "manage"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "install"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MODE
+            value: "observability"
+
+  - it: manage requires sign-in
+    template: backend/statefulset.yaml
+    set:
+      config.mode: manage
+      config.auth.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.mode=manage requires config.auth.enabled=true'
+
+  - it: manage does not render the LangSmith-namespace Role (it manages the namespace it is in)
+    template: backend/role-langsmith-namespace.yaml
+    set:
+      config.mode: manage
+      config.auth.enabled: true
+      config.install.langsmithNamespace: langsmith
+    asserts:
+      - hasDocuments:
+          count: 0

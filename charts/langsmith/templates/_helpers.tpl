@@ -309,6 +309,10 @@ Template containing common environment variables that are used by several servic
 - name: LANGGRAPH_DEPLOYMENT_URL
   value: {{ $fleetApi | quote }}
 {{- end }}
+{{- if .Values.polly.enabled }}
+- name: POLLY_DEPLOYMENT_URL
+  value: {{ printf "http://%s.%s.svc.%s:%v" (include "langsmith.agentFeatures.apiServerK8sServiceName" (dict "root" . "product" "polly")) (.Values.namespace | default .Release.Namespace) .Values.clusterDomain .Values.polly.apiServer.service.httpPort | quote }}
+{{- end }}
 - name: FLEET_FEATURE_ENABLED
   value: {{ .Values.fleet.enabled | quote }}
 - name: REDIS_CLUSTER_ENABLED
@@ -2202,6 +2206,12 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- end -}}
 {{- end -}}
 
+{{- define "langsmith.agentBuilderOAuthProviderOrgId" -}}
+{{- if or .Values.config.agentBuilder.enabled .Values.fleet.enabled -}}
+{{- .Values.config.agentBuilder.oauthProviderOrgId | default .Values.fleet.oauth.providerOrgId -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "agentBuilderOAuthEnvVars" -}}
 {{- $googleOAuth := .Values.config.agentBuilder.oauth.googleOAuthProvider | default .Values.fleet.oauth.googleOAuthProvider }}
 {{- $slackOAuth := .Values.config.agentBuilder.oauth.slackOAuthProvider | default .Values.fleet.oauth.slackOAuthProvider }}
@@ -2321,13 +2331,21 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- without ($all | uniq) $release | sortAlpha | join "," -}}
 {{- end -}}
 
-{{/* The operator's watch list plus the deployment namespaces; an empty list keeps the operator cluster-wide. */}}
+{{/*
+The namespaces the operator watches and gets a Role in: operator.watchNamespaces,
+or the chart's namespace when that is empty, plus the deployment namespaces. The
+chart's listener places deployments only in the chart's namespace and the
+deployment namespaces, so the operator gets no cluster-wide access.
+*/}}
 {{- define "langsmith.operatorWatchNamespaces" -}}
 {{- $watch := list -}}
 {{- range $ns := splitList "," (.Values.operator.watchNamespaces | default "") -}}
 {{- if trim $ns }}{{- $watch = append $watch (trim $ns) }}{{- end -}}
 {{- end -}}
-{{- if and $watch .Values.config.deployment.enabled -}}
+{{- if not $watch -}}
+{{- $watch = list (.Values.namespace | default .Release.Namespace) -}}
+{{- end -}}
+{{- if .Values.config.deployment.enabled -}}
 {{- $watch = concat $watch (include "langsmith.deploymentNamespaces" . | splitList "," | compact) -}}
 {{- end -}}
 {{- $watch | uniq | join "," -}}
