@@ -1,4 +1,4 @@
-{{- if and .Values.istioGateway.enabled .Values.frontend.enabled }}
+{{- if and .Values.istioGateway.enabled .Values.frontend.enabled (dig "virtualService" "enabled" true .Values.istioGateway) }}
 apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:

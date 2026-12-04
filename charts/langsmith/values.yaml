@@ -161,6 +161,9 @@ istioGateway:
   namespace: "istio-system"
   annotations: {}
   labels: {}
+  virtualService:
+    # -- BYOC only. Leave enabled.
+    enabled: true
 
 
 # -- LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart.
