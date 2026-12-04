@@ -1,0 +1,27 @@
+suite: istio virtual service
+templates:
+  - virtual_service.yaml
+set:
+  istioGateway.enabled: true
+  frontend.enabled: true
+tests:
+  - it: routes the hostname to the frontend by default
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: VirtualService
+
+  - it: renders nothing when the VirtualService is turned off
+    set:
+      istioGateway.virtualService.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing when the frontend is off
+    set:
+      frontend.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

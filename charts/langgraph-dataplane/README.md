@@ -41,7 +41,7 @@ An operator that can create Deployments in a namespace can run them as any Servi
 | images.listenerImage.tag | string | `"0.17.53"` |  |
 | images.operatorImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.operatorImage.repository | string | `"docker.io/langchain/langgraph-operator"` |  |
-| images.operatorImage.tag | string | `"0.1.64"` |  |
+| images.operatorImage.tag | string | `"0.1.68"` |  |
 | images.redisImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.redisImage.repository | string | `"docker.io/redis"` |  |
 | images.redisImage.tag | string | `"7"` |  |
