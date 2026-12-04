@@ -30,6 +30,16 @@ tests:
           path: data.HOST_LANGSMITH_AUTH_ENDPOINT
           value: "http://ls-langsmith-platform-backend.langsmith.svc.cluster.local:1986"
 
+  - it: sends deployments to platform-backend for LangSmith auth with the frontend off
+    template: templates/config-map.yaml
+    set:
+      frontend.enabled: false
+      ingress.enabled: false
+    asserts:
+      - equal:
+          path: data.HOST_LANGSMITH_AUTH_ENDPOINT
+          value: "http://ls-langsmith-platform-backend.langsmith.svc.cluster.local:1986"
+
   - it: stays off when LangSmith Deployments are off
     template: templates/config-map.yaml
     set:
@@ -180,15 +190,6 @@ tests:
       - failedTemplate:
           errorMessage: "config.deployment.podIdentityEnabled needs config.deployment.extraManifestsEnabled: host-backend gives each deployment its service account as an extra manifest."
 
-  - it: refuses pod identity with the frontend off
-    template: templates/validate.yaml
-    set:
-      frontend.enabled: false
-      ingress.enabled: false
-    asserts:
-      - failedTemplate:
-          errorMessage: "config.deployment.podIdentityEnabled needs frontend.enabled: LangSmith Deployments reach Agent Auth through the frontend, which routes /api/v1/agent-auth to the platform backend."
-
   - it: requires config.hostname
     template: templates/validate.yaml
     set:
@@ -239,6 +240,14 @@ tests:
     set:
       config.existingSecretName: s
       config.signingJwks: ""
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts pod identity with the frontend off
+    template: templates/validate.yaml
+    set:
+      frontend.enabled: false
+      ingress.enabled: false
     asserts:
       - notFailedTemplate: {}
 
