@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.17](https://img.shields.io/badge/Version-0.19.0--rc.17-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.19](https://img.shields.io/badge/Version-0.19.0--rc.19-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -757,6 +757,9 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | images.clickhouseImage.pullPolicy | string | `"Always"` |  |
 | images.clickhouseImage.repository | string | `"docker.io/clickhouse/clickhouse-server"` |  |
 | images.clickhouseImage.tag | string | `"26.3.62.3"` |  |
+| images.cloudSqlProxyImage.pullPolicy | string | `"IfNotPresent"` |  |
+| images.cloudSqlProxyImage.repository | string | `"gcr.io/cloud-sql-connectors/cloud-sql-proxy"` |  |
+| images.cloudSqlProxyImage.tag | string | `"2.26.0"` |  |
 | images.deploymentDbImage.repository | string | `"docker.io/pgvector/pgvector"` |  |
 | images.deploymentDbImage.tag | string | `"pg15"` |  |
 | images.deploymentRedisImage.repository | string | `"docker.io/redis"` |  |
@@ -880,6 +883,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | istioGateway.labels | object | `{}` |  |
 | istioGateway.name | string | `"istio-gateway"` |  |
 | istioGateway.namespace | string | `"istio-system"` |  |
+| istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |
@@ -1536,11 +1540,13 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.metastoreMigration.job.volumeMounts | list | `[]` |  |
 | smithdb.metastoreMigration.job.volumes | list | `[]` |  |
 | smithdb.metastoreMigration.name | string | `"metastore-migration"` |  |
-| smithdb.migration.byocDestination.enabled | bool | `false` | Migrate into a BYOC data plane's SmithDB. S3 settings come from the SH_TO_BYOC_S3_* commonEnv entries. The role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region. Start with a fresh taskdb when switching an existing migration to this destination. The job reads ClickHouse and writes to the data plane, so smithdb.enabled and smithdb.langsmith.ingestion.enabled can stay false on the source installation. |
+| smithdb.migration.byocDestination.cloud | string | `"aws"` | Cloud of the BYOC data plane: aws or gcp. On gcp the job writes to the GCS bucket in SH_TO_BYOC_S3_BUCKET (with SH_TO_BYOC_S3_ENDPOINT set to https://storage.googleapis.com) as the pod's Google service account, and reaches the Cloud SQL metastore through a Cloud SQL Auth Proxy sidecar with IAM database authentication. |
+| smithdb.migration.byocDestination.enabled | bool | `false` | Migrate into a BYOC data plane's SmithDB. Bucket settings come from the SH_TO_BYOC_S3_* commonEnv entries. On aws, the role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region. Start with a fresh taskdb when switching an existing migration to this destination. The job reads ClickHouse and writes to the data plane, so smithdb.enabled and smithdb.langsmith.ingestion.enabled can stay false on the source installation. |
 | smithdb.migration.byocDestination.metastore.database | string | `""` |  |
-| smithdb.migration.byocDestination.metastore.host | string | `""` | BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it. |
-| smithdb.migration.byocDestination.metastore.port | int | `5432` |  |
-| smithdb.migration.byocDestination.metastore.username | string | `""` | Database user granted rds_iam. |
+| smithdb.migration.byocDestination.metastore.host | string | `""` | aws only: BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it. |
+| smithdb.migration.byocDestination.metastore.instanceConnectionName | string | `""` | gcp only: connection name (project:region:instance) of the BYOC Cloud SQL metastore. The proxy connects over Private Service Connect, so the cluster's network needs a PSC endpoint for the instance and a DNS record for its PSC DNS name. |
+| smithdb.migration.byocDestination.metastore.port | int | `5432` | aws only: BYOC RDS metastore port. |
+| smithdb.migration.byocDestination.metastore.username | string | `""` | On aws, a database user granted rds_iam. On gcp, the IAM database user of the pod's Google service account: its email without the .gserviceaccount.com suffix. |
 | smithdb.migration.containerPort | int | `9040` |  |
 | smithdb.migration.endTime | string | `""` | Optional RFC3339 end bound for migrate-all (half-open window). Empty uses now. |
 | smithdb.migration.job.activeDeadlineSeconds | string | `nil` | Optional hard deadline for the Job. Leave unset for long-running full migrations. |

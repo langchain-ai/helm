@@ -117,6 +117,11 @@ images:
     repository: "docker.io/langchain/smithdb"
     pullPolicy: IfNotPresent
     tag: "0.19.3rc1"
+  # Cloud SQL Auth Proxy sidecar of the SmithDB migration when smithdb.migration.byocDestination.cloud is gcp.
+  cloudSqlProxyImage:
+    repository: "gcr.io/cloud-sql-connectors/cloud-sql-proxy"
+    pullPolicy: IfNotPresent
+    tag: "2.26.0"
   # Optional: only mirror/pull when presidioAnalyzer.enabled is true
   presidioAnalyzerImage:
     repository: "mcr.microsoft.com/presidio-analyzer"
@@ -161,6 +166,9 @@ istioGateway:
   namespace: "istio-system"
   annotations: {}
   labels: {}
+  virtualService:
+    # -- BYOC only. Leave enabled.
+    enabled: true
 
 
 # -- LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart.
@@ -2343,19 +2351,29 @@ smithdb:
     # -- Optional RFC3339 end bound for migrate-all (half-open window). Empty uses now.
     endTime: ""
     byocDestination:
-      # -- Migrate into a BYOC data plane's SmithDB. S3 settings come from the SH_TO_BYOC_S3_* commonEnv entries.
-      # The role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region.
+      # -- Migrate into a BYOC data plane's SmithDB. Bucket settings come from the SH_TO_BYOC_S3_* commonEnv entries.
+      # On aws, the role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region.
       # Start with a fresh taskdb when switching an existing migration to this destination.
       # The job reads ClickHouse and writes to the data plane, so smithdb.enabled and
       # smithdb.langsmith.ingestion.enabled can stay false on the source installation.
       enabled: false
+      # -- Cloud of the BYOC data plane: aws or gcp. On gcp the job writes to the GCS bucket in SH_TO_BYOC_S3_BUCKET
+      # (with SH_TO_BYOC_S3_ENDPOINT set to https://storage.googleapis.com) as the pod's Google service account,
+      # and reaches the Cloud SQL metastore through a Cloud SQL Auth Proxy sidecar with IAM database authentication.
+      cloud: aws
       metastore:
-        # -- BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it.
+        # -- aws only: BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it.
         host: ""
+        # -- aws only: BYOC RDS metastore port.
         port: 5432
         database: ""
-        # -- Database user granted rds_iam.
+        # -- On aws, a database user granted rds_iam. On gcp, the IAM database user of the pod's Google service
+        # account: its email without the .gserviceaccount.com suffix.
         username: ""
+        # -- gcp only: connection name (project:region:instance) of the BYOC Cloud SQL metastore. The proxy connects
+        # over Private Service Connect, so the cluster's network needs a PSC endpoint for the instance and a DNS record
+        # for its PSC DNS name.
+        instanceConnectionName: ""
     job:
       # -- Keep finished migrate-all Jobs around for seven days so operators can inspect status/logs.
       ttlSecondsAfterFinished: 604800
