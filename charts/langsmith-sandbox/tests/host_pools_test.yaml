@@ -1,0 +1,459 @@
+suite: sandbox-host pools
+templates:
+  - validate.yaml
+  - sandbox-host-deployment.yaml
+  - sandbox-host-rbac.yaml
+  - sandbox-host-pdb.yaml
+  - NOTES.txt
+tests:
+  - it: should render the default host and one Deployment per enabled pool
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    template: sandbox-host-deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+        documentIndex: 1
+
+  - it: should leave the default host without pool settings
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    template: sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-sandbox-host
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/component: RELEASE-NAME-langsmith-sandbox-sandbox-host
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: langsmith-sandbox
+      - notExists:
+          path: spec.template.metadata.labels["sandbox.langsmith.com/host-pool"]
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/arch: amd64
+            sandbox.langsmith.com/host: "true"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_POOL
+            value: arm64
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ARM64_ONLY
+            value: "1"
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.cpu
+          value: "2"
+
+  # The pool keeps the default's component label, which the host Service and
+  # PDB select, and only its own Deployment selects the pool label.
+  - it: should label a pool's pods as the default's plus the pool label
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    template: sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/component: RELEASE-NAME-langsmith-sandbox-sandbox-host
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: langsmith-sandbox
+            sandbox.langsmith.com/host-pool: arm64
+      - equal:
+          path: spec.template.metadata.labels["sandbox.langsmith.com/host-pool"]
+          value: arm64
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/component"]
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: sandboxes
+      - equal:
+          path: spec.template.metadata.labels.arch
+          value: arm64
+
+  - it: should merge a pool's settings over the default's
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    template: sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/arch: arm64
+            sandbox.langsmith.com/host: "true"
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests
+          value:
+            cpu: "4"
+            memory: 2Gi
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: sandbox.langsmith.com/host
+              operator: Equal
+              value: "true"
+              effect: NoSchedule
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_POOL
+            value: arm64
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_DEPLOYMENT_NAME
+            value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ARM64_ONLY
+            value: "1"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DEFAULT_ONLY
+            value: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_AUTOSCALE_MIN_REPLICAS
+            value: "2"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_AUTOSCALE_MAX_REPLICAS
+            value: "3"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_JUICEFS_MOUNT_OPTIONS
+            value: '["--cache-dir=/mnt/nvme/juicefs-cache","--cache-size=51200","--cache-large-write"]'
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: juicefs-cache-0
+            hostPath:
+              path: /mnt/nvme/juicefs-cache
+              type: DirectoryOrCreate
+
+  - it: should replace the default's nodeSelector rather than merge it
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.arm64.enabled: true
+      sandboxHost.pools.arm64.deployment.nodeSelector:
+        kubernetes.io/arch: arm64
+    template: sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/arch: arm64
+
+  - it: should place a pool without a nodeSelector on nodes labeled with its pool
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.gpu.enabled: true
+    template: sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-sandbox-host-gpu
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            sandbox.langsmith.com/host-pool: gpu
+
+  - it: should apply empty and false overrides to the pool alone
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.pools.arm64.deployment.tolerations: []
+      sandboxHost.pools.arm64.deployment.replicas: 2
+      sandboxHost.pools.arm64.autoscaling.enabled: false
+    template: sandbox-host-deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.tolerations
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+      - equal:
+          path: spec.replicas
+          value: 2
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_AUTOSCALE_ENABLED
+            value: "false"
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+      - lengthEqual:
+          path: spec.template.spec.tolerations
+          count: 1
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host
+      - notExists:
+          path: spec.replicas
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-sandbox-host
+
+  - it: should let every host Deployment, and no other, be resized
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    template: sandbox-host-rbac.yaml
+    documentSelector:
+      path: kind
+      value: Role
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - apps
+            resources:
+              - deployments
+            resourceNames:
+              - RELEASE-NAME-langsmith-sandbox-sandbox-host
+              - RELEASE-NAME-langsmith-sandbox-sandbox-host-arm64
+            verbs:
+              - get
+              - patch
+
+  - it: should keep one disruption budget across every pool
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.pdb.enabled: true
+    template: sandbox-host-pdb.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - notExists:
+          path: spec.selector.matchLabels["sandbox.langsmith.com/host-pool"]
+
+  - it: should ask for the guest architecture when pools are enabled
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    template: NOTES.txt
+    asserts:
+      - matchRegexRaw:
+          pattern: "Host pools enabled: arm64. Set sandboxes.guestArchitecture in the langsmith release"
+
+  - it: should not mention pools when none is enabled
+    values:
+      - ./values/enabled.yaml
+    template: NOTES.txt
+    asserts:
+      - notMatchRegexRaw:
+          pattern: Host pools enabled
+
+  - it: should accept a disabled pool with any name
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.default.enabled: false
+    template: validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should refuse a pool named default
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.default.enabled: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.default: a pool name must be a DNS label of up to 50 lowercase letters, digits or hyphens, other than default."
+
+  - it: should refuse a pool name that is not a DNS label
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.Arm_64.enabled: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.Arm_64: a pool name must be a DNS label of up to 50 lowercase letters, digits or hyphens, other than default."
+
+  - it: should refuse a pool whose Deployment name would pass 63 characters
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.abcdefghijabcdefghijabcdefghij.enabled: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.abcdefghijabcdefghijabcdefghij: the pool's Deployment name RELEASE-NAME-langsmith-sandbox-sandbox-host-abcdefghijabcdefghijabcdefghij is longer than 63 characters. Use a shorter pool name."
+
+  - it: should refuse a pools value that is not a map
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools:
+        - arm64
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools must be a map of pool name to pool settings."
+
+  - it: should refuse a pool that is not a map
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.arm64: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64 must be a map."
+
+  - it: should refuse a Deployment setting at the top of a pool
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.arm64.enabled: true
+      sandboxHost.pools.arm64.nodeSelector:
+        kubernetes.io/arch: arm64
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.nodeSelector is not a pool setting. A pool takes enabled, deployment, autoscaling and cacheDirs; put Deployment settings such as nodeSelector under deployment."
+
+  - it: should refuse a non-boolean enabled
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.arm64.enabled: "yes"
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.enabled must be true or false."
+
+  - it: should refuse an unprivileged pool
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.arm64.enabled: true
+      sandboxHost.pools.arm64.deployment.securityContext.privileged: false
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.deployment.securityContext.privileged must be true: sandbox-host manages microVMs, network namespaces and mounts."
+
+  - it: should refuse a pool with a read-only root filesystem
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.pools.arm64.enabled: true
+      sandboxHost.pools.arm64.deployment.securityContext.readOnlyRootFilesystem: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.deployment.securityContext.readOnlyRootFilesystem must not be true: sandbox-host unpacks the guest tools image on startup."
+
+  - it: should refuse a pool that could scale to no hosts
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.pools.arm64.autoscaling.minReplicas: 0
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.autoscaling.minReplicas must be at least 1: a pool's own hosts run its autoscaler."
+
+  - it: should refuse a pool whose maxReplicas is below minReplicas
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.pools.arm64.autoscaling.maxReplicas: 1
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.autoscaling.maxReplicas must be greater than or equal to minReplicas."
+
+  - it: should refuse an empty pool cacheDirs
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.pools.arm64.cacheDirs: []
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.cacheDirs must contain at least one node host path, or be removed to use juicefs.hostMount.cacheDirs."
+
+  - it: should refuse a relative pool cache dir
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.pools.arm64.cacheDirs:
+        - mnt/cache
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.cacheDirs entry \"mnt/cache\" must be a normalized absolute path other than / and must not contain ':'."
+
+  - it: should refuse a duplicate pool cache dir
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.pools.arm64.cacheDirs:
+        - /mnt/a
+        - /mnt/a
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.pools.arm64.cacheDirs contains duplicate path \"/mnt/a\"."
+
+  - it: should keep the default host running while pools are enabled
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.deployment.replicas: 0
+      sandboxHost.pools.arm64.enabled: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxHost.deployment.replicas must be at least 1 with host pools enabled: the default pool's hosts report every pool's hosts to LangSmith."

@@ -152,7 +152,7 @@ sandboxHost:
     replicas: 1
     terminationGracePeriodSeconds: 300
     priorityClassName: ""
-    # -- Node selector for KVM-capable linux/amd64 nodes.
+    # -- Node selector for KVM-capable nodes, linux/amd64 or linux/arm64. Required. With a host pool of another CPU architecture, include `kubernetes.io/arch` so these hosts stay on their own nodes.
     nodeSelector: {}
     tolerations:
       - key: sandbox.langsmith.com/host
@@ -187,6 +187,8 @@ sandboxHost:
     targetUtilizationPercent: 70
     headroomHosts: 1
     scaleDownStabilizationSeconds: 300
+  # -- Extra sandbox-host Deployments keyed by pool name, a DNS label other than `default`, typically one per CPU architecture so amd64 and arm64 hosts run side by side. The settings above stay the default pool. A pool takes `enabled`; `deployment` and `autoscaling` settings merged over the ones above (maps merge key by key, lists and scalars replace); and `cacheDirs`, replacing juicefs.hostMount.cacheDirs on its nodes. Its `deployment.nodeSelector` replaces the default's and defaults to `sandbox.langsmith.com/host-pool: <pool>`; tolerations are inherited. Each pool runs as `<name>-<pool>`; with autoscaling enabled, each pool sizes itself. Example: `arm64: {enabled: true, deployment: {nodeSelector: {kubernetes.io/arch: arm64}}}`. Set sandboxes.guestArchitecture in the langsmith release to the default pool's architecture.
+  pools: {}
   pdb:
     enabled: false
     maxUnavailable: 1

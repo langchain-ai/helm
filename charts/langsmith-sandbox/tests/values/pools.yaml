@@ -1,0 +1,41 @@
+# Layered over enabled.yaml: an amd64 default pool and an arm64 pool, plus a
+# disabled pool that must render nothing.
+sandboxHost:
+  deployment:
+    nodeSelector:
+      sandbox.langsmith.com/host: "true"
+      kubernetes.io/arch: amd64
+    labels:
+      team: sandboxes
+    resources:
+      requests:
+        cpu: "2"
+        memory: 2Gi
+    extraEnv:
+      - name: DEFAULT_ONLY
+        value: "1"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+  pools:
+    arm64:
+      enabled: true
+      deployment:
+        nodeSelector:
+          sandbox.langsmith.com/host: "true"
+          kubernetes.io/arch: arm64
+        labels:
+          arch: arm64
+        resources:
+          requests:
+            cpu: "4"
+        extraEnv:
+          - name: ARM64_ONLY
+            value: "1"
+      autoscaling:
+        maxReplicas: 3
+      cacheDirs:
+        - /mnt/nvme/juicefs-cache
+    spare:
+      enabled: false

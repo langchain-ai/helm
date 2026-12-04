@@ -1,6 +1,6 @@
 # langsmith-sandbox
 
-![Version: 0.18.0-rc.9](https://img.shields.io/badge/Version-0.18.0--rc.9-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
+![Version: 0.18.0-rc.11](https://img.shields.io/badge/Version-0.18.0--rc.11-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
 
 Helm chart to deploy the LangSmith sandbox runtime in a dedicated Kubernetes cluster.
 
@@ -8,7 +8,7 @@ Helm chart to deploy the LangSmith sandbox runtime in a dedicated Kubernetes clu
 
 Install this chart in a dedicated sandbox cluster with `sandboxHost.enabled=true` while the main `langsmith` chart uses `sandboxes.enabled=true` and `sandboxes.external.enabled=true`.
 
-The sandbox cluster must have KVM-capable `linux/amd64` nodes, network access to the LangSmith API, a JuiceFS metadata Redis using `noeviction`, and object-storage access. Set `config.endpoint` to the externally reachable LangSmith API base including `/api`.
+The sandbox cluster must have KVM-capable `linux/amd64` or `linux/arm64` nodes (see [Host pools and arm64](#host-pools-and-arm64) to run both), network access to the LangSmith API, a JuiceFS metadata Redis using `noeviction`, and object-storage access. Set `config.endpoint` to the externally reachable LangSmith API base including `/api`.
 
 Create the Secret described under [Requirements](#requirements), then set `config.existingSecretName`.
 
@@ -26,11 +26,38 @@ The Ingress routes only `/internal/SandboxHost/` (host RPCs) and `/guest-operati
 - **Request size:** file uploads go through the ingress. Raise the controller's body-size limit to at least your largest upload; on ingress-nginx set `nginx.ingress.kubernetes.io/proxy-body-size` (default `1m`).
 - **WebSockets:** the controller must allow WebSocket upgrades on Ingress routes. Azure Application Gateway for Containers supports WebSockets only through the Gateway API, so it cannot serve this Ingress. Use another controller, or leave `sandboxHost.ingress` disabled and route the two paths above to port 19190 of the sandbox-host pods with your own Service and Gateway API `HTTPRoute`.
 
+### Host pools and arm64
+
+The hosts under `sandboxHost` are the default pool. An all-arm64 cluster needs no pool: put the default hosts on arm64 nodes and set `sandboxes.guestArchitecture: arm64` in the `langsmith` release. To run hosts of both architectures, keep the default pool on one and add a pool under `sandboxHost.pools` for the other. Each enabled pool runs its own Deployment, `<sandbox-host name>-<pool>`:
+
+```yaml
+sandboxHost:
+  deployment:
+    nodeSelector:
+      sandbox.langsmith.com/host: "true"
+      kubernetes.io/arch: amd64
+  pools:
+    arm64:
+      enabled: true
+      deployment:
+        nodeSelector:
+          sandbox.langsmith.com/host: "true"
+          kubernetes.io/arch: arm64
+```
+
+- In the `langsmith` release, set `sandboxes.guestArchitecture` to the default pool's architecture. Sandboxes that name no architecture, and snapshot builds, run on hosts of it.
+- A pool inherits the default's `deployment` and `autoscaling` settings and overrides what it sets: maps merge key by key, lists and scalars replace. Its `deployment.nodeSelector` replaces the default's as a whole and defaults to `sandbox.langsmith.com/host-pool: <pool>`. Taint the pool's nodes like the default's, or override its `deployment.tolerations`. Set the pool's `cacheDirs` when its nodes keep the JuiceFS cache on other paths.
+- Pool pods carry the default's labels plus `sandbox.langsmith.com/host-pool: <pool>`, so the host Service, the host ingress and `sandboxHost.pdb` cover every pool. The disruption budget counts all hosts together.
+- With autoscaling enabled, each pool sizes itself within its own `minReplicas` and `maxReplicas`. The default pool must keep at least one host.
+- The sandbox-host image is published for both architectures. A registry mirror must copy every platform, for example with `crane copy --all-platforms`.
+- Upgrade in this order: the `langsmith` release with `sandboxes.guestArchitecture` set, then this chart, and enable the pool only after every existing host runs the new version.
+- To remove a pool, set `enabled: false` or delete its entry. Never delete a pool's Deployment with `--cascade=orphan`: the default Deployment's selector also matches the pool's ReplicaSet and would adopt it.
+
 ## Requirements
 
 ### Every cloud
 
-- **Nodes:** KVM-capable `linux/amd64` nodes, tainted `sandbox.langsmith.com/host=true:NoSchedule` (the chart's default toleration) and labeled to match `sandboxHost.deployment.nodeSelector`. The selector has no default and must be set. With other taints, override `sandboxHost.deployment.tolerations` too.
+- **Nodes:** KVM-capable `linux/amd64` or `linux/arm64` nodes, tainted `sandbox.langsmith.com/host=true:NoSchedule` (the chart's default toleration) and labeled to match `sandboxHost.deployment.nodeSelector`. The selector has no default and must be set. With other taints, override `sandboxHost.deployment.tolerations` too.
 - **JuiceFS metadata Redis:** `maxmemory-policy noeviction`. Require AUTH, TLS or IAM authentication whenever another cluster can reach it.
 - **Network:**
   - TCP 19190 inbound to sandbox nodes from wherever the LangSmith `platform-backend` and `ingest-queue` pods appear on the network (node security group, pod CIDR or SNAT address, depending on the CNI).
@@ -131,6 +158,8 @@ The Ingress routes only `/internal/SandboxHost/` (host RPCs) and `/guest-operati
 | juicefsFormatJob.securityContext.allowPrivilegeEscalation | bool | `false` |  |
 | juicefsFormatJob.securityContext.capabilities.drop[0] | string | `"ALL"` |  |
 | juicefsFormatJob.tolerations | list | `[]` |  |
+| juicefsFormatJob.volumeMounts | list | `[]` |  |
+| juicefsFormatJob.volumes | list | `[]` |  |
 | nameOverride | string | `""` | Provide a name in place of `langsmith-sandbox`. |
 | namespace | string | `""` | Namespace to install into. Defaults to the Helm release namespace. |
 | proxyCa.existingSecretName | string | `""` | Existing TLS Secret containing tls.crt and tls.key. |
@@ -146,7 +175,7 @@ The Ingress routes only `/internal/SandboxHost/` (host RPCs) and `/guest-operati
 | sandboxHost.deployment.extraEnv | list | `[]` |  |
 | sandboxHost.deployment.initContainers | list | `[]` |  |
 | sandboxHost.deployment.labels | object | `{}` | Extra labels on the sandbox-host Deployment and pods. With workloadIdentity.provider azure the chart adds `azure.workload.identity/use`; a value here wins. |
-| sandboxHost.deployment.nodeSelector | object | `{}` | Node selector for KVM-capable linux/amd64 nodes. |
+| sandboxHost.deployment.nodeSelector | object | `{}` | Node selector for KVM-capable nodes, linux/amd64 or linux/arm64. Required. With a host pool of another CPU architecture, include `kubernetes.io/arch` so these hosts stay on their own nodes. |
 | sandboxHost.deployment.podAnnotations | object | `{}` |  |
 | sandboxHost.deployment.podSecurityContext | object | `{}` |  |
 | sandboxHost.deployment.priorityClassName | string | `""` |  |
@@ -176,6 +205,7 @@ The Ingress routes only `/internal/SandboxHost/` (host RPCs) and `/guest-operati
 | sandboxHost.pdb.enabled | bool | `false` |  |
 | sandboxHost.pdb.labels | object | `{}` |  |
 | sandboxHost.pdb.maxUnavailable | int | `1` |  |
+| sandboxHost.pools | object | `{}` | Extra sandbox-host Deployments keyed by pool name, a DNS label other than `default`, typically one per CPU architecture so amd64 and arm64 hosts run side by side. The settings above stay the default pool. A pool takes `enabled`; `deployment` and `autoscaling` settings merged over the ones above (maps merge key by key, lists and scalars replace); and `cacheDirs`, replacing juicefs.hostMount.cacheDirs on its nodes. Its `deployment.nodeSelector` replaces the default's and defaults to `sandbox.langsmith.com/host-pool: <pool>`; tolerations are inherited. Each pool runs as `<name>-<pool>`; with autoscaling enabled, each pool sizes itself. Example: `arm64: {enabled: true, deployment: {nodeSelector: {kubernetes.io/arch: arm64}}}`. Set sandboxes.guestArchitecture in the langsmith release to the default pool's architecture. |
 | sandboxHost.rbac.annotations | object | `{}` |  |
 | sandboxHost.rbac.create | bool | `true` |  |
 | sandboxHost.rbac.labels | object | `{}` |  |
