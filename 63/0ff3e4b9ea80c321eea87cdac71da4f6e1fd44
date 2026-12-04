@@ -1,0 +1,150 @@
+charts/mission-control/tests/release_name_and_strict_setup_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-67
+charts/langsmith/templates/smithdb/query-deployment.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 26
+charts/mission-control/templates/validate.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-12
+charts/langsmith/templates/_helpers.tpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 312-315,2209-2214,2334-2339,2345-2348
+charts/langsmith/values.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 261-264,1129,1737-1743,1816-1822,1895-1901,1974-1980,2053-2059,3439
+charts/langgraph-dataplane/README.md
+  s_a4f506e1a1c40f::t_50b4f9804ef279 3,36
+charts/langgraph-dataplane/values.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 45
+charts/mission-control/tests/security_context_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-56
+charts/langgraph-cloud/tests/api_service_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-162
+charts/mission-control/templates/backend/_role-rules.tpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-176
+charts/langsmith/templates/host-backend/deployment.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 14,16
+charts/mission-control/tests/mode_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-455
+charts/mission-control/tests/service_account_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 12-17
+charts/mission-control/values.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 32-54,76-79,154-156,160-162,166,170-184,224-225,228-242
+charts/mission-control/install-script.sh
+  s_a4f506e1a1c40f::t_50b4f9804ef279 56,139,331-335,340,353-358
+charts/mission-control/templates/NOTES.txt
+  s_a4f506e1a1c40f::t_50b4f9804ef279 4-9,26-48
+charts/langsmith-sandbox/tests/sandbox_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 245-271
+charts/mission-control/templates/backend/setup-token-secret.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-3
+charts/langsmith/templates/smithdb/query-services-scaled-objects.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-38
+charts/langgraph-cloud/values.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 176-179,267-268
+charts/langgraph-cloud/Chart.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 8
+charts/langsmith/tests/agent_builder_oauth_provider_org_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-52
+charts/mission-control/templates/_validate.tpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-43
+charts/mission-control/templates/backend/role-langsmith-namespace.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-45
+charts/mission-control/templates/backend/cluster-role.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 10-11,33,89-93,118,128-139
+charts/langsmith/README.md
+  s_a4f506e1a1c40f::t_50b4f9804ef279 3,106-127,138,1147,1173-1174,1378-1381,1628-1631,1688-1691,1749-1752,1810-1813,1969,2862
+charts/mission-control/templates/frontend/deployment.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 36-40,42,50-53,55-57,59
+charts/mission-control/tests/image_registry_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-44
+charts/langsmith/templates/smithdb/query-services-deployments.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 39
+charts/langsmith/tests/polly_deployment_url_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-41
+charts/langsmith/README.md.gotmpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 103-124,135
+charts/langsmith-sandbox/templates/juicefs-format-job.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 31-32
+charts/langsmith/tests/langsmith_smithdb_query_services_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 5,7,189-241
+  s_a4f506e1a1c40f::t_e5b7eb47c38888 242
+charts/langgraph-cloud/templates/api-server/service.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 21
+charts/langsmith/tests/sandbox_juicefs_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 489-515
+charts/mission-control/tests/pod_service_account_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 25-31
+charts/langsmith/tests/deployment_namespaces_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 131,133-140,149-158
+charts/mission-control/templates/backend/jwt-secret.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-26
+charts/langsmith/templates/sandboxes/juicefs-format-job.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 18-19
+charts/langsmith/tests/operator_rbac_scope_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-118
+charts/langgraph-cloud/README.md.gotmpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 13-79,100-102,155,157,171,195,366,370-374,376,387-388,390
+charts/langgraph-cloud/templates/postgres/secrets.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 16
+charts/langsmith-sandbox/values.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 140-141
+charts/langsmith-sandbox/Chart.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 8
+charts/mission-control/tests/validate_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-119
+charts/langgraph-cloud/templates/_helpers.tpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 193-216
+charts/mission-control/templates/_helpers.tpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 127-149,180-218,233-326
+charts/langgraph-cloud/tests/postgres_secret_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-44
+charts/langsmith/templates/operator/rbac.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 32-40,117,119,218
+charts/mission-control/README.md.gotmpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 9-21,89
+charts/mission-control/templates/backend/statefulset.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1,32,40-42,44,52,58-60
+charts/langsmith/templates/backend/deployment.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 12-15
+charts/mission-control/templates/backend/_env.tpl
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-132
+charts/mission-control/templates/backend/revoked-sessions-secret.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-18
+charts/langgraph-dataplane/Chart.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 8
+charts/langsmith/Chart.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 8
+charts/mission-control/README.md
+  s_a4f506e1a1c40f::t_50b4f9804ef279 3,9-21,89,110,113,118,130,146-149,155,157,164,170,173
+charts/langgraph-cloud/README.md
+  s_a4f506e1a1c40f::t_50b4f9804ef279 3,13-79,100-102,155,157,171,195,366,370-374,376,387-388,390,642
+charts/mission-control/tests/session_secrets_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-109
+charts/mission-control/tests/sso_test.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-66
+charts/mission-control/Chart.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 7-8
+charts/mission-control/templates/backend/role.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1,14
+charts/langgraph-cloud/templates/NOTES.txt
+  s_a4f506e1a1c40f::t_50b4f9804ef279 6-10
+charts/mission-control/examples/install-mode.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1-29
+charts/mission-control/templates/backend/role-binding.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 1
+charts/mission-control/templates/backend/service-account.yaml
+  s_a4f506e1a1c40f::t_50b4f9804ef279 14-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "630ff3e4b9ea80c321eea87cdac71da4f6e1fd44",
+  "prompts": {},
+  "sessions": {
+    "s_a4f506e1a1c40f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac528a8c-a020-49de-95f0-8ad1e8207c85",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "Brian Vander Schaaf <brian@langchain.dev>"
+    }
+  }
+}
