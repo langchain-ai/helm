@@ -494,6 +494,19 @@ entries:
   langgraph-dataplane:
   - apiVersion: v2
     appVersion: 0.17.53
+    created: "2026-12-04T00:21:29.348328465Z"
+    description: Helm chart to deploy a langgraph dataplane on kubernetes.
+    digest: b1b109b97ac536f813cf16f554680774c0d295a40d7ae3050fd66caa4b2f443c
+    maintainers:
+    - email: ankush@langchain.dev
+      name: Ankush
+    name: langgraph-dataplane
+    type: application
+    urls:
+    - https://github.com/langchain-ai/helm/releases/download/langgraph-dataplane-0.2.30/langgraph-dataplane-0.2.30.tgz
+    version: 0.2.30
+  - apiVersion: v2
+    appVersion: 0.17.53
     created: "2026-11-10T20:21:22.356099996Z"
     description: Helm chart to deploy a langgraph dataplane on kubernetes.
     digest: 4a3b02abb38b3b3eaa49dfb4d8fd632a289d2279a991bacbe4bc08432b32c78d
@@ -14137,4 +14150,4 @@ entries:
     urls:
     - https://github.com/langchain-ai/helm/releases/download/open-gpts-0.1.0/open-gpts-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-03T23:40:44.559200617Z"
+generated: "2026-12-04T00:21:29.349445293Z"
