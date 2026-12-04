@@ -1,0 +1,60 @@
+charts/langsmith/README.md
+  s_aed69e61711750::t_b86a6a2589a45f 1145,1171-1172
+  s_aed69e61711750::t_2de38d789c2b01 3
+charts/langgraph-cloud/templates/api-server/service.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 21
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_e1d00d98078ae8 8
+charts/langsmith/tests/sandbox_juicefs_test.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 489-515
+charts/langgraph-cloud/README.md
+  s_aed69e61711750::t_b86a6a2589a45f 3,13-61,82-83,137,139,153,348,352-356,358,369-370,372,624
+charts/langsmith-sandbox/Chart.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 8
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 261-264
+charts/langsmith-sandbox/values.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 140-141
+charts/langsmith/templates/sandboxes/juicefs-format-job.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 18-19
+charts/langsmith/templates/backend/deployment.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 12-15
+charts/langsmith/templates/_helpers.tpl
+  s_aed69e61711750::t_b86a6a2589a45f 2178-2183
+charts/langsmith/tests/agent_builder_oauth_provider_org_test.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 1-52
+charts/langgraph-cloud/templates/NOTES.txt
+  s_aed69e61711750::t_b86a6a2589a45f 6-10
+charts/langsmith-sandbox/tests/sandbox_test.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 245-271
+charts/langgraph-cloud/templates/_helpers.tpl
+  s_aed69e61711750::t_b86a6a2589a45f 193-216
+charts/langgraph-cloud/Chart.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 8
+charts/langgraph-cloud/README.md.gotmpl
+  s_aed69e61711750::t_b86a6a2589a45f 13-61,82-83,137,139,153,348,352-356,358,369-370,372
+charts/langgraph-cloud/values.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 176-179
+charts/langgraph-cloud/tests/api_service_test.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 1-162
+charts/langsmith/templates/host-backend/deployment.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 14,16
+charts/langsmith-sandbox/templates/juicefs-format-job.yaml
+  s_aed69e61711750::t_b86a6a2589a45f 31-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3380a40b7be1ca6214fa188b3723ac11552cc001",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}

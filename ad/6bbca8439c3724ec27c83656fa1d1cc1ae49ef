@@ -1,0 +1,33 @@
+charts/langsmith/values.yaml
+  s_3bd28852ae1029::t_f17d53c6a8ed0e 1560-1566,1639-1645,1718-1724,1797-1803,1876-1882
+charts/langsmith/Chart.yaml
+  s_3bd28852ae1029::t_7136ba13a6ad09 8
+charts/langsmith/templates/smithdb/query-services-scaled-objects.yaml
+  s_3bd28852ae1029::t_f17d53c6a8ed0e 2-38
+  s_3bd28852ae1029::t_7136ba13a6ad09 1
+charts/langsmith/templates/smithdb/query-services-deployments.yaml
+  s_3bd28852ae1029::t_f17d53c6a8ed0e 39
+charts/langsmith/tests/langsmith_smithdb_query_services_test.yaml
+  s_3bd28852ae1029::t_f17d53c6a8ed0e 5,7,189-241
+  s_3bd28852ae1029::t_c1b6a77a8fe301 242
+charts/langsmith/templates/smithdb/query-deployment.yaml
+  s_3bd28852ae1029::t_f17d53c6a8ed0e 26
+charts/langsmith/README.md
+  s_3bd28852ae1029::t_7136ba13a6ad09 3,1140-1143,1382-1385,1442-1445,1503-1506,1564-1567
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ad6bbca8439c3724ec27c83656fa1d1cc1ae49ef",
+  "prompts": {},
+  "sessions": {
+    "s_3bd28852ae1029": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bee42fa-477d-48bf-9bad-2f4a149efb81",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "ben11211 <nagengast@langchain.dev>"
+    }
+  }
+}

@@ -1,0 +1,99 @@
+charts/mission-control/install-script.sh
+  s_aed69e61711750::t_c3fbc08eb779c4 56,139,331-335,340,353-358
+charts/langsmith/templates/smithdb/query-deployment.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 26
+charts/mission-control/templates/backend/statefulset.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1,32,40-42,44,52,58-60
+charts/mission-control/templates/backend/cluster-role.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 10-11,33,89-93,118,128-139
+charts/mission-control/templates/validate.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-12
+charts/mission-control/README.md
+  s_aed69e61711750::t_c3fbc08eb779c4 3,9-21,89,110,113,118,130,146-149,155,157,164,170,173
+charts/langsmith/templates/smithdb/query-services-scaled-objects.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-38
+charts/mission-control/examples/install-mode.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-29
+charts/mission-control/templates/backend/role-binding.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1
+charts/langsmith/tests/polly_deployment_url_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-41
+charts/mission-control/templates/NOTES.txt
+  s_aed69e61711750::t_c3fbc08eb779c4 4-9,26-48
+charts/mission-control/templates/backend/service-account.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 14-15
+charts/mission-control/tests/session_secrets_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-109
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1737-1743,1816-1822,1895-1901,1974-1980,2053-2059
+charts/mission-control/templates/backend/setup-token-secret.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-3
+charts/mission-control/tests/security_context_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-56
+charts/mission-control/Chart.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 7-8
+charts/mission-control/templates/backend/revoked-sessions-secret.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-18
+charts/mission-control/templates/backend/_role-rules.tpl
+  s_aed69e61711750::t_c3fbc08eb779c4 1-176
+charts/mission-control/templates/backend/role-langsmith-namespace.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-45
+charts/mission-control/templates/frontend/deployment.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 36-40,42,50-53,55-57,59
+charts/mission-control/templates/backend/jwt-secret.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-26
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_1af636c4207a9b 8
+charts/mission-control/tests/release_name_and_strict_setup_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-67
+charts/mission-control/templates/_validate.tpl
+  s_aed69e61711750::t_c3fbc08eb779c4 1-43
+charts/mission-control/tests/sso_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-66
+charts/mission-control/tests/image_registry_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-44
+charts/langsmith/README.md
+  s_aed69e61711750::t_84838b5e502f8d 3
+  s_aed69e61711750::t_c3fbc08eb779c4 1376-1379,1626-1629,1686-1689,1747-1750,1808-1811
+charts/mission-control/README.md.gotmpl
+  s_aed69e61711750::t_c3fbc08eb779c4 9-21,89
+charts/mission-control/templates/backend/role.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1,14
+charts/mission-control/templates/backend/_env.tpl
+  s_aed69e61711750::t_c3fbc08eb779c4 1-132
+charts/mission-control/templates/_helpers.tpl
+  s_aed69e61711750::t_c3fbc08eb779c4 127-149,180-218,233-326
+charts/mission-control/tests/mode_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-455
+charts/langsmith/templates/_helpers.tpl
+  s_aed69e61711750::t_c3fbc08eb779c4 312-315
+charts/langsmith/templates/smithdb/query-services-deployments.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 39
+charts/langsmith/tests/langsmith_smithdb_query_services_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 5,7,189-241
+  s_aed69e61711750::t_e8baf0fbce8e61 242
+charts/mission-control/tests/pod_service_account_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 25-31
+charts/mission-control/tests/validate_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 1-119
+charts/mission-control/values.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 32-54,76-79,154-156,160-162,166,170-184,224-225,228-242
+charts/mission-control/tests/service_account_test.yaml
+  s_aed69e61711750::t_c3fbc08eb779c4 12-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1610686cecec8dd06b283cae80c9740f4b63a732",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
