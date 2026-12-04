@@ -1,0 +1,44 @@
+charts/langsmith/README.md
+  s_aed69e61711750::t_22831da45417b8 760-762,886,1543-1544,1546-1549
+  s_aed69e61711750::t_42ae36b945d322 3
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_6eecd6b2ea61a3 8
+charts/langsmith/templates/_helpers.tpl
+  s_aed69e61711750::t_22831da45417b8 1038-1039,1043,1045-1047,1049-1050,1071-1083,1097-1151
+charts/langsmith/templates/virtual_service.yaml
+  s_aed69e61711750::t_22831da45417b8 1
+charts/langsmith/tests/langsmith_smithdb_test.yaml
+  s_aed69e61711750::t_22831da45417b8 283-364
+charts/langsmith/tests/langsmith_smithdb_validation_test.yaml
+  s_aed69e61711750::t_22831da45417b8 329-381
+charts/langsmith/tests/istio_virtual_service_test.yaml
+  s_aed69e61711750::t_22831da45417b8 1-27
+charts/langsmith/templates/validate.yaml
+  s_aed69e61711750::t_22831da45417b8 616-619,621-622,627,629
+charts/langgraph-dataplane/README.md
+  s_aed69e61711750::t_22831da45417b8 3,36
+charts/langgraph-dataplane/values.yaml
+  s_aed69e61711750::t_22831da45417b8 45
+charts/langsmith/templates/smithdb/migration-job.yaml
+  s_aed69e61711750::t_22831da45417b8 74-78
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_22831da45417b8 120-124,169-171,2354-2355,2360-2363,2365,2367,2370-2371,2373-2376
+charts/langgraph-dataplane/Chart.yaml
+  s_aed69e61711750::t_22831da45417b8 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a3d8a540be55517c2b421f9eb127c90bfbce48bd",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
