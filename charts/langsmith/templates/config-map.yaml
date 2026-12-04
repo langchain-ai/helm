@@ -178,6 +178,9 @@ data:
   {{- end }}
   LGP_EXTRA_MANIFESTS_ENABLED: {{ and .Values.config.deployment.enabled .Values.operator.enabled .Values.config.deployment.extraManifestsEnabled | toString | quote }}
   LSD_POD_IDENTITY_ENABLED: {{ include "langsmith.podIdentityEnabled" . | quote }}
+  {{- if eq (include "langsmith.podIdentityEnabled" .) "true" }}
+  HOST_LANGSMITH_AUTH_ENDPOINT: {{ include "langsmith.platformBackendEndpoint" . | quote }}
+  {{- end }}
   {{- if .Values.polly.enabled }}
   SELF_HOSTED_POLLY_ENABLED: "true"
   {{- end }}

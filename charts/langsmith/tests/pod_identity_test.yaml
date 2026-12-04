@@ -23,6 +23,13 @@ tests:
           path: data.LSD_POD_IDENTITY_ENABLED
           value: "true"
 
+  - it: sends deployments to platform-backend for LangSmith auth
+    template: templates/config-map.yaml
+    asserts:
+      - equal:
+          path: data.HOST_LANGSMITH_AUTH_ENDPOINT
+          value: "http://ls-langsmith-platform-backend.langsmith.svc.cluster.local:1986"
+
   - it: stays off when LangSmith Deployments are off
     template: templates/config-map.yaml
     set:

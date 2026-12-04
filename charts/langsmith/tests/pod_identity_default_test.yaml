@@ -22,6 +22,12 @@ tests:
           path: data.LSD_POD_IDENTITY_ENABLED
           value: "false"
 
+  - it: leaves the deployments' LangSmith auth endpoint alone by default
+    template: templates/config-map.yaml
+    asserts:
+      - notExists:
+          path: data.HOST_LANGSMITH_AUTH_ENDPOINT
+
   - it: treats a podIdentityEnabled missing from reused values as off
     template: templates/config-map.yaml
     set:
