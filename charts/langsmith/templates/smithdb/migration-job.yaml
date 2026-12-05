@@ -71,7 +71,11 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "migration") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
-      {{- with concat (include "langsmith.smithdb.commonInitContainers" . | fromYamlArray) .Values.smithdb.migration.job.initContainers }}
+      {{- $byocInitContainers := list -}}
+      {{- if and $byocDestination (eq .Values.smithdb.migration.byocDestination.cloud "gcp") -}}
+      {{- $byocInitContainers = list (include "langsmith.smithdb.migration.cloudSqlProxy" . | fromYaml) -}}
+      {{- end }}
+      {{- with concat $byocInitContainers (include "langsmith.smithdb.commonInitContainers" . | fromYamlArray) .Values.smithdb.migration.job.initContainers }}
       initContainers:
         {{- toYaml . | nindent 8 }}
       {{- end }}

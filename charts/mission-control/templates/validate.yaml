@@ -1,0 +1,12 @@
+{{- /*
+================================================================================
+CONFIGURATION VALIDATION
+================================================================================
+Fails the render when a value would be read the wrong way. Renders no resources.
+
+Helm treats any non-empty string as true, so a quoted "false" (a values file with `deploy: "false"`, --set-string, or a
+GitOps parameter) would switch a feature ON and grant its permissions. Every switch below must be a real boolean.
+These checks always run: they guard permissions, so there is no way to skip them.
+================================================================================
+*/}}
+{{- include "missionControl.validate" . -}}
