@@ -14,6 +14,14 @@ Helm chart to deploy a langgraph dataplane on kubernetes.
 This chart deploys a LangGraph Dataplane, which is a component of the LangGraph Platform. The Dataplane is responsible for executing and managing LangGraph applications.
 You can find the guide to deploy a LangGraph Dataplane [here](https://langchain-ai.github.io/langgraph/cloud/deployment/self_hosted_data_plane/).
 
+## Operator namespace scope
+
+The operator gets a Role and RoleBinding in each namespace it manages, and no cluster-wide access. It manages the namespaces in `config.watchNamespaces`, or in `operator.watchNamespaces` when that is empty, or else the chart's namespace. With `config.watchNamespaces` set, or with neither list set, these are the same namespaces the listener writes deployments to.
+
+Earlier chart versions gave the operator access to every namespace when both lists were empty. Before upgrading, list in `config.watchNamespaces` every namespace that has deployments, including the chart's namespace if it has any: a list replaces the chart's namespace rather than adding to it. The operator stops reconciling deployments in namespaces it does not manage. The shared Ingress lives in the chart's namespace, so include it in the list when you use the Ingress.
+
+An operator that can create Deployments in a namespace can run them as any ServiceAccount in that namespace and mount any Secret there. When the chart's namespace is one it manages, that includes the listener's ServiceAccount and the chart's Secrets. Keep privileged ServiceAccounts out of the namespaces it manages, and use admission policies to limit which ServiceAccounts and pod settings deployments can use. With `operator.rbac.create=false`, the chart still sets which namespaces the operator watches but grants no permissions, so grant them yourself in those namespaces.
+
 ## General parameters
 
 | Key | Type | Default | Description |
@@ -98,7 +106,7 @@ You can find the guide to deploy a LangGraph Dataplane [here](https://langchain-
 | operator.templates.deployment | string | `"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ${name}\n  namespace: ${namespace}\nspec:\n  replicas: ${replicas}\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: ${name}\n  template:\n    metadata:\n      labels:\n        app: ${name}\n    spec:\n      enableServiceLinks: false\n      containers:\n      - name: api-server\n        image: ${image}\n        ports:\n        - name: api-server\n          containerPort: 8000\n          protocol: TCP\n        livenessProbe:\n          httpGet:\n            path: /ok\n            port: 8000\n          periodSeconds: 15\n          timeoutSeconds: 5\n          failureThreshold: 6\n        readinessProbe:\n          httpGet:\n            path: /ok\n            port: 8000\n          periodSeconds: 15\n          timeoutSeconds: 5\n          failureThreshold: 6\n"` |  |
 | operator.templates.redis | string | `"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ${service_name}\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: ${service_name}\n  template:\n    metadata:\n      labels:\n        app: ${service_name}\n    spec:\n      containers:\n      - name: redis\n        image: redis:6\n        ports:\n        - containerPort: 6379\n        livenessProbe:\n          exec:\n            command:\n            - redis-cli\n            - ping\n          initialDelaySeconds: 30\n          periodSeconds: 10\n        readinessProbe:\n          tcpSocket:\n            port: 6379\n          initialDelaySeconds: 10\n          periodSeconds: 5\n        resources:\n          requests:\n            cpu: \"1\"\n            memory: \"2048Mi\"\n          limits:\n            cpu: \"1\"\n            memory: \"2048Mi\"\n      enableServiceLinks: false\n"` |  |
 | operator.templates.service | string | `"apiVersion: v1\nkind: Service\nmetadata:\n  name: ${name}\n  namespace: ${namespace}\nspec:\n  type: ClusterIP\n  selector:\n    app: ${name}\n  ports:\n  - name: api-server\n    protocol: TCP\n    port: 8000\n    targetPort: 8000\n"` |  |
-| operator.watchNamespaces | string | `""` |  |
+| operator.watchNamespaces | string | `""` | Comma-separated namespaces the operator manages when `config.watchNamespaces` is empty. Empty means the chart's namespace. `config.watchNamespaces` takes precedence. |
 
 ## Configs
 
@@ -112,7 +120,7 @@ You can find the guide to deploy a LangGraph Dataplane [here](https://langchain-
 | config.langsmithApiKey | string | `""` |  |
 | config.langsmithWorkspaceId | string | `""` |  |
 | config.smithBackendUrl | string | `"https://api.smith.langchain.com"` |  |
-| config.watchNamespaces | string | `""` |  |
+| config.watchNamespaces | string | `""` | Comma-separated namespaces the listener deploys into, such as `"agents"` or `"agents,team-b"`. Empty means the chart's namespace. The operator manages the same namespaces and gets a Role in each, with no cluster-wide access. |
 
 ## Listener
 
@@ -226,7 +234,7 @@ You can find the guide to deploy a LangGraph Dataplane [here](https://langchain-
 | operator.templates.deployment | string | `"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ${name}\n  namespace: ${namespace}\nspec:\n  replicas: ${replicas}\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: ${name}\n  template:\n    metadata:\n      labels:\n        app: ${name}\n    spec:\n      enableServiceLinks: false\n      containers:\n      - name: api-server\n        image: ${image}\n        ports:\n        - name: api-server\n          containerPort: 8000\n          protocol: TCP\n        livenessProbe:\n          httpGet:\n            path: /ok\n            port: 8000\n          periodSeconds: 15\n          timeoutSeconds: 5\n          failureThreshold: 6\n        readinessProbe:\n          httpGet:\n            path: /ok\n            port: 8000\n          periodSeconds: 15\n          timeoutSeconds: 5\n          failureThreshold: 6\n"` |  |
 | operator.templates.redis | string | `"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ${service_name}\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: ${service_name}\n  template:\n    metadata:\n      labels:\n        app: ${service_name}\n    spec:\n      containers:\n      - name: redis\n        image: redis:6\n        ports:\n        - containerPort: 6379\n        livenessProbe:\n          exec:\n            command:\n            - redis-cli\n            - ping\n          initialDelaySeconds: 30\n          periodSeconds: 10\n        readinessProbe:\n          tcpSocket:\n            port: 6379\n          initialDelaySeconds: 10\n          periodSeconds: 5\n        resources:\n          requests:\n            cpu: \"1\"\n            memory: \"2048Mi\"\n          limits:\n            cpu: \"1\"\n            memory: \"2048Mi\"\n      enableServiceLinks: false\n"` |  |
 | operator.templates.service | string | `"apiVersion: v1\nkind: Service\nmetadata:\n  name: ${name}\n  namespace: ${namespace}\nspec:\n  type: ClusterIP\n  selector:\n    app: ${name}\n  ports:\n  - name: api-server\n    protocol: TCP\n    port: 8000\n    targetPort: 8000\n"` |  |
-| operator.watchNamespaces | string | `""` |  |
+| operator.watchNamespaces | string | `""` | Comma-separated namespaces the operator manages when `config.watchNamespaces` is empty. Empty means the chart's namespace. `config.watchNamespaces` takes precedence. |
 
 ## Redis
 

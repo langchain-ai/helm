@@ -154,6 +154,23 @@ dnsConfig:
 {{- end -}}
 {{- end -}}
 
+{{/*
+The namespaces the operator watches and gets a Role in: config.watchNamespaces
+(the listener's namespaces), else operator.watchNamespaces, else the chart's
+namespace, which is where the listener writes when no list is set. The listener
+only writes LGPs where it has a Role, so the operator needs no cluster-wide access.
+*/}}
+{{- define "langgraphDataplane.operatorWatchNamespaces" -}}
+{{- $watch := list -}}
+{{- range $ns := splitList "," (default .Values.operator.watchNamespaces .Values.config.watchNamespaces | default "") -}}
+{{- if trim $ns }}{{- $watch = append $watch (trim $ns) }}{{- end -}}
+{{- end -}}
+{{- if not $watch -}}
+{{- $watch = list (.Values.namespace | default .Release.Namespace) -}}
+{{- end -}}
+{{- $watch | uniq | join "," -}}
+{{- end -}}
+
 {{- define "operator.serviceAccountName" -}}
 {{- if .Values.operator.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langgraphDataplane.fullname" .) .Values.operator.name) .Values.operator.serviceAccount.name | trunc 63 | trimSuffix "-" }}
