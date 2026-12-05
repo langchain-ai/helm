@@ -11,10 +11,9 @@
 {{- end }}
 {{- /* Agent Builder OAuth and Trigger Server configuration */ -}}
 {{- if or .Values.config.agentBuilder.enabled .Values.fleet.enabled }}
-{{- $oauthProviderOrgId := .Values.config.agentBuilder.oauthProviderOrgId | default .Values.fleet.oauth.providerOrgId }}
-{{- if $oauthProviderOrgId }}
+{{- with include "langsmith.agentBuilderOAuthProviderOrgId" . }}
 - name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
-  value: {{ $oauthProviderOrgId | quote }}
+  value: {{ . | quote }}
 {{- end }}
 {{- if .Values.fleetTriggerServer.enabled }}
 - name: AGENT_BUILDER_TRIGGERS_API_URL

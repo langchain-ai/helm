@@ -1,0 +1,119 @@
+suite: configuration validation (booleans, mode, duplicate environment variables)
+# A failed check is reported by the first template Helm renders, which is the backend StatefulSet.
+templates:
+  - validate.yaml
+  - backend/statefulset.yaml
+  - frontend/deployment.yaml
+release:
+  name: mc
+  namespace: mcns
+tests:
+  - it: renders with the default values
+    template: validate.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses a quoted false on a feature, which Helm would read as true
+    template: backend/statefulset.yaml
+    set:
+      config.features.deploy: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.features.deploy must be a boolean'
+
+  - it: refuses a quoted false on config.auth.enabled
+    template: backend/statefulset.yaml
+    set:
+      config.auth.enabled: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.auth.enabled must be a boolean'
+
+  - it: refuses a quoted value on strictReadOnly
+    template: backend/statefulset.yaml
+    set:
+      config.strictReadOnly: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.strictReadOnly must be a boolean'
+
+  - it: refuses a number where a switch is expected
+    template: backend/statefulset.yaml
+    set:
+      config.features.alerts: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.features.alerts must be a boolean'
+
+  - it: accepts real booleans everywhere
+    template: validate.yaml
+    set:
+      config.features.deploy: false
+      config.features.alerts: true
+      config.auth.enabled: true
+      config.strictReadOnly: false
+      diagnostics.persistence.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: names the repeated variable when extraEnv repeats one the chart sets (backend)
+    template: backend/statefulset.yaml
+    set:
+      config.mode: install
+      config.auth.enabled: true
+      backend.extraEnv:
+        - name: MC_MODE
+          value: observability
+    asserts:
+      - failedTemplate:
+          errorPattern: 'Duplicate environment variable names: MC_MODE'
+
+  - it: names the repeated variable when extraEnv repeats itself
+    template: backend/statefulset.yaml
+    set:
+      backend.extraEnv:
+        - name: MY_VAR
+          value: a
+        - name: MY_VAR
+          value: b
+    asserts:
+      - failedTemplate:
+          errorPattern: 'Duplicate environment variable names: MY_VAR'
+
+  - it: adds extraEnv after the chart's own variables when the names differ
+    template: backend/statefulset.yaml
+    set:
+      backend.extraEnv:
+        - name: MY_VAR
+          value: hello
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MY_VAR
+            value: hello
+
+  - it: refuses a frontend extraEnv that repeats MC_BACKEND_URL
+    template: frontend/deployment.yaml
+    set:
+      frontend.extraEnv:
+        - name: MC_BACKEND_URL
+          value: http://elsewhere:1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'Duplicate environment variable names: MC_BACKEND_URL'
+
+  - it: adds a frontend extraEnv with a different name
+    template: frontend/deployment.yaml
+    set:
+      frontend.extraEnv:
+        - name: MY_VAR
+          value: hello
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MY_VAR
+            value: hello
