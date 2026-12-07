@@ -326,6 +326,59 @@ tests:
       - failedTemplate:
           errorMessage: "smithdb.langsmith.lsmBackfill.enabled is no longer supported. Remove it and follow the SmithDB migration guidance for this chart version."
 
+  - it: should reject an unknown BYOC destination cloud
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-secret
+      smithdb.langsmith.migration.enabled: true
+      smithdb.migration.taskdb.postgres.enabled: true
+      smithdb.migration.byocDestination.enabled: true
+      smithdb.migration.byocDestination.cloud: azure
+    asserts:
+      - failedTemplate:
+          errorMessage: 'smithdb.migration.byocDestination.cloud must be aws or gcp, got "azure".'
+
+  - it: should require the GCS endpoint for a GCP BYOC destination
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-secret
+      smithdb.langsmith.migration.enabled: true
+      smithdb.migration.taskdb.postgres.enabled: true
+      commonEnv:
+        - { name: SH_TO_BYOC_S3_BUCKET, value: byoc-bucket }
+      smithdb.migration.byocDestination:
+        enabled: true
+        cloud: gcp
+        metastore:
+          database: smithdb
+          username: sh-writer@sh-project.iam
+          instanceConnectionName: byoc-project:us-west1:byoc-metastore
+    asserts:
+      - failedTemplate:
+          errorMessage: "SH_TO_BYOC_S3_ENDPOINT must be set in commonEnv or smithdb.commonEnv when smithdb.migration.byocDestination.enabled is true."
+
+  - it: should require the Cloud SQL instance for a GCP BYOC destination
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-secret
+      smithdb.langsmith.migration.enabled: true
+      smithdb.migration.taskdb.postgres.enabled: true
+      commonEnv:
+        - { name: SH_TO_BYOC_S3_BUCKET, value: byoc-bucket }
+        - { name: SH_TO_BYOC_S3_ENDPOINT, value: "https://storage.googleapis.com" }
+      smithdb.migration.byocDestination:
+        enabled: true
+        cloud: gcp
+        metastore:
+          database: smithdb
+          username: sh-writer@sh-project.iam
+    asserts:
+      - failedTemplate:
+          errorMessage: "smithdb.migration.byocDestination.metastore.instanceConnectionName is required when smithdb.migration.byocDestination.cloud is gcp."
+
   - it: should reject SmithDB migration after ClickHouse is disabled
     values:
       - ./values/smithdb-enabled.yaml
