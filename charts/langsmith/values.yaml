@@ -3506,6 +3506,8 @@ operator:
     create: true
     labels: {}
     annotations: {}
+  # -- Pod securityContext for agent deployments the operator creates, such as `sysctls`. Applies only with the default `operator.templates.deployment`. Not the operator's own pod; use `operator.deployment.podSecurityContext` for that.
+  agentPodSecurityContext: {}
   # These templates are used by the operator as the base spec for creating resources.
   templates:
     deployment: |
@@ -3528,6 +3530,10 @@ operator:
             enableServiceLinks: false
             {{- with .Values.images.imagePullSecrets }}
             imagePullSecrets:
+              {{- toYaml . | nindent 8 }}
+            {{- end }}
+            {{- with .Values.operator.agentPodSecurityContext }}
+            securityContext:
               {{- toYaml . | nindent 8 }}
             {{- end }}
             containers:

@@ -31,6 +31,9 @@ tests:
       - notMatchRegex:
           path: data["database-statefulset.yaml.tmpl"]
           pattern: imagePullSecrets
+      - notMatchRegex:
+          path: data["deployment.yaml.tmpl"]
+          pattern: securityContext
 
   - it: should prefix both images with images.registry
     set:
@@ -86,3 +89,18 @@ tests:
       - notMatchRegex:
           path: data["service.yaml.tmpl"]
           pattern: imagePullSecrets
+
+  - it: should set the agent pod securityContext from operator.agentPodSecurityContext
+    set:
+      config.deployment.enabled: true
+      config.hostname: https://langsmith.example.com
+      config.existingSecretName: langsmith-secret
+      ingress.enabled: true
+      operator.agentPodSecurityContext:
+        sysctls:
+          - name: net.ipv4.tcp_keepalive_time
+            value: "45"
+    asserts:
+      - matchRegex:
+          path: data["deployment.yaml.tmpl"]
+          pattern: "\n      securityContext:\n        sysctls:\n        - name: net.ipv4.tcp_keepalive_time\n          value: \"45\"\n      containers:\n"
