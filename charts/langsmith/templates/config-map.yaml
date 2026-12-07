@@ -19,9 +19,6 @@ data:
   OAUTH_SCOPES: {{ .Values.config.oauth.oauthScopes }}
   OAUTH_URL_ENCODE_SCOPE_SPACES: {{ .Values.config.oauth.urlEncodeScopeSpaces | quote }}
   OAUTH_SESSION_MAX_SEC: {{ .Values.config.oauth.oauthSessionMaxSec | quote }}
-  {{- else if .Values.config.oauth.enabled }}
-  VITE_BACKEND_AUTH_TYPE: "oauth"
-  AUTH_TYPE: "oauth"
   {{- else if and .Values.config.basicAuth.enabled (eq .Values.config.authType "mixed") }}
   VITE_BACKEND_AUTH_TYPE: "mixed"
   AUTH_TYPE: "mixed"

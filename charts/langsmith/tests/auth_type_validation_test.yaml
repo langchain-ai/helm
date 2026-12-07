@@ -20,7 +20,7 @@ tests:
       config.authType: oauth
     asserts:
       - failedTemplate:
-          errorMessage: "config.authType 'oauth' (OAuth with PKCE) is no longer supported. Set config.authType to 'mixed' and config.oauth.oauthClientSecret (or oauth_client_secret in config.existingSecretName). Make this change on your current chart version before upgrading: https://docs.langchain.com/langsmith/self-host-sso"
+          errorMessage: "OAuth with PKCE is no longer supported. To use OAuth, set config.authType to 'mixed' and config.oauth.oauthClientSecret (or oauth_client_secret in config.existingSecretName). Make this change on your current chart version before upgrading: https://docs.langchain.com/langsmith/self-host-sso#migrate-from-pkce-to-client-secret"
 
   - it: should reject OAuth with PKCE even when validation is skipped
     set:
@@ -29,6 +29,14 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "OAuth with PKCE"
+
+  - it: should reject OAuth without authType mixed even when validation is skipped
+    set:
+      config.authType: ""
+      config.skipValidation: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "OAuth with PKCE is no longer supported"
 
   - it: should reject an upgrade of a release still running OAuth with PKCE
     set:
@@ -50,7 +58,7 @@ tests:
             AUTH_TYPE: oauth
     asserts:
       - failedTemplate:
-          errorMessage: "This release runs OAuth with PKCE (AUTH_TYPE=oauth), which this chart version no longer supports. First switch to OAuth with a client secret on your current chart version: set config.authType to 'mixed' and config.oauth.oauthClientSecret, then run helm upgrade without changing the chart version. Then upgrade to this version: https://docs.langchain.com/langsmith/self-host-sso"
+          errorMessage: "This release runs OAuth with PKCE (AUTH_TYPE=oauth), which this chart version no longer supports. First switch to OAuth with a client secret on your current chart version: set config.authType to 'mixed' and config.oauth.oauthClientSecret, then run helm upgrade without changing the chart version. Then upgrade to this version: https://docs.langchain.com/langsmith/self-host-sso#migrate-from-pkce-to-client-secret"
 
   - it: should allow an upgrade of a release already on a client secret
     set:
