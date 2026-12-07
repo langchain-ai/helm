@@ -2790,7 +2790,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| operator.agentPodSecurityContext | object | `{}` | Pod securityContext for agent deployments the operator creates, such as `sysctls`. Applies only with the default `operator.templates.deployment`. Not the operator's own pod; use `operator.deployment.podSecurityContext` for that. |
+| operator.agentPodSecurityContext | object | `{}` |  |
 | operator.createCRDs | bool | `true` |  |
 | operator.deployment.affinity | object | `{}` |  |
 | operator.deployment.annotations | object | `{}` |  |
