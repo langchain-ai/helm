@@ -88,6 +88,12 @@ AWS Marketplace Helm template verification).
 
 {{- if not .Values.config.skipValidation -}}
 
+{{- with .Values.config.installationName }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" (toString .)) }}
+{{- fail (printf "config.installationName must be lowercase letters, digits and hyphens, start and end with a letter or digit, and be at most 63 characters, got %q" .) }}
+{{- end }}
+{{- end }}
+
 {{- /* Validate deprecated fleet server value keys */ -}}
 {{- if hasKey .Values "agentBuilderToolServer" -}}
 {{- fail "agentBuilderToolServer is deprecated. Please use fleetToolServer." -}}
@@ -284,6 +290,10 @@ external one. */ -}}
 {{- if and $sandboxClusterName (or (gt (len $sandboxClusterName) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $sandboxClusterName))) -}}
 {{- fail "sandboxes.clusterName must be a DNS label: up to 63 lowercase letters, digits or hyphens, starting and ending with a letter or digit." -}}
 {{- end -}}
+{{- $guestArchitecture := .Values.sandboxes.guestArchitecture | default "" | toString -}}
+{{- if not (has $guestArchitecture (list "" "amd64" "arm64")) -}}
+{{- fail (printf "sandboxes.guestArchitecture %q is not supported. Valid values are \"\", \"amd64\" and \"arm64\"." $guestArchitecture) -}}
+{{- end -}}
 {{- $serviceUrlBaseUrl := .Values.sandboxes.serviceUrlBaseUrl | default "" -}}
 {{- if $serviceUrlBaseUrl -}}
 {{- if not (regexMatch "^https?://" $serviceUrlBaseUrl) -}}
@@ -344,6 +354,9 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- if (.Values.sandboxes.juicefs.redis | default dict).iamAuthProvider -}}
 {{- fail "sandboxes.juicefs.redis.iamAuthProvider has no effect when sandboxes.external.enabled is true. Set juicefs.redis.iamAuthProvider in the langsmith-sandbox chart instead." -}}
 {{- end -}}
+{{- if include "langsmithSandbox.enabledPools" (dict "pools" .Values.sandboxes.sandboxHost.pools) | fromJsonArray -}}
+{{- fail "sandboxes.sandboxHost.pools has no effect when sandboxes.external.enabled is true. Configure sandboxHost.pools in the langsmith-sandbox chart instead." -}}
+{{- end -}}
 {{- end -}}
 {{- if eq (include "langsmith.sandboxes.ownClusterEnabled" .) "true" -}}
 {{- if not .Values.images.sandboxHostImage.repository -}}
@@ -367,6 +380,10 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- if lt (int $autoscaling.maxReplicas) (int $autoscaling.minReplicas) -}}
 {{- fail "sandboxes.sandboxHost.autoscaling.maxReplicas must be greater than or equal to minReplicas." -}}
 {{- end -}}
+{{- end -}}
+{{- include "langsmithSandbox.validatePools" (dict "sandboxHost" .Values.sandboxes.sandboxHost "juicefs" .Values.sandboxes.juicefs "prefix" "sandboxes.sandboxHost" "name" (printf "%s-%s" (include "langsmith.fullname" .) .Values.sandboxes.sandboxHost.name)) -}}
+{{- if and (include "langsmithSandbox.enabledPools" (dict "pools" .Values.sandboxes.sandboxHost.pools) | fromJsonArray) (not .Values.sandboxes.guestArchitecture) -}}
+{{- fail "sandboxes.guestArchitecture is required with sandboxes.sandboxHost.pools enabled. Set it to the CPU architecture of the default sandbox-host nodes, amd64 or arm64, so sandboxes that name no architecture keep running there." -}}
 {{- end -}}
 {{- $httpProxy := ((.Values.sandboxes.authProxy | default dict).httpProxy) | default dict -}}
 {{- if and $httpProxy.url (or .Values.config.existingSecretName .Values.config.disableSecretCreation) -}}
