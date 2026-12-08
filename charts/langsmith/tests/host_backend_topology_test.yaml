@@ -1,0 +1,210 @@
+suite: host-backend topology
+release:
+  namespace: langsmith
+set:
+  config.existingSecretName: langsmith-secrets
+  config.skipValidation: true
+  config.deployment.enabled: true
+tests:
+  # --- Standalone (default) ---
+
+  - it: cluster topology renders the host-backend deployment
+    template: templates/host-backend/deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PORT
+            value: "1985"
+
+  - it: cluster topology serves the host API from host-backend pods
+    template: templates/host-backend/service.yaml
+    asserts:
+      - equal:
+          path: spec.selector["app.kubernetes.io/component"]
+          value: RELEASE-NAME-langsmith-host-backend
+      - equal:
+          path: spec.ports[0].targetPort
+          value: host-backend
+
+  - it: cluster topology points callers at the host-backend root
+    template: templates/config-map.yaml
+    asserts:
+      - equal:
+          path: data.HOST_BACKEND_ENDPOINT
+          value: http://RELEASE-NAME-langsmith-host-backend.langsmith.svc.cluster.local:1985
+
+  - it: cluster topology keeps the backend on its own app
+    template: templates/backend/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: APP_MODULE
+            value: host.combined:app
+
+  - it: cluster topology binds the host-backend role to the host-backend service account
+    template: templates/host-backend/rbac.yaml
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: RoleBinding
+      - equal:
+          path: subjects[0].name
+          value: RELEASE-NAME-langsmith-host-backend
+
+  # --- Embedded ---
+
+  - it: unified topology omits the host-backend workload
+    templates:
+      - templates/host-backend/deployment.yaml
+      - templates/host-backend/service-account.yaml
+      - templates/host-backend/pdb.yaml
+      - templates/host-backend/hpa.yaml
+      - templates/host-backend/scaled-object.yaml
+    set:
+      hostBackend.topology: unified
+      hostBackend.pdb.enabled: true
+      hostBackend.autoscaling.hpa.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology serves the host API from backend pods
+    template: templates/host-backend/service.yaml
+    set:
+      hostBackend.topology: unified
+    asserts:
+      - equal:
+          path: spec.selector["app.kubernetes.io/component"]
+          value: RELEASE-NAME-langsmith-backend
+      - equal:
+          path: spec.ports[0].targetPort
+          value: backend
+
+  - it: unified topology points callers at the backend mount
+    template: templates/config-map.yaml
+    set:
+      hostBackend.topology: unified
+    asserts:
+      - equal:
+          path: data.HOST_BACKEND_ENDPOINT
+          value: http://RELEASE-NAME-langsmith-host-backend.langsmith.svc.cluster.local:1985/host
+
+  - it: unified topology runs the combined app with host settings on the backend
+    template: templates/backend/deployment.yaml
+    set:
+      hostBackend.topology: unified
+      backend.deployment.extraEnv:
+        - name: HOSTED_K8S_CLUSTER_DOMAIN
+          value: from-backend
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: APP_MODULE
+            value: host.combined:app
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOSTED_K8S_CLUSTER_DOMAIN
+            value: from-backend
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOSTED_K8S_CLUSTER_DOMAIN
+            value: cluster.local
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PORT
+            value: "1984"
+
+  - it: unified topology binds the host-backend role to the backend service account
+    template: templates/host-backend/rbac.yaml
+    documentIndex: 1
+    set:
+      hostBackend.topology: unified
+    asserts:
+      - equal:
+          path: subjects[0].name
+          value: RELEASE-NAME-langsmith-backend
+
+  - it: unified topology routes public host API paths to the backend mount
+    template: templates/frontend/config-map.yaml
+    set:
+      hostBackend.topology: unified
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /api-host \{\s*rewrite /api-host/\(\.\*\) /host/\$1\s+break;'
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location = /api-host/docs \{\s*rewrite \^ /host\$uri break;'
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location = /api-host/openapi\.json \{\s*rewrite \^ /host\$uri break;'
+
+  - it: unified topology is ignored without Deployments or host-backend
+    template: templates/backend/deployment.yaml
+    set:
+      config.deployment.enabled: false
+      hostBackend.enabled: false
+      hostBackend.topology: unified
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: APP_MODULE
+            value: host.combined:app
+
+  - it: unified topology requires the backend service account token
+    template: templates/validate.yaml
+    set:
+      hostBackend.topology: unified
+      backend.serviceAccount.automountServiceAccountToken: false
+    asserts:
+      - failedTemplate:
+          errorPattern: A unified host-backend topology requires backend.serviceAccount.automountServiceAccountToken
+
+  - it: rejects an unknown topology
+    template: templates/validate.yaml
+    set:
+      hostBackend.topology: embedded
+    asserts:
+      - failedTemplate:
+          errorMessage: "hostBackend.topology must be one of: cluster, unified."
+
+  - it: unified topology rejects host-backend-only values
+    template: templates/validate.yaml
+    set:
+      hostBackend.topology: unified
+      hostBackend.deployment.extraEnv:
+        - name: HOST_SETTING
+          value: x
+      hostBackend.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::111111111111:role/host
+    asserts:
+      - failedTemplate:
+          errorPattern: "hostBackend.deployment.extraEnv -> backend.deployment.extraEnv, hostBackend.serviceAccount.annotations -> backend.serviceAccount.annotations"
+
+  - it: unified topology rejects a custom backend command
+    template: templates/validate.yaml
+    set:
+      hostBackend.topology: unified
+      backend.deployment.command:
+        - /bin/bash
+        - -c
+        - uvicorn app.main:app
+    asserts:
+      - failedTemplate:
+          errorPattern: "backend.deployment.command -> remove it"
+
+  - it: unified topology accepts the default backend command
+    template: templates/validate.yaml
+    set:
+      hostBackend.topology: unified
+    asserts:
+      - notFailedTemplate: {}

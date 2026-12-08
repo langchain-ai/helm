@@ -1421,6 +1421,44 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 {{- end -}}
 
+{{/*
+"true" when the backend pods serve the host-backend API, so no host-backend
+Deployment renders. Empty otherwise.
+*/}}
+{{- define "langsmith.hostBackendEmbedded" -}}
+{{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (eq .Values.hostBackend.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+True when a standalone host-backend Deployment runs.
+*/}}
+{{- define "langsmith.hostBackendStandalone" -}}
+{{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (ne .Values.hostBackend.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+The ServiceAccount that serves the host-backend API: the backend's when
+topology is unified, else host-backend's. It gets host-backend's RBAC.
+*/}}
+{{- define "langsmith.hostApiServiceAccountName" -}}
+{{- if include "langsmith.hostBackendEmbedded" . -}}
+{{ include "backend.serviceAccountName" . }}
+{{- else -}}
+{{ include "hostBackend.serviceAccountName" . }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+In-cluster URL of the host-backend API. The backend app mounts it at /host.
+*/}}
+{{- define "langsmith.hostBackendUrl" -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.hostBackend.service.port }}{{ if include "langsmith.hostBackendEmbedded" . }}/host{{ end }}
+{{- end -}}
+
 {{- define "listener.serviceAccountName" -}}
 {{- if .Values.listener.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.listener.name) .Values.listener.serviceAccount.name | trunc 63 | trimSuffix "-" }}
@@ -2347,7 +2385,7 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 - name: "PORT"
   value: "{{ .Values.fleetTriggerServer.containerPort }}"
 - name: "TRIGGER_SERVER_HOST_API_URL"
-  value: "http://{{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}.{{ $ns }}.svc.{{ $cd }}:{{ .Values.hostBackend.service.port }}"
+  value: {{ include "langsmith.hostBackendUrl" . | quote }}
 {{- if .Values.config.hostname }}
 - name: TRIGGER_SERVER_PUBLIC_URL
   value: {{ include "langsmith.triggerServerPublicUrl" . | quote }}
