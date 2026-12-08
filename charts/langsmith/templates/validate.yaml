@@ -54,11 +54,30 @@ AWS Marketplace Helm template verification).
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if not (kindIs "bool" .Values.agentGateway.embedded) -}}
-{{- fail "agentGateway.embedded must be a boolean." -}}
+{{- if not (has .Values.agentGateway.topology (list "cluster" "unified")) -}}
+{{- fail "agentGateway.topology must be one of: cluster, unified." -}}
 {{- end -}}
-{{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded (or .Values.agentGateway.serviceAccount.annotations .Values.agentGateway.serviceAccount.name) -}}
-{{- fail "agentGateway.serviceAccount is not used when agentGateway.embedded is true: the gateway runs as platform-backend. Set the annotations or name on platformBackend.serviceAccount instead." -}}
+{{- /* A unified gateway has no pod or ServiceAccount of its own, so gateway-only env, volumes and identity would be dropped without notice. */ -}}
+{{- if include "langsmith.agentGatewayUnified" . -}}
+{{- $ignored := list -}}
+{{- with .Values.agentGateway.deployment -}}
+{{- if .extraEnv }}{{ $ignored = append $ignored "agentGateway.deployment.extraEnv -> platformBackend.deployment.extraEnv" }}{{ end -}}
+{{- if .volumes }}{{ $ignored = append $ignored "agentGateway.deployment.volumes -> platformBackend.deployment.volumes" }}{{ end -}}
+{{- if .volumeMounts }}{{ $ignored = append $ignored "agentGateway.deployment.volumeMounts -> platformBackend.deployment.volumeMounts" }}{{ end -}}
+{{- if .labels }}{{ $ignored = append $ignored "agentGateway.deployment.labels -> platformBackend.deployment.labels" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "agentGateway.deployment.annotations -> platformBackend.deployment.annotations" }}{{ end -}}
+{{- if .sidecars }}{{ $ignored = append $ignored "agentGateway.deployment.sidecars -> platformBackend.deployment.sidecars" }}{{ end -}}
+{{- if .initContainers }}{{ $ignored = append $ignored "agentGateway.deployment.initContainers -> platformBackend.deployment.initContainers" }}{{ end -}}
+{{- if .extraContainerConfig }}{{ $ignored = append $ignored "agentGateway.deployment.extraContainerConfig -> platformBackend.deployment.extraContainerConfig" }}{{ end -}}
+{{- end -}}
+{{- with .Values.agentGateway.serviceAccount -}}
+{{- if not .create }}{{ $ignored = append $ignored "agentGateway.serviceAccount.create -> platformBackend.serviceAccount.create" }}{{ end -}}
+{{- if .name }}{{ $ignored = append $ignored "agentGateway.serviceAccount.name -> platformBackend.serviceAccount.name" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "agentGateway.serviceAccount.annotations -> platformBackend.serviceAccount.annotations" }}{{ end -}}
+{{- end -}}
+{{- if $ignored -}}
+{{- fail (printf "agentGateway.topology is unified, so platform-backend serves the gateway and some agentGateway values have no effect. Move them to platform-backend: %s. To keep a separate gateway pod, set agentGateway.topology: cluster." (join ", " $ignored)) -}}
+{{- end -}}
 {{- end -}}
 {{- if not (has .Values.listener.topology (list "cluster" "unified")) -}}
 {{- fail "listener.topology must be one of: cluster, unified." -}}

@@ -4,47 +4,47 @@ set:
   config.skipValidation: true
 tests:
 
-  - it: standalone mode creates gateway deployment
+  - it: cluster topology creates gateway deployment
     template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 1
 
-  - it: standalone mode creates gateway service
+  - it: cluster topology creates gateway service
     template: templates/agent-gateway/service.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 1
 
-  - it: standalone mode creates gateway hpa
+  - it: cluster topology creates gateway hpa
     template: templates/agent-gateway/hpa.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 1
 
-  - it: standalone mode creates gateway service-account
+  - it: cluster topology creates gateway service-account
     template: templates/agent-gateway/service-account.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 1
 
-  - it: standalone internal gateway URL uses the correct service
+  - it: cluster internal gateway URL uses the correct service
     template: templates/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - equal:
           path: data.AGENT_GATEWAY_URL
@@ -53,47 +53,47 @@ tests:
           path: data.DEFAULT_ORG_FEATURE_LLM_GATEWAY_ENABLED
           value: "true"
 
-  - it: embedded mode omits gateway deployment
+  - it: unified topology omits gateway deployment
     template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode omits gateway service
+  - it: unified topology omits gateway service
     template: templates/agent-gateway/service.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode omits gateway hpa
+  - it: unified topology omits gateway hpa
     template: templates/agent-gateway/hpa.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode omits gateway service-account
+  - it: unified topology omits gateway service-account
     template: templates/agent-gateway/service-account.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded internal gateway URL uses the correct service
+  - it: unified internal gateway URL uses the correct service
     template: templates/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
     asserts:
       - equal:
           path: data.AGENT_GATEWAY_URL
@@ -106,7 +106,7 @@ tests:
     template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 0
@@ -115,7 +115,7 @@ tests:
     template: templates/agent-gateway/service.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 0
@@ -124,7 +124,7 @@ tests:
     template: templates/agent-gateway/hpa.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 0
@@ -133,7 +133,7 @@ tests:
     template: templates/agent-gateway/service-account.yaml
     set:
       agentGateway.enabled: false
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
     asserts:
       - hasDocuments:
           count: 0
@@ -142,7 +142,7 @@ tests:
     template: templates/platform-backend/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
       presidioAnalyzer.enabled: true
     asserts:
       - equal:
@@ -175,7 +175,7 @@ tests:
     template: templates/platform-backend/service.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
     asserts:
       - lengthEqual:
           path: spec.ports
@@ -184,7 +184,7 @@ tests:
   - it: does not enable an embedded listener while the gateway is disabled
     template: templates/platform-backend/deployment.yaml
     set:
-      agentGateway.embedded: true
+      agentGateway.topology: unified
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -196,7 +196,7 @@ tests:
     template: templates/frontend/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
       config.basePath: ""
     asserts:
       - matchRegex:
@@ -213,7 +213,7 @@ tests:
     template: templates/frontend/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
       config.basePath: "smith"
     asserts:
       - matchRegex:
@@ -226,11 +226,11 @@ tests:
           path: data["nginx.conf"]
           pattern: 'proxy_pass http://RELEASE-NAME-langsmith-agent-gateway'
 
-  - it: standalone mode still strips the gateway prefix before proxying
+  - it: cluster topology still strips the gateway prefix before proxying
     template: templates/frontend/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: false
+      agentGateway.topology: cluster
       config.basePath: ""
     asserts:
       - matchRegex:
@@ -241,7 +241,7 @@ tests:
     template: templates/config-map.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: unified
       namespace: custom
       clusterDomain: example.local
     asserts:
@@ -279,64 +279,67 @@ tests:
       - notExists:
           path: data.DEFAULT_ORG_FEATURE_GATEWAY_PII_REDACTION_ENABLED
 
-  - it: embedded mode gives platform-backend the gateway's extra env and volumes
+  - it: defaults to the unified topology
     template: templates/platform-backend/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
-      agentGateway.deployment.extraEnv:
-        - name: GATEWAY_EXTRA
-          value: "1"
-      agentGateway.deployment.volumes:
-        - name: gateway-ca
-          emptyDir: {}
-      agentGateway.deployment.volumeMounts:
-        - name: gateway-ca
-          mountPath: /etc/gateway-ca
     asserts:
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: GATEWAY_EXTRA
-            value: "1"
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: EMBEDDED_AGENT_GATEWAY_ENABLED
             value: "true"
-      - contains:
-          path: spec.template.spec.volumes
-          content:
-            name: gateway-ca
-            emptyDir: {}
-      - contains:
-          path: spec.template.spec.containers[0].volumeMounts
-          content:
-            name: gateway-ca
-            mountPath: /etc/gateway-ca
 
-  - it: standalone mode keeps the gateway's extra env off platform-backend
-    template: templates/platform-backend/deployment.yaml
+  - it: unified topology renders no gateway deployment by default
+    template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: false
-      agentGateway.deployment.extraEnv:
-        - name: GATEWAY_EXTRA
-          value: "1"
     asserts:
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: GATEWAY_EXTRA
-            value: "1"
+      - hasDocuments:
+          count: 0
 
-  - it: embedded mode rejects gateway service account settings
+  - it: rejects an unknown topology
     template: validate.yaml
     set:
       agentGateway.enabled: true
-      agentGateway.embedded: true
+      agentGateway.topology: embedded
+    asserts:
+      - failedTemplate:
+          errorMessage: "agentGateway.topology must be one of: cluster, unified."
+
+  - it: unified topology rejects gateway-only values
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
       agentGateway.serviceAccount.annotations:
         eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/gateway
     asserts:
       - failedTemplate:
-          errorMessage: "agentGateway.serviceAccount is not used when agentGateway.embedded is true: the gateway runs as platform-backend. Set the annotations or name on platformBackend.serviceAccount instead."
+          errorMessage: "agentGateway.topology is unified, so platform-backend serves the gateway and some agentGateway values have no effect. Move them to platform-backend: agentGateway.deployment.extraEnv -> platformBackend.deployment.extraEnv, agentGateway.serviceAccount.annotations -> platformBackend.serviceAccount.annotations. To keep a separate gateway pod, set agentGateway.topology: cluster."
+
+  - it: cluster topology accepts gateway-only values
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
+      agentGateway.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/gateway
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: a disabled gateway ignores gateway-only values
+    template: validate.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
+    asserts:
+      - notFailedTemplate: {}

@@ -2728,35 +2728,33 @@ runs on nodes whose IAM role allows builds.
 
 ## Agent Gateway (Optional)
 
-For small self-hosted installations, run the LLM gateway inside the platform-backend
-process instead of deploying a separate gateway service:
+### Unified Agent Gateway
 
-```yaml
-agentGateway:
-  enabled: true
-  embedded: true
-```
+By default (`agentGateway.topology: unified`), platform-backend serves the gateway
+at `/gateway` on its existing port and Service, and no agent-gateway pod runs. This
+requires a backend image with embedded gateway support. Size
+`platformBackend.deployment.resources` and its scaling for the extra load, and attach
+provider IAM permissions to the platform-backend service account. Set
+`agentGateway.topology: cluster` for a separate agent-gateway pod when gateway
+traffic needs its own scaling. Switching modes restarts the affected workloads and
+may interrupt in-flight model streams.
 
-This requires a backend image with embedded gateway support. The platform-backend
-process mounts the gateway's router at `/gateway` on its existing port and Service
--- no second containerPort, Service port, or listener. Frontend `/gateway/` routes
-(including a configured base path) and internal `AGENT_GATEWAY_URL` use that same
-Service. Gateway authentication and provider routing are unchanged; no gateway
-sidecar, Deployment, Service, ServiceAccount, or HPA is created.
+With `unified`, the chart fails if these agentGateway values are set. Move each one
+to platform-backend:
 
-Gateway traffic shares platform-backend CPU, memory, service account, availability,
-restarts, and scaling. Increase `platformBackend.deployment.resources` for the
-combined workload and tune platform-backend replicas/autoscaling; there are no
-independent gateway resource limits or scaling in this mode. Provider IAM permissions
-must be attached to the platform-backend service account. Standalone
-`agentGateway.deployment`, `agentGateway.autoscaling`, `agentGateway.service`, and
-`agentGateway.serviceAccount` settings are not applied; use
-`platformBackend.deployment.extraEnv` for gateway-specific environment overrides.
-Optional Presidio Analyzer remains a separate service.
+| Agent Gateway value | Platform Backend value |
+|---|---|
+| `agentGateway.deployment.extraEnv` | `platformBackend.deployment.extraEnv` |
+| `agentGateway.deployment.volumes` | `platformBackend.deployment.volumes` |
+| `agentGateway.deployment.volumeMounts` | `platformBackend.deployment.volumeMounts` |
+| `agentGateway.deployment.labels`, `.annotations` | `platformBackend.deployment.labels`, `.annotations` |
+| `agentGateway.deployment.sidecars`, `.initContainers` | `platformBackend.deployment.sidecars`, `.initContainers` |
+| `agentGateway.deployment.extraContainerConfig` | `platformBackend.deployment.extraContainerConfig` |
+| `agentGateway.serviceAccount.create`, `.name`, `.annotations` | `platformBackend.serviceAccount.create`, `.name`, `.annotations` |
 
-Set `embedded: false` (the default), with `enabled: true`, to retain or
-restore the separate gateway deployment and independent scaling. Switching modes
-restarts the affected workloads and may interrupt in-flight model streams.
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: platform-backend's own values apply. Presidio Analyzer remains a
+separate service.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -2804,7 +2802,6 @@ restarts the affected workloads and may interrupt in-flight model streams.
 | agentGateway.deployment.tolerations | list | `[]` |  |
 | agentGateway.deployment.volumeMounts | list | `[]` |  |
 | agentGateway.deployment.volumes | list | `[]` |  |
-| agentGateway.embedded | bool | `false` | Serve the gateway from platform-backend at /gateway instead of its own deployment. platform-backend then also takes agentGateway.deployment.extraEnv, volumes and volumeMounts; agentGateway.serviceAccount must be empty, and size platformBackend.deployment.resources for gateway traffic. |
 | agentGateway.enabled | bool | `false` |  |
 | agentGateway.name | string | `"agent-gateway"` |  |
 | agentGateway.service.annotations | object | `{}` |  |
@@ -2816,6 +2813,7 @@ restarts the affected workloads and may interrupt in-flight model streams.
 | agentGateway.serviceAccount.create | bool | `true` |  |
 | agentGateway.serviceAccount.labels | object | `{}` |  |
 | agentGateway.serviceAccount.name | string | `""` |  |
+| agentGateway.topology | string | `"unified"` | `unified` serves the gateway from platform-backend at /gateway and is good for most installations. `cluster` runs a separate agent-gateway pod; use it when gateway traffic needs its own scaling. |
 
 ## Presidio Analyzer (Optional)
 

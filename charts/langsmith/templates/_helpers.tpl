@@ -1540,8 +1540,17 @@ topology, else the listener's. It gets the listener's deployment RBAC.
 {{- end -}}
 {{- end -}}
 
+{{/*
+"true" when platform-backend serves the gateway (unified topology).
+*/}}
+{{- define "langsmith.agentGatewayUnified" -}}
+{{- if and .Values.agentGateway.enabled (eq .Values.agentGateway.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{- define "agentGatewayEnvVars" -}}
-{{- if .Values.agentGateway.embedded }}
+{{- if include "langsmith.agentGatewayUnified" . }}
 - name: EMBEDDED_AGENT_GATEWAY_ENABLED
   value: "true"
 {{- else }}
@@ -1556,7 +1565,7 @@ topology, else the listener's. It gets the listener's deployment RBAC.
 {{- end -}}
 
 {{- define "agentGateway.endpoint" -}}
-{{- if .Values.agentGateway.embedded -}}
+{{- if include "langsmith.agentGatewayUnified" . -}}
 http://{{ include "langsmith.fullname" . }}-{{ .Values.platformBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.platformBackend.service.port }}/gateway/
 {{- else -}}
 http://{{ include "langsmith.fullname" . }}-{{ .Values.agentGateway.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.agentGateway.service.port }}

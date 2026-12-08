@@ -1,4 +1,4 @@
-{{- if and .Values.agentGateway.enabled (not .Values.agentGateway.embedded) }}
+{{- if and .Values.agentGateway.enabled (not (include "langsmith.agentGatewayUnified" .)) }}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "agentGatewayEnvVars" . | fromYamlArray) .Values.agentGateway.deployment.extraEnv -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.agentGateway.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
