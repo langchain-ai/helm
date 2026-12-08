@@ -298,6 +298,24 @@ load. The queue's service account gets the listener's RBAC. Set
 many deployments or frequent builds. Switching modes restarts any in-progress
 builds.
 
+With `unified`, the chart fails if these listener values are set. Move each one to
+the queue pod:
+
+| Listener value | Queue value |
+|---|---|
+| `listener.deployment.extraEnv` | `queue.deployment.extraEnv` |
+| `listener.deployment.volumes` | `queue.deployment.volumes` |
+| `listener.deployment.volumeMounts` | `queue.deployment.volumeMounts` |
+| `listener.deployment.labels`, `.annotations` | `queue.deployment.labels`, `.annotations` |
+| `listener.deployment.sidecars`, `.initContainers` | `queue.deployment.sidecars`, `.initContainers` |
+| `listener.deployment.extraContainerConfig` | `queue.deployment.extraContainerConfig` |
+| `listener.serviceAccount.create`, `.name`, `.annotations` | `queue.serviceAccount.create`, `.name`, `.annotations` |
+| `listener.rbac.create: false` | Bind your RBAC to the queue ServiceAccount |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: the queue's own values apply. On AWS without IRSA, check that the queue
+runs on nodes whose IAM role allows builds.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 {{- range .Values }}

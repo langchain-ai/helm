@@ -245,3 +245,75 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "A unified listener topology requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API."
+
+  - it: rejects listener-only values with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.deployment.extraEnv:
+        - name: FOO
+          value: bar
+      listener.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/listener
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.deployment.extraEnv -> queue.deployment.extraEnv, listener.serviceAccount.annotations -> queue.serviceAccount.annotations. To keep a separate listener pod, set listener.topology: cluster."
+
+  - it: rejects an external listener service account with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.serviceAccount.create: false
+      listener.serviceAccount.name: langsmith-listener
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.serviceAccount.create -> queue.serviceAccount.create, listener.serviceAccount.name -> queue.serviceAccount.name. To keep a separate listener pod, set listener.topology: cluster."
+
+  - it: accepts listener-only values with a cluster listener
+    template: templates/validate.yaml
+    set:
+      listener.topology: cluster
+      listener.deployment.extraEnv:
+        - name: FOO
+          value: bar
+      listener.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/listener
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts listener-only values when deployments are off
+    template: templates/validate.yaml
+    set:
+      config.deployment.enabled: false
+      listener.deployment.extraEnv:
+        - name: FOO
+          value: bar
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: rejects listener pod metadata and containers with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.deployment.labels:
+        azure.workload.identity/use: "true"
+      listener.deployment.annotations:
+        vault.hashicorp.com/agent-inject: "true"
+      listener.deployment.sidecars:
+        - name: proxy
+          image: proxy
+      listener.deployment.initContainers:
+        - name: init
+          image: init
+      listener.deployment.extraContainerConfig:
+        envFrom:
+          - secretRef:
+              name: listener-secrets
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.deployment.labels -> queue.deployment.labels, listener.deployment.annotations -> queue.deployment.annotations, listener.deployment.sidecars -> queue.deployment.sidecars, listener.deployment.initContainers -> queue.deployment.initContainers, listener.deployment.extraContainerConfig -> queue.deployment.extraContainerConfig. To keep a separate listener pod, set listener.topology: cluster."
+
+  - it: rejects externally managed listener rbac with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.rbac.create: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.rbac.create: false -> bind your RBAC to the queue ServiceAccount. To keep a separate listener pod, set listener.topology: cluster."
