@@ -1,0 +1,64 @@
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_f783ad419e718c 1242-1243,3227-3228
+charts/langsmith/templates/config-map.yaml
+  s_aed69e61711750::t_f783ad419e718c 151-152
+charts/langsmith/tests/installation_name_test.yaml
+  s_aed69e61711750::t_f783ad419e718c 1-69
+charts/langsmith/templates/listener/rbac.yaml
+  s_aed69e61711750::t_f783ad419e718c 116
+charts/langsmith/templates/listener/service-account.yaml
+  s_aed69e61711750::t_f783ad419e718c 1
+charts/langsmith/templates/host-backend/deployment-namespaces-rbac.yaml
+  s_aed69e61711750::t_f783ad419e718c 8,61
+charts/langsmith/templates/listener/deployment.yaml
+  s_aed69e61711750::t_f783ad419e718c 22
+charts/langsmith/tests/deployment_priority_class_name_test.yaml
+  s_aed69e61711750::t_f783ad419e718c 128
+charts/langsmith/tests/listener_topology_test.yaml
+  s_aed69e61711750::t_f783ad419e718c 1-319
+charts/langsmith/tests/redis_max_connections_test.yaml
+  s_aed69e61711750::t_f783ad419e718c 42,54
+charts/langsmith/tests/pod_service_account_test.yaml
+  s_aed69e61711750::t_f783ad419e718c 81
+charts/langsmith/templates/listener/pdb.yaml
+  s_aed69e61711750::t_f783ad419e718c 1
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_0eba69ee8b54c4 8
+charts/langsmith/README.md.gotmpl
+  s_aed69e61711750::t_f783ad419e718c 312-338
+charts/langsmith/templates/queue/deployment.yaml
+  s_aed69e61711750::t_f783ad419e718c 22-28
+charts/langsmith/templates/listener/hpa.yaml
+  s_aed69e61711750::t_f783ad419e718c 1
+charts/langsmith/templates/validate.yaml
+  s_aed69e61711750::t_f783ad419e718c 57-86,114-118
+  s_aed69e61711750::t_f7fa3b2656b11e 119
+charts/langsmith/templates/_helpers.tpl
+  s_aed69e61711750::t_f783ad419e718c 277-280,584,586,1432-1461
+  s_aed69e61711750::t_6a693e1aa07517 1462
+charts/langsmith/templates/listener/scaled-object.yaml
+  s_aed69e61711750::t_f783ad419e718c 1
+charts/langsmith/templates/NOTES.txt
+  s_aed69e61711750::t_f783ad419e718c 42-45
+charts/langsmith/tests/channel_public_urls_test.yaml
+  s_aed69e61711750::t_f783ad419e718c 54-55,299
+charts/langsmith/README.md
+  s_aed69e61711750::t_0eba69ee8b54c4 3
+  s_aed69e61711750::t_f783ad419e718c 2033,2637-2663,2746
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1bd4bf7259406e51c69faa49d26570b2bfac0aea",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
