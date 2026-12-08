@@ -1,0 +1,66 @@
+charts/langsmith-sandbox/Chart.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 8
+charts/langsmith/tests/sandboxes_host_pools_test.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 1-298
+charts/langsmith/README.md.gotmpl
+  s_aed69e61711750::t_1b5c29dd8399b9 56,70-93
+  s_aed69e61711750::t_1bdc7ba2137ee3 94
+charts/langsmith-sandbox/values.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 155,190-191
+charts/langsmith/templates/platform-backend/deployment.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 57-60
+charts/langsmith-sandbox/templates/NOTES.txt
+  s_aed69e61711750::t_1b5c29dd8399b9 7-10
+charts/langsmith-sandbox/templates/sandbox-host-deployment.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 1-11,17,24,29-40,43-48,53,55,57,62,65-74,76-77,80-83,85-101
+charts/langsmith-sandbox/templates/validate.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 45
+charts/langsmith-sandbox/README.md.gotmpl
+  s_aed69e61711750::t_1b5c29dd8399b9 11,29-61,66
+charts/langsmith/templates/sandboxes/sandbox-host-rbac.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 3-7,9,13-14
+charts/langsmith/tests/values/sandboxes-pools.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 1-43
+charts/langsmith-sandbox/templates/_render.tpl
+  s_aed69e61711750::t_1b5c29dd8399b9 15-152,567,599-601
+charts/langsmith-sandbox/README.md
+  s_aed69e61711750::t_1b5c29dd8399b9 3,11,29-61,66,167-168,184,214
+charts/langsmith-sandbox/templates/sandbox-host-rbac.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 2-6,8,12-13
+charts/langsmith/templates/ingest-queue/deployment.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 14-17
+.github/scripts/check-sandbox-chart-pairing.sh
+  s_aed69e61711750::t_1b5c29dd8399b9 5-7,52-55,58-67
+charts/langsmith/templates/validate.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 280-283,344-346,371-374
+charts/langsmith/README.md
+  s_aed69e61711750::t_e0df02ab1a8896 3
+  s_aed69e61711750::t_1b5c29dd8399b9 15,60,74-98,1196,1204,1233,1241
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_8a75c5b340d322 8
+  s_aed69e61711750::t_1b5c29dd8399b9 16
+charts/langsmith/templates/sandboxes/sandbox-host-deployment.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 1-11,17,19,24-35,39-42,44,47-48,52,55-56,58-64,66-67,69,71-73,75-79,81-91
+charts/langsmith-sandbox/tests/host_pools_test.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 1-498
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 197-198,287,328-329
+charts/langsmith-sandbox/tests/values/pools.yaml
+  s_aed69e61711750::t_1b5c29dd8399b9 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ae0ba7ce52c6dda8b75e383ebb6f5a10ad03c1ea",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
