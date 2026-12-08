@@ -31,6 +31,13 @@ tests:
     asserts:
       - notFailedTemplate: {}
 
+  - it: accepts a name given as a number
+    template: validate.yaml
+    set:
+      config.installationName: 2024
+    asserts:
+      - notFailedTemplate: {}
+
   - it: rejects a name with uppercase letters
     template: validate.yaml
     set:
