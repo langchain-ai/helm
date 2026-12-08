@@ -2,8 +2,9 @@
 # Fails when charts/langsmith and charts/langsmith-sandbox would ship different
 # LangSmith releases: their appVersions differ, the runtime chart pins its image
 # tag, or the langsmith chart's sandbox-host tag is not its appVersion. Also checks
-# that charts/langsmith depends on charts/langsmith-sandbox, whose templates render
-# the same-cluster runtime, with the range for the runtime chart's minor line.
+# that both charts are on the same minor line, and that charts/langsmith depends on
+# charts/langsmith-sandbox, whose templates render the same-cluster runtime, with
+# the range for that line.
 # Usage: check-sandbox-chart-pairing.sh [repository root]
 set -euo pipefail
 
@@ -48,9 +49,22 @@ if [[ "$main_tag" != "$main_app" ]]; then
   echo "::error::charts/langsmith images.sandboxHostImage.tag ('$main_tag') must equal the chart appVersion ('$main_app')."
   status=1
 fi
-runtime_version="$(sed -n -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?[[:space:]]*$/\1/p' "$runtime_chart/Chart.yaml")"
+chart_version() {
+  sed -n -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?[[:space:]]*$/\1/p' "$1/Chart.yaml"
+}
+runtime_version="$(chart_version "$runtime_chart")"
 runtime_minor="${runtime_version%%-*}"
 IFS=. read -r runtime_x runtime_y _ <<<"$runtime_minor"
+main_version="$(chart_version "$main_chart")"
+main_minor="${main_version%%-*}"
+IFS=. read -r main_x main_y _ <<<"$main_minor"
+# Each stable line releases both charts at X.Y.Z, so the runtime chart must be on
+# the langsmith chart's minor line, or its versions would collide with that
+# line's stable releases.
+if [[ "$runtime_x.$runtime_y" != "$main_x.$main_y" ]]; then
+  echo "::error::charts/langsmith-sandbox version '$runtime_version' must be on the langsmith chart's $main_x.$main_y line (charts/langsmith is '$main_version')."
+  status=1
+fi
 expected_range=">=${runtime_x}.${runtime_y}.0-0 <${runtime_x}.$((runtime_y + 1)).0-0"
 dependency="$(awk '
   /^dependencies:/ { deps = 1; next }

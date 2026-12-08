@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.19](https://img.shields.io/badge/Version-0.19.0--rc.19-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.20](https://img.shields.io/badge/Version-0.19.0--rc.20-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.3rc1](https://img.shields.io/badge/AppVersion-0.19.3rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -12,7 +12,7 @@ For information on how to use this chart, up-to-date release notes, and other gu
 
 | Repository | Name | Version |
 |------------|------|---------|
-| file://../langsmith-sandbox | langsmith-sandbox | >=0.18.0-0 <0.19.0-0 |
+| file://../langsmith-sandbox | langsmith-sandbox | >=0.19.0-0 <0.20.0-0 |
 
 ## Managed Tools built-ins
 
