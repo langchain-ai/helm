@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.21](https://img.shields.io/badge/Version-0.19.0--rc.21-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.7rc1](https://img.shields.io/badge/AppVersion-0.19.7rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.22](https://img.shields.io/badge/Version-0.19.0--rc.22-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.7rc1](https://img.shields.io/badge/AppVersion-0.19.7rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -2010,6 +2010,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | config.infoEndpointAuthRequired | bool | `false` | Require authentication on the GET /info endpoint. When enabled, unauthenticated requests to /info will receive a 401 and must supply a valid API key. The LangSmith SDK handles this automatically by retrying with credentials. Useful for deployments that must not expose instance configuration (version, feature flags, batch ingest config) to unauthenticated callers. |
 | config.initialOrgAdminEmail | string | `""` |  |
 | config.initialOrgName | string | `"Default"` | Initial org name to be provisioned. |
+| config.installationName | string | `""` | Name of this installation, such as `prod` or `staging`. LangChain sees it in the operational telemetry this installation sends, so it can tell your installations apart. Lowercase letters, digits and hyphens, at most 63 characters. A future chart version will require it. |
 | config.langsmithLicenseKey | string | `""` |  |
 | config.llmAuthProxyIssuer | string | `""` | Optional issuer (iss claim) for tokens minted by the LLM auth proxy. Maps to LLM_AUTH_PROXY_ISSUER. Must match the jwtIssuer configured in the auth proxy chart. Left empty by default (not emitted); set it when using the LLM auth proxy. |
 | config.logLevel | string | `"info"` |  |

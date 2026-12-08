@@ -1239,6 +1239,8 @@ config:
 
   # -- hostname of the LangSmith installation. Used for redirects and LangSmith deployments. Required for OAuth and LangSmith Deployments. E.g langsmith.com
   hostname: ""
+  # -- Name of this installation, such as `prod` or `staging`. LangChain sees it in the operational telemetry this installation sends, so it can tell your installations apart. Lowercase letters, digits and hyphens, at most 63 characters. A future chart version will require it.
+  installationName: ""
   # -- Frontend origin for user-facing redirects (LANGSMITH_URL); defaults to hostname. Set only when the UI is served from a different origin than this deployment's API.
   frontendHostname: ""
   # -- Base path for the LangSmith installation. Used to serve the app under a subpath like example.com/langsmith.
