@@ -2588,38 +2588,10 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 ### Embedded Listener
 
-For small installations with deployments enabled, run the listener's host jobs and
-crons on the queue workers instead of a separate listener Deployment:
-
-```yaml
-config:
-  deployment:
-    enabled: true
-listener:
-  embedded: true
-```
-
-In this mode:
-
-- No listener Deployment, Service account, HPA, ScaledObject, or PDB renders.
-- `HOST_QUEUE` is `default` and `SEPARATE_QUEUES_WITH_SINGLE_WORKER` is `[]`. The
-  queue worker runs the host functions (`build_image`, `deploy_image`,
-  `create_db_instance`, and others) and the host crons, such as `reconcile_projects`.
-- The listener Role, and the deployment-namespace bindings from
-  `config.deployment.namespaces`, bind to the queue service account. Queue pods can
-  then create, update, and delete Deployments, StatefulSets, Services, and Secrets
-  in those namespaces. Grant any cloud IAM the listener used to the queue service
-  account.
-- Host jobs share queue capacity with ingestion, rules, and export jobs. A build or
-  deploy holds a worker slot until it finishes. Size `queue.deployment.resources`
-  for the combined work, and enable `queue.autoscaling.keda`: it scales on the
-  `default` queue depth, which now includes host jobs.
-- `listener.deployment.*`, `listener.autoscaling.*`, and `listener.serviceAccount.*`
-  do not apply. Use `queue.deployment.extraEnv` for host-job environment overrides.
-
-Switching modes in either direction cancels in-progress builds and deploys. The
-`reconcile_projects` cron enqueues them again on the new queue. During the rollout a
-revision can build twice; the last deploy wins. Switch when no builds are running.
+Set `listener.embedded: true` to run the listener's work on the queue pods instead of
+a separate listener pod. Size `queue.deployment.resources` for the extra load. The
+queue's service account gets the listener's RBAC. Switching modes restarts any
+in-progress builds.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -2688,7 +2660,7 @@ revision can build twice; the last deploy wins. Switch when no builds are runnin
 | listener.deployment.topologySpreadConstraints | list | `[]` |  |
 | listener.deployment.volumeMounts | list | `[]` |  |
 | listener.deployment.volumes | list | `[]` |  |
-| listener.embedded | bool | `false` | Run the listener's host jobs and crons on the queue workers instead of a separate listener Deployment. For small installations. Only applies when config.deployment.enabled is true. Size queue.deployment.resources for the extra work. See "Embedded Listener" in the README. |
+| listener.embedded | bool | `false` | Run the listener's work on the queue pods instead of a separate listener pod. Only applies when config.deployment.enabled is true. |
 | listener.name | string | `"listener"` |  |
 | listener.pdb.annotations | object | `{}` |  |
 | listener.pdb.enabled | bool | `false` |  |

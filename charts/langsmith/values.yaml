@@ -3218,7 +3218,7 @@ hostBackend:
 
 listener:
   name: "listener"
-  # -- Run the listener's host jobs and crons on the queue workers instead of a separate listener Deployment. For small installations. Only applies when config.deployment.enabled is true. Size queue.deployment.resources for the extra work. See "Embedded Listener" in the README.
+  # -- Run the listener's work on the queue pods instead of a separate listener pod. Only applies when config.deployment.enabled is true.
   embedded: false
   containerPort: 8080
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/
