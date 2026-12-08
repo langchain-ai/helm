@@ -3218,7 +3218,7 @@ hostBackend:
 
 listener:
   name: "listener"
-  # -- Run the listener's work on the queue pods instead of a separate listener pod. Only applies when config.deployment.enabled is true.
+  # -- Run the listener's work on the queue pods instead of a separate listener pod. Good for most installations. Set to false only for installations with many deployments or frequent builds. Only applies when config.deployment.enabled is true.
   embedded: false
   containerPort: 8080
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/

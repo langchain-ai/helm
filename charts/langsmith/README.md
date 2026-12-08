@@ -2660,7 +2660,7 @@ in-progress builds.
 | listener.deployment.topologySpreadConstraints | list | `[]` |  |
 | listener.deployment.volumeMounts | list | `[]` |  |
 | listener.deployment.volumes | list | `[]` |  |
-| listener.embedded | bool | `false` | Run the listener's work on the queue pods instead of a separate listener pod. Only applies when config.deployment.enabled is true. |
+| listener.embedded | bool | `false` | Run the listener's work on the queue pods instead of a separate listener pod. Good for most installations. Set to false only for installations with many deployments or frequent builds. Only applies when config.deployment.enabled is true. |
 | listener.name | string | `"listener"` |  |
 | listener.pdb.annotations | object | `{}` |  |
 | listener.pdb.enabled | bool | `false` |  |
