@@ -6,6 +6,8 @@ nameOverride: ""
 fullnameOverride: ""
 # -- Namespace to install the chart into. If not set, will use the namespace of the current context.
 namespace: ""
+# -- Service topology. `unified` merges services into fewer pods and is good for most installations. `cluster` runs each service in its own pod; use it only for installations with many deployments or frequent builds. Components can override this with their own `topology`. Today this controls `listener.topology`. Separate from `smithdb.topology`.
+topology: cluster
 # -- Prerequisite manifests rendered as Helm pre-install / pre-upgrade hooks so they
 # -- are applied before the rest of the chart's resources. Typical use case is an
 # -- ExternalSecret that produces a Secret consumed via `config.existingSecretName`.
@@ -3218,8 +3220,8 @@ hostBackend:
 
 listener:
   name: "listener"
-  # -- Run the listener's work on the queue pods instead of a separate listener pod. Good for most installations. Set to false only for installations with many deployments or frequent builds. Only applies when config.deployment.enabled is true.
-  embedded: false
+  # -- Overrides `topology` for the listener. `unified` runs the listener's work on the queue pods; `cluster` runs a separate listener pod. Empty follows `topology`. Only applies when config.deployment.enabled is true.
+  topology: ""
   containerPort: 8080
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/
   rollout:

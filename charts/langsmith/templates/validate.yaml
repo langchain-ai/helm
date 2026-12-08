@@ -54,12 +54,15 @@ AWS Marketplace Helm template verification).
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if not (kindIs "bool" .Values.listener.embedded) -}}
-{{- fail "listener.embedded must be a boolean." -}}
+{{- if not (has .Values.topology (list "cluster" "unified")) -}}
+{{- fail "topology must be one of: cluster, unified." -}}
 {{- end -}}
-{{- /* Embedded host jobs call the Kubernetes API with the queue's ServiceAccount token. */ -}}
+{{- if not (has .Values.listener.topology (list "" "cluster" "unified")) -}}
+{{- fail "listener.topology must be empty or one of: cluster, unified." -}}
+{{- end -}}
+{{- /* With a unified listener, host jobs call the Kubernetes API with the queue's ServiceAccount token. */ -}}
 {{- if and (include "langsmith.listenerEmbedded" .) (not .Values.queue.serviceAccount.automountServiceAccountToken) -}}
-{{- fail "listener.embedded requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API." -}}
+{{- fail "A unified listener topology requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API." -}}
 {{- end -}}
 {{- /* The proxy URL is stored in a plaintext ConfigMap, so refuse credentials even when optional validation is skipped. */ -}}
 {{- if contains "@" ((.Values.fleet.egressProxy | default dict).url | default "") -}}

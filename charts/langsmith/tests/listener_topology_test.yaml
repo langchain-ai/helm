@@ -1,4 +1,4 @@
-suite: Embedded listener
+suite: Listener topology
 release:
   namespace: langsmith
 set:
@@ -6,28 +6,28 @@ set:
   config.skipValidation: true
   config.deployment.enabled: true
 tests:
-  # --- Standalone (default) ---
+  # --- cluster (default) ---
 
-  - it: standalone mode renders the listener deployment
+  - it: cluster topology renders the listener deployment
     template: templates/listener/deployment.yaml
     asserts:
       - hasDocuments:
           count: 1
 
-  - it: standalone mode renders the listener service account
+  - it: cluster topology renders the listener service account
     template: templates/listener/service-account.yaml
     asserts:
       - hasDocuments:
           count: 1
 
-  - it: standalone mode keeps host jobs on a separate queue
+  - it: cluster topology keeps host jobs on a separate queue
     template: templates/config-map.yaml
     asserts:
       - equal:
           path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
           value: '["host"]'
 
-  - it: standalone mode enqueues host jobs on the host queue
+  - it: cluster topology enqueues host jobs on the host queue
     template: templates/queue/deployment.yaml
     asserts:
       - contains:
@@ -41,7 +41,7 @@ tests:
             name: HOSTED_K8S_CLUSTER_DOMAIN
             value: cluster.local
 
-  - it: standalone mode binds the listener role to the listener service account
+  - it: cluster topology binds the listener role to the listener service account
     template: templates/listener/rbac.yaml
     documentIndex: 1
     asserts:
@@ -51,66 +51,66 @@ tests:
           path: subjects[0].name
           value: RELEASE-NAME-langsmith-listener
 
-  # --- Embedded ---
+  # --- unified ---
 
-  - it: embedded mode omits the listener deployment
+  - it: unified topology omits the listener deployment
     template: templates/listener/deployment.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode omits the listener service account
+  - it: unified topology omits the listener service account
     template: templates/listener/service-account.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode omits the listener hpa
+  - it: unified topology omits the listener hpa
     template: templates/listener/hpa.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
       listener.autoscaling.hpa.enabled: true
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode omits the listener scaled object
+  - it: unified topology omits the listener scaled object
     template: templates/listener/scaled-object.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
       listener.autoscaling.keda.enabled: true
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode omits the listener pdb
+  - it: unified topology omits the listener pdb
     template: templates/listener/pdb.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
       listener.pdb.enabled: true
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: embedded mode runs host jobs on the single queue worker
+  - it: unified topology runs host jobs on the single queue worker
     template: templates/config-map.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
     asserts:
       - equal:
           path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
           value: "[]"
 
-  - it: embedded mode enqueues host jobs on the default queue from every service
+  - it: unified topology enqueues host jobs on the default queue from every service
     templates:
       - templates/queue/deployment.yaml
       - templates/backend/deployment.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -118,10 +118,10 @@ tests:
             name: HOST_QUEUE
             value: default
 
-  - it: embedded mode gives the queue the listener's deployment settings
+  - it: unified topology gives the queue the listener's deployment settings
     template: templates/queue/deployment.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
       config.basePath: smith
       clusterDomain: example.local
     asserts:
@@ -136,10 +136,10 @@ tests:
             name: HOSTED_K8S_CLUSTER_DOMAIN
             value: example.local
 
-  - it: embedded mode keeps the queue resources
+  - it: unified topology keeps the queue resources
     template: templates/queue/deployment.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
       queue.deployment.resources:
         requests:
           cpu: 3000m
@@ -148,10 +148,10 @@ tests:
           path: spec.template.spec.containers[0].resources.requests.cpu
           value: 3000m
 
-  - it: embedded mode binds the listener role to the queue service account
+  - it: unified topology binds the listener role to the queue service account
     template: templates/listener/rbac.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
     asserts:
       - hasDocuments:
           count: 2
@@ -163,10 +163,10 @@ tests:
           value: RELEASE-NAME-langsmith-queue
         documentIndex: 1
 
-  - it: embedded mode binds deployment namespaces to the queue service account
+  - it: unified topology binds deployment namespaces to the queue service account
     template: templates/host-backend/deployment-namespaces-rbac.yaml
     set:
-      listener.embedded: true
+      listener.topology: unified
       gateway.enabled: true
       config.deployment.namespaces:
         00000000-0000-0000-0000-000000000001: [agents-a]
@@ -188,21 +188,21 @@ tests:
 
   # --- Deployments disabled ---
 
-  - it: embedded has no effect when deployments are disabled
+  - it: unified has no effect when deployments are disabled
     template: templates/config-map.yaml
     set:
       config.deployment.enabled: false
-      listener.embedded: true
+      listener.topology: unified
     asserts:
       - equal:
           path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
           value: '["host"]'
 
-  - it: embedded adds no queue env when deployments are disabled
+  - it: unified adds no queue env when deployments are disabled
     template: templates/queue/deployment.yaml
     set:
       config.deployment.enabled: false
-      listener.embedded: true
+      listener.topology: unified
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -212,19 +212,65 @@ tests:
 
   # --- Validation ---
 
-  - it: rejects a non-boolean embedded value
+  - it: rejects an unknown chart topology
     template: templates/validate.yaml
     set:
-      listener.embedded: "true"
+      topology: single
     asserts:
       - failedTemplate:
-          errorMessage: listener.embedded must be a boolean.
+          errorMessage: "topology must be one of: cluster, unified."
 
-  - it: rejects embedded mode without a queue service account token
+  - it: rejects an unknown listener topology
     template: templates/validate.yaml
     set:
-      listener.embedded: true
+      listener.topology: embedded
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology must be empty or one of: cluster, unified."
+
+  - it: rejects a unified listener without a queue service account token
+    template: templates/validate.yaml
+    set:
+      listener.topology: unified
       queue.serviceAccount.automountServiceAccountToken: false
     asserts:
       - failedTemplate:
-          errorMessage: "listener.embedded requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API."
+          errorMessage: "A unified listener topology requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API."
+
+  # --- chart-wide topology and overrides ---
+
+  - it: chart-wide unified topology unifies the listener
+    templates:
+      - templates/listener/deployment.yaml
+    set:
+      topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: chart-wide unified topology runs host jobs on the single queue worker
+    template: templates/config-map.yaml
+    set:
+      topology: unified
+    asserts:
+      - equal:
+          path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
+          value: "[]"
+
+  - it: listener cluster topology overrides a chart-wide unified topology
+    template: templates/listener/deployment.yaml
+    set:
+      topology: unified
+      listener.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: listener unified topology overrides a chart-wide cluster topology
+    template: templates/listener/deployment.yaml
+    set:
+      topology: cluster
+      listener.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0

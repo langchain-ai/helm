@@ -577,7 +577,7 @@ Template containing common environment variables that are used by several servic
       key: langsmith_license_key
       optional: {{ .Values.config.disableSecretCreation }}
 {{- if .Values.config.deployment.enabled }}
-{{- /* The single queue worker only reads SINGLE_WORKER_QUEUE ("default"), so an embedded listener needs host jobs enqueued there. */}}
+{{- /* The single queue worker only reads SINGLE_WORKER_QUEUE ("default"), so a unified listener needs host jobs enqueued there. */}}
 - name: HOST_QUEUE
   value: {{ ternary "default" "host" (eq (include "langsmith.listenerEmbedded" .) "true") | quote }}
 - name: HOST_WORKER_RECONCILIATION_CRON_ENABLED
@@ -1426,27 +1426,34 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 
 {{/*
-"true" when the queue workers run the listener's host jobs and crons, so no
-listener Deployment renders. Empty otherwise. Only applies to deployments.
+The listener's topology: listener.topology when set, else the chart topology.
+*/}}
+{{- define "langsmith.listenerTopology" -}}
+{{- .Values.listener.topology | default .Values.topology -}}
+{{- end -}}
+
+{{/*
+"true" when the queue workers run the listener's host jobs and crons (unified
+topology), so no listener Deployment renders. Only applies to deployments.
 */}}
 {{- define "langsmith.listenerEmbedded" -}}
-{{- if and .Values.config.deployment.enabled .Values.listener.embedded -}}
+{{- if and .Values.config.deployment.enabled (eq (include "langsmith.listenerTopology" .) "unified") -}}
 true
 {{- end -}}
 {{- end -}}
 
 {{/*
-True when a standalone listener Deployment runs.
+"true" when a separate listener Deployment runs (cluster topology).
 */}}
 {{- define "langsmith.listenerStandalone" -}}
-{{- if and .Values.config.deployment.enabled (not .Values.listener.embedded) -}}
+{{- if and .Values.config.deployment.enabled (ne (include "langsmith.listenerTopology" .) "unified") -}}
 true
 {{- end -}}
 {{- end -}}
 
 {{/*
-The ServiceAccount that runs host jobs: the queue's when the listener is
-embedded, else the listener's. It gets the listener's deployment RBAC.
+The ServiceAccount that runs host jobs: the queue's with a unified listener
+topology, else the listener's. It gets the listener's deployment RBAC.
 */}}
 {{- define "langsmith.hostWorkerServiceAccountName" -}}
 {{- if include "langsmith.listenerEmbedded" . -}}

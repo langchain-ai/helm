@@ -264,12 +264,12 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 ## Listener (Optional)
 
-### Embedded Listener
+### Unified Listener
 
-Set `listener.embedded: true` to run the listener's work on the queue pods instead of
-a separate listener pod. Size `queue.deployment.resources` for the extra load. The
-queue's service account gets the listener's RBAC. Switching modes restarts any
-in-progress builds.
+Set `topology: unified` (chart-wide) or `listener.topology: unified` to run the
+listener's work on the queue pods instead of a separate listener pod. Size
+`queue.deployment.resources` for the extra load. The queue's service account gets
+the listener's RBAC. Switching modes restarts any in-progress builds.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
