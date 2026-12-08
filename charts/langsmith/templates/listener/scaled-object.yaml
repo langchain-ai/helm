@@ -1,4 +1,4 @@
-{{- if and .Values.listener.autoscaling.keda.enabled .Values.config.deployment.enabled }}
+{{- if and .Values.listener.autoscaling.keda.enabled (include "langsmith.listenerStandalone" .) }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
