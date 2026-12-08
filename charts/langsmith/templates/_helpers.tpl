@@ -274,6 +274,10 @@ Allowed long-lived days as JSON. Fails at render time on values the backend refu
 Template containing common environment variables that are used by several services.
 */}}
 {{- define "langsmith.commonEnv" -}}
+{{- with .Values.config.installationName }}
+- name: LANGSMITH_INSTALLATION_NAME
+  value: {{ . | quote }}
+{{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_BACKEND_SERVICE_URL
   value: "{{ include "langsmith.fullname" . }}-trajectory-backend:8086"

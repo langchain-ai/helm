@@ -81,6 +81,12 @@ AWS Marketplace Helm template verification).
 
 {{- if not .Values.config.skipValidation -}}
 
+{{- with .Values.config.installationName }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" (toString .)) }}
+{{- fail (printf "config.installationName must be lowercase letters, digits and hyphens, start and end with a letter or digit, and be at most 63 characters, got %q" .) }}
+{{- end }}
+{{- end }}
+
 {{- /* Validate deprecated fleet server value keys */ -}}
 {{- if hasKey .Values "agentBuilderToolServer" -}}
 {{- fail "agentBuilderToolServer is deprecated. Please use fleetToolServer." -}}
