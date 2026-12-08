@@ -1035,14 +1035,19 @@ Args: root, prefix, fields (dict of source suffix to SmithDB field).
 {{- end }}
 
 {{/*
-S3 env for the SmithDB migration's BYOC destination store.
+Env for the SmithDB migration's BYOC destination store: S3 on aws, GCS on gcp. GCS uses the pod's Google
+identity, so only the bucket carries over.
 Args: root, prefix (for example SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE).
 */}}
 {{- define "langsmith.smithdb.migration.byocObjectStoreEnv" -}}
+{{- $store := ternary "gcs" "s3" (eq .root.Values.smithdb.migration.byocDestination.cloud "gcp") -}}
 {{- $fields := dict "BUCKET" "S3__BUCKET" "REGION" "S3__REGION" "ENDPOINT" "S3__ENDPOINT" "ROLE_ARN" "S3__ROLE_ARN" -}}
+{{- if eq $store "gcs" -}}
+{{- $fields = dict "BUCKET" "GCS__BUCKET" -}}
+{{- end -}}
 {{- $envVars := list
-  (dict "name" (printf "%s__TYPE" .prefix) "value" "s3")
-  (dict "name" (printf "%s__S3__ROOT_FOLDER" .prefix) "value" "smithdb")
+  (dict "name" (printf "%s__TYPE" .prefix) "value" $store)
+  (dict "name" (printf "%s__%s__ROOT_FOLDER" .prefix (upper $store)) "value" "smithdb")
 -}}
 {{- $mapped := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" .root "prefix" .prefix "fields" $fields) | fromYamlArray -}}
 {{- toYaml (concat $envVars $mapped) -}}
@@ -1063,6 +1068,19 @@ destination. Only the migration Job uses it, so other SmithDB workloads keep thi
 {{- end -}}
 {{- end -}}
 {{- $objectStoreEnv := include "langsmith.smithdb.migration.byocObjectStoreEnv" (dict "root" $root "prefix" (printf "%s__OBJECT_STORE" $prefix)) | fromYamlArray -}}
+{{- if eq $root.Values.smithdb.migration.byocDestination.cloud "gcp" -}}
+{{- /* The proxy logs in with the pod's IAM token and encrypts the hop to Cloud SQL, so SmithDB sends no password over the loopback. */ -}}
+{{- $metastoreEnv := list
+  (dict "name" (printf "%s__METASTORE__TYPE" $prefix) "value" "postgres")
+  (dict "name" (printf "%s__METASTORE__DEFAULT_URI" $prefix) "value" "gs://")
+  (dict "name" (printf "%s__METASTORE__HOST" $prefix) "value" "127.0.0.1")
+  (dict "name" (printf "%s__METASTORE__PORT" $prefix) "value" (include "langsmith.smithdb.migration.cloudSqlProxyPort" .))
+  (dict "name" (printf "%s__METASTORE__DATABASE" $prefix) "value" (toString $metastore.database))
+  (dict "name" (printf "%s__METASTORE__USERNAME" $prefix) "value" (toString $metastore.username))
+  (dict "name" (printf "%s__METASTORE__USE_SSL" $prefix) "value" "false")
+-}}
+{{- toYaml (concat $envVars $objectStoreEnv $metastoreEnv) }}
+{{- else -}}
 {{- $metastoreEnv := list
   (dict "name" (printf "%s__METASTORE__TYPE" $prefix) "value" "postgres")
   (dict "name" (printf "%s__METASTORE__DEFAULT_URI" $prefix) "value" "s3://")
@@ -1076,6 +1094,61 @@ destination. Only the migration Job uses it, so other SmithDB workloads keep thi
 {{- $overrideFields := dict "REGION" "REGION" "ROLE_ARN" "ROLE_ARN" -}}
 {{- $overrideEnv := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" $root "prefix" (printf "%s__METASTORE__AWS_CREDENTIAL_OVERRIDES" $prefix) "fields" $overrideFields) | fromYamlArray -}}
 {{- toYaml (concat $envVars $objectStoreEnv $metastoreEnv $overrideEnv) }}
+{{- end -}}
+{{- end }}
+
+{{/*
+Loopback port of the BYOC migration's Cloud SQL Auth Proxy. It and the proxy's health port avoid 5432 and 9801,
+which a SmithDB init container that proxies this installation's own Cloud SQL may already hold.
+*/}}
+{{- define "langsmith.smithdb.migration.cloudSqlProxyPort" -}}15432{{- end }}
+
+{{/*
+Cloud SQL Auth Proxy for a gcp BYOC destination, as a native sidecar: it starts before the migration and
+stops after it, so the Job completes. It reaches the metastore over Private Service Connect and logs in
+as the pod's Google service account (--auto-iam-authn).
+*/}}
+{{- define "langsmith.smithdb.migration.cloudSqlProxy" -}}
+{{- $healthPort := 19801 -}}
+name: byoc-cloud-sql-proxy
+image: {{ include "langsmith.image" (dict "Values" .Values "Chart" .Chart "component" "cloudSqlProxyImage") | quote }}
+imagePullPolicy: {{ .Values.images.cloudSqlProxyImage.pullPolicy }}
+restartPolicy: Always
+args:
+  - "--psc"
+  - "--auto-iam-authn"
+  - "--address=127.0.0.1"
+  - "--port={{ include "langsmith.smithdb.migration.cloudSqlProxyPort" . }}"
+  - "--health-check"
+  - "--http-address=0.0.0.0"
+  - "--http-port={{ $healthPort }}"
+  - "--exit-zero-on-sigterm"
+  - "--structured-logs"
+  - {{ .Values.smithdb.migration.byocDestination.metastore.instanceConnectionName | quote }}
+startupProbe:
+  httpGet:
+    path: /startup
+    port: {{ $healthPort }}
+  periodSeconds: 1
+  failureThreshold: 60
+livenessProbe:
+  httpGet:
+    path: /liveness
+    port: {{ $healthPort }}
+  periodSeconds: 10
+  failureThreshold: 3
+securityContext:
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
 {{- end }}
 
 {{/*
