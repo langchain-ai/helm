@@ -1426,18 +1426,11 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 
 {{/*
-The listener's topology: listener.topology when set, else the chart topology.
-*/}}
-{{- define "langsmith.listenerTopology" -}}
-{{- .Values.listener.topology | default .Values.topology -}}
-{{- end -}}
-
-{{/*
 "true" when the queue workers run the listener's host jobs and crons (unified
 topology), so no listener Deployment renders. Only applies to deployments.
 */}}
 {{- define "langsmith.listenerEmbedded" -}}
-{{- if and .Values.config.deployment.enabled (eq (include "langsmith.listenerTopology" .) "unified") -}}
+{{- if and .Values.config.deployment.enabled (eq .Values.listener.topology "unified") -}}
 true
 {{- end -}}
 {{- end -}}
@@ -1446,7 +1439,7 @@ true
 "true" when a separate listener Deployment runs (cluster topology).
 */}}
 {{- define "langsmith.listenerStandalone" -}}
-{{- if and .Values.config.deployment.enabled (ne (include "langsmith.listenerTopology" .) "unified") -}}
+{{- if and .Values.config.deployment.enabled (ne .Values.listener.topology "unified") -}}
 true
 {{- end -}}
 {{- end -}}

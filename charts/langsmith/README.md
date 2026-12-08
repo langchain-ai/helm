@@ -1915,7 +1915,6 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | smithdb.unified.service.ingestionPort | int | `8082` |  |
 | smithdb.unified.service.labels | object | `{}` |  |
 | smithdb.unified.service.port | int | `8080` |  |
-| topology | string | `"cluster"` | Service topology. `unified` merges services into fewer pods and is good for most installations. `cluster` runs each service in its own pod; use it only for installations with many deployments or frequent builds. Components can override this with their own `topology`. Today this controls `listener.topology`. Separate from `smithdb.topology`. |
 
 ## Configs
 
@@ -2589,10 +2588,10 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 ### Unified Listener
 
-Set `topology: unified` (chart-wide) or `listener.topology: unified` to run the
-listener's work on the queue pods instead of a separate listener pod. Size
-`queue.deployment.resources` for the extra load. The queue's service account gets
-the listener's RBAC. Switching modes restarts any in-progress builds.
+Set `listener.topology: unified` to run the listener's work on the queue pods
+instead of a separate listener pod. Size `queue.deployment.resources` for the
+extra load. The queue's service account gets the listener's RBAC. Switching
+modes restarts any in-progress builds.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -2676,7 +2675,7 @@ the listener's RBAC. Switching modes restarts any in-progress builds.
 | listener.serviceAccount.create | bool | `true` |  |
 | listener.serviceAccount.labels | object | `{}` |  |
 | listener.serviceAccount.name | string | `""` |  |
-| listener.topology | string | `""` | Overrides `topology` for the listener. `unified` runs the listener's work on the queue pods; `cluster` runs a separate listener pod. Empty follows `topology`. Only applies when config.deployment.enabled is true. |
+| listener.topology | string | `"cluster"` | `unified` runs the listener's work on the queue pods and is good for most installations. `cluster` runs a separate listener pod; use it only for installations with many deployments or frequent builds. Only applies when config.deployment.enabled is true. |
 
 ## Agent Gateway (Optional)
 

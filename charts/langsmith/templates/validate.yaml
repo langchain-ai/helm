@@ -54,11 +54,8 @@ AWS Marketplace Helm template verification).
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if not (has .Values.topology (list "cluster" "unified")) -}}
-{{- fail "topology must be one of: cluster, unified." -}}
-{{- end -}}
-{{- if not (has .Values.listener.topology (list "" "cluster" "unified")) -}}
-{{- fail "listener.topology must be empty or one of: cluster, unified." -}}
+{{- if not (has .Values.listener.topology (list "cluster" "unified")) -}}
+{{- fail "listener.topology must be one of: cluster, unified." -}}
 {{- end -}}
 {{- /* With a unified listener, host jobs call the Kubernetes API with the queue's ServiceAccount token. */ -}}
 {{- if and (include "langsmith.listenerEmbedded" .) (not .Values.queue.serviceAccount.automountServiceAccountToken) -}}

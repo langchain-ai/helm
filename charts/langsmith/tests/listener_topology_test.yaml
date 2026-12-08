@@ -212,21 +212,13 @@ tests:
 
   # --- Validation ---
 
-  - it: rejects an unknown chart topology
-    template: templates/validate.yaml
-    set:
-      topology: single
-    asserts:
-      - failedTemplate:
-          errorMessage: "topology must be one of: cluster, unified."
-
   - it: rejects an unknown listener topology
     template: templates/validate.yaml
     set:
       listener.topology: embedded
     asserts:
       - failedTemplate:
-          errorMessage: "listener.topology must be empty or one of: cluster, unified."
+          errorMessage: "listener.topology must be one of: cluster, unified."
 
   - it: rejects a unified listener without a queue service account token
     template: templates/validate.yaml
@@ -236,41 +228,3 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "A unified listener topology requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API."
-
-  # --- chart-wide topology and overrides ---
-
-  - it: chart-wide unified topology unifies the listener
-    templates:
-      - templates/listener/deployment.yaml
-    set:
-      topology: unified
-    asserts:
-      - hasDocuments:
-          count: 0
-
-  - it: chart-wide unified topology runs host jobs on the single queue worker
-    template: templates/config-map.yaml
-    set:
-      topology: unified
-    asserts:
-      - equal:
-          path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
-          value: "[]"
-
-  - it: listener cluster topology overrides a chart-wide unified topology
-    template: templates/listener/deployment.yaml
-    set:
-      topology: unified
-      listener.topology: cluster
-    asserts:
-      - hasDocuments:
-          count: 1
-
-  - it: listener unified topology overrides a chart-wide cluster topology
-    template: templates/listener/deployment.yaml
-    set:
-      topology: cluster
-      listener.topology: unified
-    asserts:
-      - hasDocuments:
-          count: 0
