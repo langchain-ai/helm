@@ -1,4 +1,4 @@
-{{- if and .Values.listener.autoscaling.hpa.enabled .Values.config.deployment.enabled }}
+{{- if and .Values.listener.autoscaling.hpa.enabled (include "langsmith.listenerStandalone" .) }}
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

@@ -1,62 +1,92 @@
-{{- if eq (include "langsmith.sandboxes.ownClusterEnabled" .) "true" }}
-{{- $sandboxHost := .Values.sandboxes.sandboxHost }}
+{{- /*
+langsmith.sandboxes.sandboxHostDeployment renders one host Deployment.
+  root     the chart context
+  pool     "" for the default host, else the pool name
+  host     the sandboxHost values the Deployment renders from (a pool's merged ones)
+  juicefs  the juicefs values block (a pool's own cacheDirs applied)
+*/ -}}
+{{- define "langsmith.sandboxes.sandboxHostDeployment" -}}
+{{- $root := .root }}
+{{- $pool := .pool }}
+{{- $sandboxHost := .host }}
 {{- $managedHostMountEnv := list
   (dict "name" "SANDBOX_HOST_JUICEFS_META_URL_FILE")
   (dict "name" "SANDBOX_HOST_JUICEFS_MOUNT_OPTIONS")
   (dict "name" "SANDBOX_HOST_JUICEFS_REDIS_IAM_AUTH_PROVIDER")
   (dict "name" "LANGSMITH_APP_VERSION")
+  (dict "name" "SANDBOX_HOST_POOL")
 -}}
-{{- if include "langsmith.sandboxes.serviceAuthPreviousSecretKey" . }}
+{{- if include "langsmith.sandboxes.serviceAuthPreviousSecretKey" $root }}
 {{- $managedHostMountEnv = append $managedHostMountEnv (dict "name" "SANDBOX_X_SERVICE_AUTH_JWT_SECRET_PREVIOUS") }}
 {{- end }}
 {{- /* commonEnv joins the check so an operator-supplied var that collides with a
 managed one fails at render rather than silently winning by list order. */}}
-{{- include "langsmith.detectDuplicates" (concat $managedHostMountEnv .Values.commonEnv $sandboxHost.deployment.extraEnv) }}
-{{- $name := printf "%s-%s" (include "langsmith.fullname" .) $sandboxHost.name }}
+{{- include "langsmith.detectDuplicates" (concat $managedHostMountEnv $root.Values.commonEnv $sandboxHost.deployment.extraEnv) }}
+{{- $component := printf "%s-%s" (include "langsmith.fullname" $root) $sandboxHost.name }}
+{{- $name := $component }}
+{{- /* A pool's pods keep the default's component label, which the host PDB
+selects, and add the pool label, which only their own Deployment selects. */}}
+{{- $poolLabels := dict "app.kubernetes.io/component" $component }}
+{{- $poolEnv := list }}
+{{- if $pool }}
+{{- $name = printf "%s-%s" $component $pool }}
+{{- $_ := set $poolLabels (include "langsmithSandbox.poolLabelKey" $root) $pool }}
+{{- $poolEnv = list (dict "name" "SANDBOX_HOST_POOL" "value" $pool) }}
+{{- end }}
 {{- /* Chart labels last so they win; the selector depends on them. */}}
 {{- $labels := mergeOverwrite (dict "app" $sandboxHost.name)
   (default dict $sandboxHost.deployment.labels)
-  (include "langsmith.labels" . | fromYaml)
-  (dict "app.kubernetes.io/component" $name) }}
-{{- $secretsName := include "langsmith.secretsName" . }}
-{{- $optional := .Values.config.disableSecretCreation }}
+  (include "langsmith.labels" $root | fromYaml)
+  $poolLabels }}
+{{- $secretsName := include "langsmith.secretsName" $root }}
+{{- $optional := $root.Values.config.disableSecretCreation }}
 {{- $previous := dict }}
-{{- with include "langsmith.sandboxes.serviceAuthPreviousSecretKey" . }}
+{{- with include "langsmith.sandboxes.serviceAuthPreviousSecretKey" $root }}
 {{- $previous = dict "secretName" $secretsName "key" . "optional" $optional }}
 {{- end }}
-{{- $podAnnotations := mergeOverwrite (include "langsmith.commonPodAnnotations" . | fromYaml)
-  (dict "checksum/juicefs-config" (include "langsmith.sandboxes.juicefsConfigSecretChecksum" .))
+{{- $podAnnotations := mergeOverwrite (include "langsmith.commonPodAnnotations" $root | fromYaml)
+  (dict "checksum/juicefs-config" (include "langsmith.sandboxes.juicefsConfigSecretChecksum" $root))
   (default dict $sandboxHost.deployment.podAnnotations) }}
 {{- include "langsmithSandbox.render.hostDeployment" (dict
   "name" $name
-  "namespace" (.Values.namespace | default .Release.Namespace)
+  "namespace" ($root.Values.namespace | default $root.Release.Namespace)
   "labels" $labels
   "podLabelsOmit" (list "helm.sh/chart" "app.kubernetes.io/version")
-  "annotations" (mergeOverwrite (include "langsmith.annotations" . | fromYaml) (default dict $sandboxHost.deployment.annotations))
-  "selectorLabels" (mergeOverwrite (include "langsmith.selectorLabels" . | fromYaml) (dict "app.kubernetes.io/component" $name))
+  "annotations" (mergeOverwrite (include "langsmith.annotations" $root | fromYaml) (default dict $sandboxHost.deployment.annotations))
+  "selectorLabels" (mergeOverwrite (include "langsmith.selectorLabels" $root | fromYaml) $poolLabels)
   "podAnnotations" $podAnnotations
-  "podSecurityContext" (include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" $sandboxHost.deployment.podSecurityContext))
-  "dnsConfig" (include "langsmith.dnsConfig" .)
-  "serviceAccountName" (include "langsmith.sandboxes.sandboxHostServiceAccountName" .)
-  "image" (include "langsmith.image" (dict "Values" .Values "Chart" .Chart "component" "sandboxHostImage"))
-  "pullPolicy" .Values.images.sandboxHostImage.pullPolicy
-  "pullSecrets" .Values.images.imagePullSecrets
-  "initContainers" (concat .Values.commonInitContainers $sandboxHost.deployment.initContainers)
+  "podSecurityContext" (include "langsmith.podSecurityContext" (dict "Values" $root.Values "componentSecurityContext" $sandboxHost.deployment.podSecurityContext))
+  "dnsConfig" (include "langsmith.dnsConfig" $root)
+  "serviceAccountName" (include "langsmith.sandboxes.sandboxHostServiceAccountName" $root)
+  "image" (include "langsmith.image" (dict "Values" $root.Values "Chart" $root.Chart "component" "sandboxHostImage"))
+  "pullPolicy" $root.Values.images.sandboxHostImage.pullPolicy
+  "pullSecrets" $root.Values.images.imagePullSecrets
+  "initContainers" (concat $root.Values.commonInitContainers $sandboxHost.deployment.initContainers)
   "env" (dict
-    "appVersion" (include "langsmith.sandboxes.hostImageTag" .)
-    "serviceAuth" (dict "secretName" $secretsName "key" (include "langsmith.sandboxes.serviceAuthSecretKey" .) "optional" $optional)
+    "appVersion" (include "langsmith.sandboxes.hostImageTag" $root)
+    "serviceAuth" (dict "secretName" $secretsName "key" (include "langsmith.sandboxes.serviceAuthSecretKey" $root) "optional" $optional)
     "previousServiceAuth" $previous
-    "sslCertFile" (and .Values.config.customCa.secretName .Values.config.customCa.secretKey)
+    "sslCertFile" (and $root.Values.config.customCa.secretName $root.Values.config.customCa.secretKey)
     "callbackJwk" (dict "secretName" $secretsName "key" "sandbox_callback_signing_jwk" "optional" true)
-    "oauthIssuer" (ternary (include "langsmith.oauthAsIssuer" .) "" (not (empty .Values.config.hostname)))
-    "egressProxy" (dict "secretName" $secretsName "key" "sandbox_egress_proxy_url" "noProxy" (((.Values.sandboxes.authProxy | default dict).httpProxy | default dict).noProxy))
-    "internalEndpoint" (include "langsmith.platformBackendEndpoint" .)
+    "oauthIssuer" (ternary (include "langsmith.oauthAsIssuer" $root) "" (not (empty $root.Values.config.hostname)))
+    "egressProxy" (dict "secretName" $secretsName "key" "sandbox_egress_proxy_url" "noProxy" ((($root.Values.sandboxes.authProxy | default dict).httpProxy | default dict).noProxy))
+    "internalEndpoint" (include "langsmith.platformBackendEndpoint" $root)
     "deploymentName" $name
-    "extra" (concat .Values.commonEnv $sandboxHost.deployment.extraEnv))
-  "extraVolumeMounts" (concat (include "langsmith.tlsVolumeMounts" . | fromYamlArray) .Values.commonVolumeMounts $sandboxHost.deployment.volumeMounts)
-  "extraVolumes" (concat (include "langsmith.tlsVolumes" . | fromYamlArray) .Values.commonVolumes $sandboxHost.deployment.volumes)
-  "juicefsConfigSecretName" (include "langsmith.sandboxes.juicefsConfigSecretName" .)
-  "proxyCaSecretName" (include "langsmith.sandboxes.proxyCaSecretName" .)
+    "extra" (concat $poolEnv $root.Values.commonEnv $sandboxHost.deployment.extraEnv))
+  "extraVolumeMounts" (concat (include "langsmith.tlsVolumeMounts" $root | fromYamlArray) $root.Values.commonVolumeMounts $sandboxHost.deployment.volumeMounts)
+  "extraVolumes" (concat (include "langsmith.tlsVolumes" $root | fromYamlArray) $root.Values.commonVolumes $sandboxHost.deployment.volumes)
+  "juicefsConfigSecretName" (include "langsmith.sandboxes.juicefsConfigSecretName" $root)
+  "proxyCaSecretName" (include "langsmith.sandboxes.proxyCaSecretName" $root)
   "sandboxHost" $sandboxHost
-  "juicefs" .Values.sandboxes.juicefs) }}
+  "juicefs" .juicefs) }}
+{{- end -}}
+
+{{- if eq (include "langsmith.sandboxes.ownClusterEnabled" .) "true" }}
+{{- include "langsmith.sandboxes.sandboxHostDeployment" (dict "root" . "pool" "" "host" .Values.sandboxes.sandboxHost "juicefs" .Values.sandboxes.juicefs) }}
+{{- range $pool := include "langsmithSandbox.enabledPools" (dict "pools" $.Values.sandboxes.sandboxHost.pools) | fromJsonArray }}
+{{- $out := dict }}
+{{- $_ := include "langsmithSandbox.poolHost" (dict "sandboxHost" $.Values.sandboxes.sandboxHost "juicefs" $.Values.sandboxes.juicefs "pool" $pool "out" $out) }}
+---
+{{ include "langsmith.sandboxes.sandboxHostDeployment" (dict "root" $ "pool" $pool "host" $out.sandboxHost "juicefs" $out.juicefs) }}
+{{- end }}
 {{- end }}

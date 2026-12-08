@@ -19,6 +19,13 @@
 - name: SMITHDB_METRICS_ENDPOINTS
   value: {{ include "langsmith.smithdb.metricsEndpoints" . | quote }}
 {{- end }}
+{{- if include "langsmith.listenerEmbedded" . }}
+{{- /* Host jobs (deploy_image, create_db_instance) read these. They match listenerEnvVars. */}}
+- name: HOSTED_K8S_BASE_PATH
+  value: {{ default .Values.config.basePath .Values.config.deployment.basePath | quote }}
+- name: HOSTED_K8S_CLUSTER_DOMAIN
+  value: {{ .Values.clusterDomain | quote }}
+{{- end }}
 {{- if and (or .Values.config.agentBuilder.enabled .Values.fleet.enabled) .Values.fleetTriggerServer.enabled .Values.config.hostname }}
 - name: TRIGGER_SERVER_PUBLIC_URL
   value: {{ include "langsmith.triggerServerPublicUrl" . | quote }}
