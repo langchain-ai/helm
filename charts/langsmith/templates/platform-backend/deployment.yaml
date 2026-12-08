@@ -54,6 +54,10 @@
 - name: SANDBOX_K8S_CLUSTER_NAME
   value: {{ . | quote }}
 {{- end }}
+{{- with .Values.sandboxes.guestArchitecture }}
+- name: SANDBOX_GUEST_ARCHITECTURE
+  value: {{ . | quote }}
+{{- end }}
 {{- if .Values.sandboxes.serviceUrlBaseUrl }}
 {{- /* Keyed by the name the runtime resolves and stores on each sandbox. */}}
 - name: SANDBOX_SERVICE_URLS
