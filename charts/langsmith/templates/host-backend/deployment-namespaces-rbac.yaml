@@ -5,7 +5,7 @@
 {{- /* The ClusterRole is cluster-scoped, so the release namespace keeps installs that share a cluster apart. */}}
 {{- $role := printf "%s-%s-deployment-namespaces" (include "langsmith.fullname" .) $releaseNamespace }}
 ---
-# Access host-backend and the listener need to deploy, monitor and delete deployments in a selected namespace.
+# Access host-backend and the listener (or the queue, when the listener is embedded) need to deploy, monitor and delete deployments in a selected namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -58,7 +58,7 @@ subjects:
     name: {{ include "hostBackend.serviceAccountName" $ }}
     namespace: {{ $releaseNamespace }}
   - kind: ServiceAccount
-    name: {{ include "listener.serviceAccountName" $ }}
+    name: {{ include "langsmith.hostWorkerServiceAccountName" $ }}
     namespace: {{ $releaseNamespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io

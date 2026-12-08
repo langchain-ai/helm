@@ -148,7 +148,8 @@ data:
   {{- end }}
   {{- end }}
   FF_RUN_STATS_GROUP_BY_ENABLED_ALL: "true"
-  SEPARATE_QUEUES_WITH_SINGLE_WORKER: '["host"]'
+  {{- /* An embedded listener runs host jobs and crons on the single queue worker. */}}
+  SEPARATE_QUEUES_WITH_SINGLE_WORKER: {{ ternary "[]" "[\"host\"]" (eq (include "langsmith.listenerEmbedded" .) "true") | squote }}
   {{- if .Values.config.observability.tracing.enabled }}
   OTEL_TRACING_ENABLED: "{{ .Values.config.observability.tracing.enabled }}"
   OTLP_ENDPOINT: "{{ .Values.config.observability.tracing.endpoint }}"
