@@ -4,6 +4,10 @@ LangSmith sandbox runtime installed in namespace {{ include "langsmithSandbox.na
 Run exactly one langsmith-sandbox release per LangSmith install, and only while the langsmith release sets sandboxes.external.enabled=true. LangSmith accepts host reports from one runtime at a time and refuses any other: a refused runtime's hosts never join, and its elected sandbox-host pod turns not ready.
 
 This release runs sandbox-host {{ include "langsmithSandbox.imageTag" . }}. Keep it on the same LangSmith release as the langsmith chart: upgrade langsmith first, then this release within days, using the newest langsmith-sandbox chart whose appVersion matches the langsmith chart's.
+{{- with include "langsmithSandbox.enabledPools" (dict "pools" .Values.sandboxHost.pools) | fromJsonArray }}
+
+Host pools enabled: {{ join ", " . }}. Set sandboxes.guestArchitecture in the langsmith release to the CPU architecture of the default sandbox-host nodes (amd64 or arm64), so sandboxes that name no architecture keep running there.
+{{- end }}
 {{- if .Values.sandboxHost.ingress.enabled }}
 
 Set sandboxes.external.hostIngressEndpoint in the langsmith chart to {{ if .Values.sandboxHost.ingress.tls }}https{{ else }}http{{ end }}://{{ .Values.sandboxHost.ingress.hostname }}.

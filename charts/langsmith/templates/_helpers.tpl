@@ -274,6 +274,10 @@ Allowed long-lived days as JSON. Fails at render time on values the backend refu
 Template containing common environment variables that are used by several services.
 */}}
 {{- define "langsmith.commonEnv" -}}
+{{- with .Values.config.installationName }}
+- name: LANGSMITH_INSTALLATION_NAME
+  value: {{ . | quote }}
+{{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_BACKEND_SERVICE_URL
   value: "{{ include "langsmith.fullname" . }}-trajectory-backend:8086"
@@ -577,8 +581,9 @@ Template containing common environment variables that are used by several servic
       key: langsmith_license_key
       optional: {{ .Values.config.disableSecretCreation }}
 {{- if .Values.config.deployment.enabled }}
+{{- /* The single queue worker only reads SINGLE_WORKER_QUEUE ("default"), so a unified listener needs host jobs enqueued there. */}}
 - name: HOST_QUEUE
-  value: "host"
+  value: {{ ternary "default" "host" (eq (include "langsmith.listenerEmbedded" .) "true") | quote }}
 - name: HOST_WORKER_RECONCILIATION_CRON_ENABLED
   value: "true"
 - name: HOSTED_K8S_ROOT_DOMAIN
@@ -1035,14 +1040,19 @@ Args: root, prefix, fields (dict of source suffix to SmithDB field).
 {{- end }}
 
 {{/*
-S3 env for the SmithDB migration's BYOC destination store.
+Env for the SmithDB migration's BYOC destination store: S3 on aws, GCS on gcp. GCS uses the pod's Google
+identity, so only the bucket carries over.
 Args: root, prefix (for example SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE).
 */}}
 {{- define "langsmith.smithdb.migration.byocObjectStoreEnv" -}}
+{{- $store := ternary "gcs" "s3" (eq .root.Values.smithdb.migration.byocDestination.cloud "gcp") -}}
 {{- $fields := dict "BUCKET" "S3__BUCKET" "REGION" "S3__REGION" "ENDPOINT" "S3__ENDPOINT" "ROLE_ARN" "S3__ROLE_ARN" -}}
+{{- if eq $store "gcs" -}}
+{{- $fields = dict "BUCKET" "GCS__BUCKET" -}}
+{{- end -}}
 {{- $envVars := list
-  (dict "name" (printf "%s__TYPE" .prefix) "value" "s3")
-  (dict "name" (printf "%s__S3__ROOT_FOLDER" .prefix) "value" "smithdb")
+  (dict "name" (printf "%s__TYPE" .prefix) "value" $store)
+  (dict "name" (printf "%s__%s__ROOT_FOLDER" .prefix (upper $store)) "value" "smithdb")
 -}}
 {{- $mapped := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" .root "prefix" .prefix "fields" $fields) | fromYamlArray -}}
 {{- toYaml (concat $envVars $mapped) -}}
@@ -1063,6 +1073,19 @@ destination. Only the migration Job uses it, so other SmithDB workloads keep thi
 {{- end -}}
 {{- end -}}
 {{- $objectStoreEnv := include "langsmith.smithdb.migration.byocObjectStoreEnv" (dict "root" $root "prefix" (printf "%s__OBJECT_STORE" $prefix)) | fromYamlArray -}}
+{{- if eq $root.Values.smithdb.migration.byocDestination.cloud "gcp" -}}
+{{- /* The proxy logs in with the pod's IAM token and encrypts the hop to Cloud SQL, so SmithDB sends no password over the loopback. */ -}}
+{{- $metastoreEnv := list
+  (dict "name" (printf "%s__METASTORE__TYPE" $prefix) "value" "postgres")
+  (dict "name" (printf "%s__METASTORE__DEFAULT_URI" $prefix) "value" "gs://")
+  (dict "name" (printf "%s__METASTORE__HOST" $prefix) "value" "127.0.0.1")
+  (dict "name" (printf "%s__METASTORE__PORT" $prefix) "value" (include "langsmith.smithdb.migration.cloudSqlProxyPort" .))
+  (dict "name" (printf "%s__METASTORE__DATABASE" $prefix) "value" (toString $metastore.database))
+  (dict "name" (printf "%s__METASTORE__USERNAME" $prefix) "value" (toString $metastore.username))
+  (dict "name" (printf "%s__METASTORE__USE_SSL" $prefix) "value" "false")
+-}}
+{{- toYaml (concat $envVars $objectStoreEnv $metastoreEnv) }}
+{{- else -}}
 {{- $metastoreEnv := list
   (dict "name" (printf "%s__METASTORE__TYPE" $prefix) "value" "postgres")
   (dict "name" (printf "%s__METASTORE__DEFAULT_URI" $prefix) "value" "s3://")
@@ -1076,6 +1099,61 @@ destination. Only the migration Job uses it, so other SmithDB workloads keep thi
 {{- $overrideFields := dict "REGION" "REGION" "ROLE_ARN" "ROLE_ARN" -}}
 {{- $overrideEnv := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" $root "prefix" (printf "%s__METASTORE__AWS_CREDENTIAL_OVERRIDES" $prefix) "fields" $overrideFields) | fromYamlArray -}}
 {{- toYaml (concat $envVars $objectStoreEnv $metastoreEnv $overrideEnv) }}
+{{- end -}}
+{{- end }}
+
+{{/*
+Loopback port of the BYOC migration's Cloud SQL Auth Proxy. It and the proxy's health port avoid 5432 and 9801,
+which a SmithDB init container that proxies this installation's own Cloud SQL may already hold.
+*/}}
+{{- define "langsmith.smithdb.migration.cloudSqlProxyPort" -}}15432{{- end }}
+
+{{/*
+Cloud SQL Auth Proxy for a gcp BYOC destination, as a native sidecar: it starts before the migration and
+stops after it, so the Job completes. It reaches the metastore over Private Service Connect and logs in
+as the pod's Google service account (--auto-iam-authn).
+*/}}
+{{- define "langsmith.smithdb.migration.cloudSqlProxy" -}}
+{{- $healthPort := 19801 -}}
+name: byoc-cloud-sql-proxy
+image: {{ include "langsmith.image" (dict "Values" .Values "Chart" .Chart "component" "cloudSqlProxyImage") | quote }}
+imagePullPolicy: {{ .Values.images.cloudSqlProxyImage.pullPolicy }}
+restartPolicy: Always
+args:
+  - "--psc"
+  - "--auto-iam-authn"
+  - "--address=127.0.0.1"
+  - "--port={{ include "langsmith.smithdb.migration.cloudSqlProxyPort" . }}"
+  - "--health-check"
+  - "--http-address=0.0.0.0"
+  - "--http-port={{ $healthPort }}"
+  - "--exit-zero-on-sigterm"
+  - "--structured-logs"
+  - {{ .Values.smithdb.migration.byocDestination.metastore.instanceConnectionName | quote }}
+startupProbe:
+  httpGet:
+    path: /startup
+    port: {{ $healthPort }}
+  periodSeconds: 1
+  failureThreshold: 60
+livenessProbe:
+  httpGet:
+    path: /liveness
+    port: {{ $healthPort }}
+  periodSeconds: 10
+  failureThreshold: 3
+securityContext:
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
 {{- end }}
 
 {{/*
@@ -1348,6 +1426,37 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.listener.name) .Values.listener.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.listener.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when the queue workers run the listener's host jobs and crons (unified
+topology), so no listener Deployment renders. Only applies to deployments.
+*/}}
+{{- define "langsmith.listenerEmbedded" -}}
+{{- if and .Values.config.deployment.enabled (eq .Values.listener.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when a separate listener Deployment runs (cluster topology).
+*/}}
+{{- define "langsmith.listenerStandalone" -}}
+{{- if and .Values.config.deployment.enabled (ne .Values.listener.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+The ServiceAccount that runs host jobs: the queue's with a unified listener
+topology, else the listener's. It gets the listener's deployment RBAC.
+*/}}
+{{- define "langsmith.hostWorkerServiceAccountName" -}}
+{{- if include "langsmith.listenerEmbedded" . -}}
+{{ include "queue.serviceAccountName" . }}
+{{- else -}}
+{{ include "listener.serviceAccountName" . }}
 {{- end -}}
 {{- end -}}
 

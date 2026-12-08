@@ -1,0 +1,69 @@
+suite: installation name
+set:
+  config.existingSecretName: langsmith-secrets
+  config.oauth.enabled: true
+  config.authType: oauth
+tests:
+  - it: passes the name to services as LANGSMITH_INSTALLATION_NAME
+    template: backend/deployment.yaml
+    set:
+      config.installationName: prod
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LANGSMITH_INSTALLATION_NAME
+            value: prod
+
+  - it: sets no LANGSMITH_INSTALLATION_NAME without a name
+    template: platform-backend/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LANGSMITH_INSTALLATION_NAME
+          any: true
+
+  - it: accepts a lowercase name with hyphens
+    template: validate.yaml
+    set:
+      config.installationName: eu-prod-2
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts a name given as a number
+    template: validate.yaml
+    set:
+      config.installationName: 2024
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: rejects a name with uppercase letters
+    template: validate.yaml
+    set:
+      config.installationName: Prod
+    asserts:
+      - failedTemplate:
+          errorMessage: 'config.installationName must be lowercase letters, digits and hyphens, start and end with a letter or digit, and be at most 63 characters, got "Prod"'
+
+  - it: rejects a name ending in a hyphen
+    template: validate.yaml
+    set:
+      config.installationName: prod-
+    asserts:
+      - failedTemplate:
+          errorMessage: 'config.installationName must be lowercase letters, digits and hyphens, start and end with a letter or digit, and be at most 63 characters, got "prod-"'
+
+  - it: asks for a name in the notes when none is set
+    template: NOTES.txt
+    asserts:
+      - matchRegexRaw:
+          pattern: Set config.installationName
+
+  - it: does not ask for a name in the notes when one is set
+    template: NOTES.txt
+    set:
+      config.installationName: prod
+    asserts:
+      - notMatchRegexRaw:
+          pattern: Set config.installationName

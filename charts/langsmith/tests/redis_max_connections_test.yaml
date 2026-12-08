@@ -39,6 +39,7 @@ tests:
     template: listener/deployment.yaml
     set:
       config.deployment.enabled: true
+      listener.topology: cluster
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -50,6 +51,7 @@ tests:
     template: listener/deployment.yaml
     set:
       config.deployment.enabled: true
+      listener.topology: cluster
       listener.deployment.redisMaxConnections: 50
     asserts:
       - contains:

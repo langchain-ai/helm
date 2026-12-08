@@ -53,7 +53,7 @@ Things worth planning for before you enable it:
 
 **LangSmith Intelligence.** `engine.intelligenceBaseUrl` defaults to `https://beacon.langchain.com/intelligence`, where Engine reports usage on your own model providers, authenticated with your license key. To also let Engine run on LangSmith Intelligence's models, set it to `https://beacon.aws.langchain.com/intelligence` and select LangSmith Intelligence under **Settings > Engine > Model providers**. Air-gapped installs with an offline license set it to `""`; Engine then runs only on your own model providers, and its usage goes out through **Settings > Usage export**.
 
-**Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox images are published for `linux/amd64` only. A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
+**Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox hosts run on `linux/amd64` or `linux/arm64` nodes; to run both, see [Sandbox host pools](#sandbox-host-pools). A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
@@ -66,6 +66,31 @@ For tabbed Datadog and Grafana dashboards and component collection examples, see
 When `sandboxes.enabled=true`, configure limits under `sandboxes.quotas`: `maxSandboxes` (default 1000), `maxCpuCores` (200), and `maxMemoryGb` (400 GiB). These limits do not provision cluster capacity.
 
 **Compatibility:** Configured sandbox quotas now apply to authenticated requests. Review existing Helm and organization-level quota overrides before upgrading.
+
+## Sandbox host pools
+
+`sandboxes.sandboxHost` runs one host Deployment, the default pool. Add a pool under `sandboxes.sandboxHost.pools` for each other kind of sandbox node: arm64 nodes beside amd64 ones, or a newer CPU generation beside the current one. An all-arm64 cluster needs no pool: put the default hosts on arm64 nodes with `sandboxes.sandboxHost.deployment.nodeSelector` and set `sandboxes.guestArchitecture: arm64`. This keeps amd64 hosts as the default pool and adds an arm64 pool and a pool for a newer amd64 generation:
+
+```yaml
+sandboxes:
+  guestArchitecture: amd64
+  sandboxHost:
+    deployment:
+      nodeSelector:
+        sandbox.langsmith.com/host: "true"
+        kubernetes.io/arch: amd64
+    pools:
+      arm64:
+        enabled: true
+        deployment:
+          nodeSelector:
+            sandbox.langsmith.com/host: "true"
+            kubernetes.io/arch: arm64
+      amd64-next:
+        enabled: true
+```
+
+Give each pool nodes that no other pool's node selector, the default's included, matches: `amd64-next` takes its default node selector, `sandbox.langsmith.com/host-pool: amd64-next`, so its nodes carry that label and not `sandbox.langsmith.com/host=true`. Saved memory resumes only on a host with the same CPU model, so a sandbox stopped on one generation resumes on a ready host of it, or boots from its disks when none is ready. `sandboxes.guestArchitecture` names the default pool's architecture, and is required once a pool is enabled: sandboxes that name no architecture, and snapshot builds, run on hosts of it. A pool inherits the default's `deployment` and `autoscaling` settings and overrides what it sets (maps merge key by key; lists and scalars, including `nodeSelector`, replace), takes its own `cacheDirs` for the JuiceFS cache, and runs as `<release-fullname>-<sandboxHost.name>-<pool>`. `sandboxes.sandboxHost.pdb` covers every pool with one budget. Mirror the sandbox-host image with every platform (`crane copy --all-platforms`), enable a pool only after every existing host runs a release that supports pools, and never delete a pool's Deployment with `--cascade=orphan`, which lets the default Deployment adopt its ReplicaSet. The `langsmith-sandbox` chart takes the same settings under `sandboxHost.pools` for a separate sandbox cluster.
 
 ## SmithDB resource tiers
 
@@ -263,6 +288,33 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 {{- end }}
 
 ## Listener (Optional)
+
+### Unified Listener
+
+By default (`listener.topology: unified`), the queue pods run the listener's
+work and no listener pod runs. Size `queue.deployment.resources` for the extra
+load. The queue's service account gets the listener's RBAC. Set
+`listener.topology: cluster` for a separate listener pod on installations with
+many deployments or frequent builds. Switching modes restarts any in-progress
+builds.
+
+With `unified`, the chart fails if these listener values are set. Move each one to
+the queue pod:
+
+| Listener value | Queue value |
+|---|---|
+| `listener.deployment.extraEnv` | `queue.deployment.extraEnv` |
+| `listener.deployment.volumes` | `queue.deployment.volumes` |
+| `listener.deployment.volumeMounts` | `queue.deployment.volumeMounts` |
+| `listener.deployment.labels`, `.annotations` | `queue.deployment.labels`, `.annotations` |
+| `listener.deployment.sidecars`, `.initContainers` | `queue.deployment.sidecars`, `.initContainers` |
+| `listener.deployment.extraContainerConfig` | `queue.deployment.extraContainerConfig` |
+| `listener.serviceAccount.create`, `.name`, `.annotations` | `queue.serviceAccount.create`, `.name`, `.annotations` |
+| `listener.rbac.create: false` | Bind your RBAC to the queue ServiceAccount |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: the queue's own values apply. On AWS without IRSA, check that the queue
+runs on nodes whose IAM role allows builds.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
