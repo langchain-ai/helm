@@ -3225,7 +3225,7 @@ hostBackend:
 listener:
   name: "listener"
   # -- `unified` runs the listener's work on the queue pods and is good for most installations. `cluster` runs a separate listener pod; use it only for installations with many deployments or frequent builds. Only applies when config.deployment.enabled is true.
-  topology: cluster
+  topology: unified
   containerPort: 8080
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/
   rollout:

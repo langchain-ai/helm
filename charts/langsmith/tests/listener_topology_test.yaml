@@ -6,22 +6,28 @@ set:
   config.skipValidation: true
   config.deployment.enabled: true
 tests:
-  # --- cluster (default) ---
+  # --- cluster ---
 
   - it: cluster topology renders the listener deployment
     template: templates/listener/deployment.yaml
+    set:
+      listener.topology: cluster
     asserts:
       - hasDocuments:
           count: 1
 
   - it: cluster topology renders the listener service account
     template: templates/listener/service-account.yaml
+    set:
+      listener.topology: cluster
     asserts:
       - hasDocuments:
           count: 1
 
   - it: cluster topology keeps host jobs on a separate queue
     template: templates/config-map.yaml
+    set:
+      listener.topology: cluster
     asserts:
       - equal:
           path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
@@ -29,6 +35,8 @@ tests:
 
   - it: cluster topology enqueues host jobs on the host queue
     template: templates/queue/deployment.yaml
+    set:
+      listener.topology: cluster
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -43,6 +51,8 @@ tests:
 
   - it: cluster topology binds the listener role to the listener service account
     template: templates/listener/rbac.yaml
+    set:
+      listener.topology: cluster
     documentIndex: 1
     asserts:
       - isKind:
@@ -51,7 +61,14 @@ tests:
           path: subjects[0].name
           value: RELEASE-NAME-langsmith-listener
 
-  # --- unified ---
+  # --- unified (default) ---
+
+  - it: defaults to the unified topology
+    template: templates/listener/deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
 
   - it: unified topology omits the listener deployment
     template: templates/listener/deployment.yaml
