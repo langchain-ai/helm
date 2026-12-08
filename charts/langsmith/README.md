@@ -2742,7 +2742,7 @@ restarts the affected workloads and may interrupt in-flight model streams.
 | agentGateway.deployment.tolerations | list | `[]` |  |
 | agentGateway.deployment.volumeMounts | list | `[]` |  |
 | agentGateway.deployment.volumes | list | `[]` |  |
-| agentGateway.embedded | bool | `false` |  |
+| agentGateway.embedded | bool | `false` | Serve the gateway from platform-backend at /gateway instead of its own deployment. platform-backend then also takes agentGateway.deployment.extraEnv, volumes and volumeMounts; agentGateway.serviceAccount must be empty, and size platformBackend.deployment.resources for gateway traffic. |
 | agentGateway.enabled | bool | `false` |  |
 | agentGateway.name | string | `"agent-gateway"` |  |
 | agentGateway.service.annotations | object | `{}` |  |

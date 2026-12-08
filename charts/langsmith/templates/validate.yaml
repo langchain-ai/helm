@@ -57,6 +57,9 @@ AWS Marketplace Helm template verification).
 {{- if not (kindIs "bool" .Values.agentGateway.embedded) -}}
 {{- fail "agentGateway.embedded must be a boolean." -}}
 {{- end -}}
+{{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded (or .Values.agentGateway.serviceAccount.annotations .Values.agentGateway.serviceAccount.name) -}}
+{{- fail "agentGateway.serviceAccount is not used when agentGateway.embedded is true: the gateway runs as platform-backend. Set the annotations or name on platformBackend.serviceAccount instead." -}}
+{{- end -}}
 {{- /* The proxy URL is stored in a plaintext ConfigMap, so refuse credentials even when optional validation is skipped. */ -}}
 {{- if contains "@" ((.Values.fleet.egressProxy | default dict).url | default "") -}}
 {{- fail "fleet.egressProxy.url must not contain credentials: it is stored in a ConfigMap. For a proxy that needs a password, leave it empty and set HTTPS_PROXY and NO_PROXY from a Secret in each Fleet deployment's extraEnv." -}}

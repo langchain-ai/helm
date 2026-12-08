@@ -94,9 +94,15 @@
 {{- end }}
 {{- end -}}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "platformBackendEnvVars" . | fromYamlArray) .Values.platformBackend.deployment.extraEnv -}}
-{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.platformBackend.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.platformBackend.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
+{{- /* An embedded gateway runs in this pod, so it takes the gateway's own extras too. */ -}}
+{{- if and .Values.agentGateway.enabled .Values.agentGateway.embedded -}}
+{{- $envVars = concat $envVars .Values.agentGateway.deployment.extraEnv -}}
+{{- $volumes = concat $volumes .Values.agentGateway.deployment.volumes -}}
+{{- $volumeMounts = concat $volumeMounts .Values.agentGateway.deployment.volumeMounts -}}
+{{- end -}}
+{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $readinessProbe := .Values.platformBackend.deployment.readinessProbe }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 {{- /* Embedded gRPC readiness is part of the shared process's HTTP /ready endpoint. */}}

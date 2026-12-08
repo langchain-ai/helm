@@ -278,3 +278,65 @@ tests:
     asserts:
       - notExists:
           path: data.DEFAULT_ORG_FEATURE_GATEWAY_PII_REDACTION_ENABLED
+
+  - it: embedded mode gives platform-backend the gateway's extra env and volumes
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
+      agentGateway.deployment.volumes:
+        - name: gateway-ca
+          emptyDir: {}
+      agentGateway.deployment.volumeMounts:
+        - name: gateway-ca
+          mountPath: /etc/gateway-ca
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GATEWAY_EXTRA
+            value: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: gateway-ca
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: gateway-ca
+            mountPath: /etc/gateway-ca
+
+  - it: standalone mode keeps the gateway's extra env off platform-backend
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: false
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GATEWAY_EXTRA
+            value: "1"
+
+  - it: embedded mode rejects gateway service account settings
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.embedded: true
+      agentGateway.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/gateway
+    asserts:
+      - failedTemplate:
+          errorMessage: "agentGateway.serviceAccount is not used when agentGateway.embedded is true: the gateway runs as platform-backend. Set the annotations or name on platformBackend.serviceAccount instead."
