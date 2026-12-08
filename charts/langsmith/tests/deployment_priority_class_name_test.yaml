@@ -125,6 +125,7 @@ tests:
     template: listener/deployment.yaml
     set:
       config.deployment.enabled: true
+      listener.topology: cluster
       listener.deployment.priorityClassName: workload-priority
     asserts:
       - equal:

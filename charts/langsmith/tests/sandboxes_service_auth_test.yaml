@@ -63,6 +63,55 @@ tests:
                 key: sandbox_service_auth_secret_previous
                 optional: false
 
+  - it: should read the sandbox-host keys from its own Secret
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.serviceAuth.secretKey: sandbox_service_auth_secret
+      sandboxes.serviceAuth.previousSecretKey: sandbox_service_auth_secret_previous
+      sandboxes.sandboxHost.existingSecretName: langsmith-sandbox-host
+    template: sandboxes/sandbox-host-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_X_SERVICE_AUTH_JWT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: langsmith-sandbox-host
+                key: sandbox_service_auth_secret
+                optional: false
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_X_SERVICE_AUTH_JWT_SECRET_PREVIOUS
+            valueFrom:
+              secretKeyRef:
+                name: langsmith-sandbox-host
+                key: sandbox_service_auth_secret_previous
+                optional: false
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].env[?(@.valueFrom.secretKeyRef)].valueFrom.secretKeyRef.name
+          pattern: ^langsmith-secrets$
+
+  - it: should keep the control plane on the release Secret when sandbox-host has its own
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.serviceAuth.secretKey: sandbox_service_auth_secret
+      sandboxes.sandboxHost.existingSecretName: langsmith-sandbox-host
+    template: platform-backend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_X_SERVICE_AUTH_JWT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: langsmith-secrets
+                key: sandbox_service_auth_secret
+                optional: false
+
   # ingest-queue only signs, so it never needs the previous secret.
   - it: should not give ingest-queue the previous secret
     values:
