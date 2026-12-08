@@ -10,6 +10,8 @@ tests:
 
   - it: cluster topology renders the host-backend deployment
     template: templates/host-backend/deployment.yaml
+    set:
+      hostBackend.topology: cluster
     asserts:
       - hasDocuments:
           count: 1
@@ -21,6 +23,8 @@ tests:
 
   - it: cluster topology serves the host API from host-backend pods
     template: templates/host-backend/service.yaml
+    set:
+      hostBackend.topology: cluster
     asserts:
       - equal:
           path: spec.selector["app.kubernetes.io/component"]
@@ -31,6 +35,8 @@ tests:
 
   - it: cluster topology points callers at the host-backend root
     template: templates/config-map.yaml
+    set:
+      hostBackend.topology: cluster
     asserts:
       - equal:
           path: data.HOST_BACKEND_ENDPOINT
@@ -38,6 +44,8 @@ tests:
 
   - it: cluster topology keeps the backend on its own app
     template: templates/backend/deployment.yaml
+    set:
+      hostBackend.topology: cluster
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
@@ -47,6 +55,8 @@ tests:
 
   - it: cluster topology binds the host-backend role to the host-backend service account
     template: templates/host-backend/rbac.yaml
+    set:
+      hostBackend.topology: cluster
     documentIndex: 1
     asserts:
       - isKind:
@@ -55,7 +65,14 @@ tests:
           path: subjects[0].name
           value: RELEASE-NAME-langsmith-host-backend
 
-  # --- Embedded ---
+  # --- Unified ---
+
+  - it: defaults to unified topology
+    template: templates/host-backend/deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
 
   - it: unified topology omits the host-backend workload
     templates:

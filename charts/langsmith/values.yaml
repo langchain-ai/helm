@@ -3114,8 +3114,8 @@ frontend:
 hostBackend:
   enabled: false
   name: "host-backend"
-  # -- `cluster` runs a separate host-backend pod. `unified` serves the host-backend API from the backend pods at /host, which saves a pod on small installations; the backend pods then also get host-backend's Kubernetes permissions, so size backend.deployment.resources for both. Requires a backend image that includes the combined app. Only applies when config.deployment.enabled or hostBackend.enabled is true.
-  topology: cluster
+  # -- `unified` serves the host-backend API from the backend pods at /host and is good for most installations; the backend pods then also get host-backend's Kubernetes permissions, so size backend.deployment.resources for both. `cluster` runs a separate host-backend pod; use it for installations with heavy deployment traffic. Only applies when config.deployment.enabled or hostBackend.enabled is true.
+  topology: unified
   containerPort: 1985
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/
   rollout:

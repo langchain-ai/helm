@@ -271,11 +271,11 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 ### Unified Host Backend
 
-By default (`hostBackend.topology: cluster`), a separate host-backend pod serves
-the deployments API. Set `hostBackend.topology: unified` on small installations
-to serve it from the backend pods at `/host` instead, with no host-backend pod.
-This needs a backend image that includes the combined app. The `host-backend`
+By default (`hostBackend.topology: unified`), the backend pods serve the
+deployments API at `/host` and no host-backend pod runs. The `host-backend`
 Service and the public `/api-host` path stay the same, so callers do not change.
+Set `hostBackend.topology: cluster` for a separate host-backend pod on
+installations with heavy deployment traffic.
 
 With `unified`, the backend pods share their resources with the deployments API,
 so size `backend.deployment.resources` for both. The backend's service account

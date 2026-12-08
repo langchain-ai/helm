@@ -1,4 +1,7 @@
 suite: Deployment priorityClassName rendering
+# These tests cover the separate host-backend pod.
+set:
+  hostBackend.topology: cluster
 templates:
   - config-map.yaml
   - secrets.yaml

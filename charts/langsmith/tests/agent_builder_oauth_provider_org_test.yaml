@@ -1,4 +1,7 @@
 suite: agent builder oauth provider org env
+# These tests cover the separate host-backend pod.
+set:
+  hostBackend.topology: cluster
 templates:
   - templates/backend/deployment.yaml
   - templates/host-backend/deployment.yaml

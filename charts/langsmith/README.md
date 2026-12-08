@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.24](https://img.shields.io/badge/Version-0.19.0--rc.24-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.7rc1](https://img.shields.io/badge/AppVersion-0.19.7rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.25](https://img.shields.io/badge/Version-0.19.0--rc.25-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.7rc1](https://img.shields.io/badge/AppVersion-0.19.7rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -2431,11 +2431,11 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 ### Unified Host Backend
 
-By default (`hostBackend.topology: cluster`), a separate host-backend pod serves
-the deployments API. Set `hostBackend.topology: unified` on small installations
-to serve it from the backend pods at `/host` instead, with no host-backend pod.
-This needs a backend image that includes the combined app. The `host-backend`
+By default (`hostBackend.topology: unified`), the backend pods serve the
+deployments API at `/host` and no host-backend pod runs. The `host-backend`
 Service and the public `/api-host` path stay the same, so callers do not change.
+Set `hostBackend.topology: cluster` for a separate host-backend pod on
+installations with heavy deployment traffic.
 
 With `unified`, the backend pods share their resources with the deployments API,
 so size `backend.deployment.resources` for both. The backend's service account
@@ -2543,7 +2543,7 @@ command does not start the combined app. Sizing and placement values (`resources
 | hostBackend.serviceAccount.create | bool | `true` |  |
 | hostBackend.serviceAccount.labels | object | `{}` |  |
 | hostBackend.serviceAccount.name | string | `""` |  |
-| hostBackend.topology | string | `"cluster"` | `cluster` runs a separate host-backend pod. `unified` serves the host-backend API from the backend pods at /host, which saves a pod on small installations; the backend pods then also get host-backend's Kubernetes permissions, so size backend.deployment.resources for both. Requires a backend image that includes the combined app. Only applies when config.deployment.enabled or hostBackend.enabled is true. |
+| hostBackend.topology | string | `"unified"` | `unified` serves the host-backend API from the backend pods at /host and is good for most installations; the backend pods then also get host-backend's Kubernetes permissions, so size backend.deployment.resources for both. `cluster` runs a separate host-backend pod; use it for installations with heavy deployment traffic. Only applies when config.deployment.enabled or hostBackend.enabled is true. |
 
 ## Frontend
 
