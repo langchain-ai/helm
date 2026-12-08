@@ -51,6 +51,8 @@ tests:
 
   - it: gives the deployment listener the public API base for managed deployments
     template: listener/deployment.yaml
+    set:
+      listener.topology: cluster
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -294,6 +296,7 @@ tests:
   - it: preserves operator URL overrides on the deployment listener
     template: listener/deployment.yaml
     set:
+      listener.topology: cluster
       listener.deployment.extraEnv:
         - name: TRIGGER_SERVER_PUBLIC_URL
           value: https://trigger.example.com/v1
