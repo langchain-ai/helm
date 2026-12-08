@@ -1,0 +1,46 @@
+suite: Operator SecurityPolicy RBAC
+templates:
+  - operator/rbac.yaml
+set:
+  config.deployment.enabled: true
+tests:
+  - it: grants SecurityPolicy access to the Gateway API operator cluster-wide
+    set:
+      gateway.enabled: true
+      gateway.name: agents-gateway
+    asserts:
+      - isKind:
+          of: ClusterRole
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: &securityPolicyRule
+            apiGroups: [gateway.envoyproxy.io]
+            resources: [securitypolicies]
+            verbs: [create, delete, get, list, patch, update, watch]
+        documentIndex: 0
+
+  - it: grants SecurityPolicy access in watched namespaces for a scoped operator
+    set:
+      gateway.enabled: true
+      gateway.name: agents-gateway
+      operator.watchNamespaces: agents-a,agents-b
+    asserts:
+      - isKind:
+          of: Role
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: *securityPolicyRule
+        documentIndex: 0
+      - contains:
+          path: rules
+          content: *securityPolicyRule
+        documentIndex: 2
+
+  - it: does not grant SecurityPolicy access when Gateway API is disabled
+    asserts:
+      - notContains:
+          path: rules
+          content: *securityPolicyRule
+        documentIndex: 0
