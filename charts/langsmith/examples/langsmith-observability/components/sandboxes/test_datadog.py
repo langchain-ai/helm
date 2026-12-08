@@ -191,7 +191,13 @@ class DashboardTests(unittest.TestCase):
                         "_pool_ready_hosts{" in text
                         or "_pool_desired_replicas{" in text
                     ):
-                        self.assertTrue(text.startswith("max:"))
+                        # One leader reports each pool: a per-pool read takes max so
+                        # successive leaders never add, and a total sums the pools.
+                        self.assertTrue(
+                            (text.startswith("max:") and " by {pool}" in text)
+                            or (text.startswith("sum:") and " by {" not in text),
+                            text,
+                        )
                         self.assertTrue(text.endswith(".fill(null)"))
             if "time" in item:
                 snapshots.append(item)
