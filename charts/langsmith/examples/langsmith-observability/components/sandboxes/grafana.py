@@ -58,6 +58,14 @@ def prometheus_name(name):
     return base + "_total"
 
 
+# Pool gauges that only a pool's autoscaler leader exports, labelled with the pool.
+LEADER_GAUGES = (
+    "langsmith_sandbox_host_pool_ready_hosts",
+    "langsmith_sandbox_host_pool_desired_replicas",
+)
+POOL_KEY = ("cluster", "namespace", "pool")
+
+
 def labels(scope, juicefs=False):
     result = [
         'namespace=~"${namespace:regex}"',
@@ -98,10 +106,7 @@ def prom_query(text, totals=False, snapshot=False):
         function = "increase" if totals or suffix == ".as_count()" else "rate"
         interval = "$__range" if totals else "$__rate_interval"
         expression = f"{function}({expression}[{interval}])"
-    elif snapshot or name in (
-        "langsmith_sandbox_host_pool_ready_hosts",
-        "langsmith_sandbox_host_pool_desired_replicas",
-    ):
+    elif snapshot or name in LEADER_GAUGES:
         expression = "last_over_time(" + expression + "[60s])"
     groups = [
         "cluster"
@@ -114,6 +119,12 @@ def prom_query(text, totals=False, snapshot=False):
     ]
     if set(groups) & {"tenant_id", "sandbox_id"}:
         raise ValueError("Raw identity grouping is not supported")
+    if name in LEADER_GAUGES and aggregate == "sum":
+        # One leader reports each pool, so a total adds pools, never two leaders of one pool
+        # whose reports overlap in the 60s window during a handoff.
+        if not set(groups) <= set(POOL_KEY):
+            raise ValueError("Pool totals group only by cluster, namespace or pool")
+        expression = "max by (" + ",".join(POOL_KEY) + ")(" + expression + ")"
     return aggregate + (
         " by (" + ",".join(groups) + ")" if groups else ""
     ) + "(" + expression + ")", groups
