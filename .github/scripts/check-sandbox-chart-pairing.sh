@@ -2,9 +2,10 @@
 # Fails when charts/langsmith and charts/langsmith-sandbox would ship different
 # LangSmith releases: their appVersions differ, the runtime chart pins its image
 # tag, or the langsmith chart's sandbox-host tag is not its appVersion. Also checks
-# that both charts are on the same minor line, and that charts/langsmith depends on
-# charts/langsmith-sandbox, whose templates render the same-cluster runtime, with
-# the range for that line.
+# that both charts are on the same minor line, that the line is the release train
+# of their appVersion (a release-candidate chart may lead it by one train), and that
+# charts/langsmith depends on charts/langsmith-sandbox, whose templates render the
+# same-cluster runtime, with the range for that line.
 # Usage: check-sandbox-chart-pairing.sh [repository root]
 set -euo pipefail
 
@@ -63,6 +64,32 @@ IFS=. read -r main_x main_y _ <<<"$main_minor"
 # line's stable releases.
 if [[ "$runtime_x.$runtime_y" != "$main_x.$main_y" ]]; then
   echo "::error::charts/langsmith-sandbox version '$runtime_version' must be on the langsmith chart's $main_x.$main_y line (charts/langsmith is '$main_version')."
+  status=1
+fi
+# The chart line (X.Y) must name the LangSmith release train (X.Y of appVersion)
+# it ships, the train the control plane's runtime-skew warning compares. A stable
+# chart (X.Y.Z) ships its own line's train. A release-candidate chart (X.Y.Z-rc.N)
+# may lead by one train: main moves to the next line when the current train's
+# stable branch is cut, before the next train's first release reaches the chart.
+if [[ "$main_app" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+(rc[1-9][0-9]*)?$ ]]; then
+  app_x="${BASH_REMATCH[1]}"
+  app_y="${BASH_REMATCH[2]}"
+  next_train="$app_x.$((10#$app_y + 1))"
+  allowed_lines="$app_x.$app_y"
+  if [[ "$main_version" == *-* ]]; then
+    allowed_lines="$app_x.$app_y or $next_train"
+  fi
+  if [[ "$main_x.$main_y" != "$app_x.$app_y" &&
+        ! ("$main_version" == *-* && "$main_x.$main_y" == "$next_train") ]]; then
+    hint=""
+    if (( 10#$main_x < 10#$app_x || (10#$main_x == 10#$app_x && 10#$main_y < 10#$app_y) )); then
+      hint=" To move to the $app_x.$app_y line, set both charts to $app_x.$app_y.0-rc.1 (or a GA $app_x.$app_y.Z on a stable branch) and the langsmith-sandbox dependency range to \">=$app_x.$app_y.0-0 <$next_train.0-0\"."
+    fi
+    echo "::error::charts/langsmith version '$main_version' is on the $main_x.$main_y line but ships LangSmith $main_app (train $app_x.$app_y); it must be on the $allowed_lines line.$hint"
+    status=1
+  fi
+elif [[ -n "$main_app" ]]; then
+  echo "::error::charts/langsmith appVersion '$main_app' is not a LangSmith release (X.Y.Z or X.Y.ZrcN), so its release train is unknown."
   status=1
 fi
 expected_range=">=${runtime_x}.${runtime_y}.0-0 <${runtime_x}.$((runtime_y + 1)).0-0"
