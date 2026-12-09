@@ -54,6 +54,36 @@ AWS Marketplace Helm template verification).
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- if not (has .Values.listener.topology (list "cluster" "unified")) -}}
+{{- fail "listener.topology must be one of: cluster, unified." -}}
+{{- end -}}
+{{- /* With a unified listener, host jobs call the Kubernetes API with the queue's ServiceAccount token. */ -}}
+{{- if and (include "langsmith.listenerEmbedded" .) (not .Values.queue.serviceAccount.automountServiceAccountToken) -}}
+{{- fail "A unified listener topology requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API." -}}
+{{- end -}}
+{{- /* A unified listener has no pod or ServiceAccount of its own, so listener-only env, volumes and identity would be dropped without notice. */ -}}
+{{- if include "langsmith.listenerEmbedded" . -}}
+{{- $ignored := list -}}
+{{- with .Values.listener.deployment -}}
+{{- if .extraEnv }}{{ $ignored = append $ignored "listener.deployment.extraEnv -> queue.deployment.extraEnv" }}{{ end -}}
+{{- if .volumes }}{{ $ignored = append $ignored "listener.deployment.volumes -> queue.deployment.volumes" }}{{ end -}}
+{{- if .volumeMounts }}{{ $ignored = append $ignored "listener.deployment.volumeMounts -> queue.deployment.volumeMounts" }}{{ end -}}
+{{- if .labels }}{{ $ignored = append $ignored "listener.deployment.labels -> queue.deployment.labels" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "listener.deployment.annotations -> queue.deployment.annotations" }}{{ end -}}
+{{- if .sidecars }}{{ $ignored = append $ignored "listener.deployment.sidecars -> queue.deployment.sidecars" }}{{ end -}}
+{{- if .initContainers }}{{ $ignored = append $ignored "listener.deployment.initContainers -> queue.deployment.initContainers" }}{{ end -}}
+{{- if .extraContainerConfig }}{{ $ignored = append $ignored "listener.deployment.extraContainerConfig -> queue.deployment.extraContainerConfig" }}{{ end -}}
+{{- end -}}
+{{- if not .Values.listener.rbac.create }}{{ $ignored = append $ignored "listener.rbac.create: false -> bind your RBAC to the queue ServiceAccount" }}{{ end -}}
+{{- with .Values.listener.serviceAccount -}}
+{{- if not .create }}{{ $ignored = append $ignored "listener.serviceAccount.create -> queue.serviceAccount.create" }}{{ end -}}
+{{- if .name }}{{ $ignored = append $ignored "listener.serviceAccount.name -> queue.serviceAccount.name" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "listener.serviceAccount.annotations -> queue.serviceAccount.annotations" }}{{ end -}}
+{{- end -}}
+{{- if $ignored -}}
+{{- fail (printf "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: %s. To keep a separate listener pod, set listener.topology: cluster." (join ", " $ignored)) -}}
+{{- end -}}
+{{- end -}}
 {{- /* The proxy URL is stored in a plaintext ConfigMap, so refuse credentials even when optional validation is skipped. */ -}}
 {{- if contains "@" ((.Values.fleet.egressProxy | default dict).url | default "") -}}
 {{- fail "fleet.egressProxy.url must not contain credentials: it is stored in a ConfigMap. For a proxy that needs a password, leave it empty and set HTTPS_PROXY and NO_PROXY from a Secret in each Fleet deployment's extraEnv." -}}
@@ -80,6 +110,12 @@ AWS Marketplace Helm template verification).
 {{- end -}}
 
 {{- if not .Values.config.skipValidation -}}
+
+{{- with .Values.config.installationName }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" (toString .)) }}
+{{- fail (printf "config.installationName must be lowercase letters, digits and hyphens, start and end with a letter or digit, and be at most 63 characters, got %q" .) }}
+{{- end }}
+{{- end }}
 
 {{- /* Validate deprecated fleet server value keys */ -}}
 {{- if hasKey .Values "agentBuilderToolServer" -}}

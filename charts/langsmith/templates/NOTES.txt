@@ -39,3 +39,7 @@ are deprecated and supported through v0.19. Set redis.external.connectionUrl to 
 endpoint or an ElastiCache configuration endpoint), with the password in the URL and rediss:// for TLS. LangSmith
 discovers the other nodes from it.
 {{- end }}
+{{- if not .Values.config.installationName }}
+
+Set config.installationName to a name for this installation, such as prod or staging. A future chart version will require it.
+{{- end }}

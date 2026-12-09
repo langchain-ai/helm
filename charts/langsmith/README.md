@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.22](https://img.shields.io/badge/Version-0.19.0--rc.22-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.7rc1](https://img.shields.io/badge/AppVersion-0.19.7rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.25](https://img.shields.io/badge/Version-0.19.0--rc.25-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.7rc1](https://img.shields.io/badge/AppVersion-0.19.7rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -1173,7 +1173,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | rustfs.statefulSet.updateStrategy | object | `{}` | Optional StatefulSet update strategy for the in-chart RustFS instance. |
 | rustfs.statefulSet.volumeMounts | list | `[]` |  |
 | rustfs.statefulSet.volumes | list | `[]` |  |
-| sandboxes | object | `{"authProxy":{"httpProxy":{"noProxy":[],"url":""}},"callbackSigningJwk":"","clusterName":"","enabled":false,"external":{"enabled":false,"hostIngressEndpoint":""},"guestArchitecture":"","juicefs":{"bucket":"","existingSecretName":"","hostMount":{"cacheDirs":["/var/cache/juicefs"],"mountOptions":["--cache-size=51200","--cache-large-write"]},"name":"sandbox-juicefs","redis":{"iamAuthProvider":"","metaURL":""},"storage":"s3","storageAccountName":""},"juicefsFormatJob":{"activeDeadlineSeconds":900,"affinity":{},"annotations":{},"labels":{},"nodeSelector":{},"podSecurityContext":{},"resources":{"requests":{"cpu":"100m","memory":"128Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"tolerations":[],"volumeMounts":[],"volumes":[]},"ownCluster":{"enabled":true},"proxyCa":{"existingSecretName":"","mode":"generatedSecret","secretName":"smithbox-proxy-ca"},"quotas":{"maxCpuCores":200,"maxEphemeralStorageGib":100,"maxMemoryGb":400,"maxSandboxes":1000,"minEphemeralStorageGb":1},"sandboxHost":{"autoscaling":{"enabled":false,"headroomHosts":1,"maxReplicas":10,"minReplicas":1,"scaleDownStabilizationSeconds":300,"targetUtilizationPercent":70},"deployment":{"annotations":{},"extraEnv":[],"initContainers":[],"labels":{},"nodeSelector":{},"podAnnotations":{},"podSecurityContext":{},"priorityClassName":"","readinessProbe":{"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":10,"tcpSocket":{"port":"http"},"timeoutSeconds":3},"replicas":1,"resources":{"requests":{"cpu":"2","memory":"2Gi"}},"securityContext":{"privileged":true},"sidecars":[],"terminationGracePeriodSeconds":300,"tolerations":[{"effect":"NoSchedule","key":"sandbox.langsmith.com/host","operator":"Equal","value":"true"}],"volumeMounts":[],"volumes":[]},"name":"sandbox-host","pdb":{"annotations":{},"enabled":false,"labels":{},"maxUnavailable":1},"pools":{},"rbac":{"annotations":{},"create":true,"labels":{}},"serviceAccount":{"annotations":{},"automountServiceAccountToken":true,"create":true,"labels":{},"name":""}},"serviceAuth":{"previousSecret":"","previousSecretKey":"","secret":"","secretKey":""},"serviceUrlBaseUrl":""}` | LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart. |
+| sandboxes | object | `{"authProxy":{"httpProxy":{"noProxy":[],"url":""}},"callbackSigningJwk":"","clusterName":"","enabled":false,"external":{"enabled":false,"hostIngressEndpoint":""},"guestArchitecture":"","juicefs":{"bucket":"","existingSecretName":"","hostMount":{"cacheDirs":["/var/cache/juicefs"],"mountOptions":["--cache-size=51200","--cache-large-write"]},"name":"sandbox-juicefs","redis":{"iamAuthProvider":"","metaURL":""},"storage":"s3","storageAccountName":""},"juicefsFormatJob":{"activeDeadlineSeconds":900,"affinity":{},"annotations":{},"labels":{},"nodeSelector":{},"podSecurityContext":{},"resources":{"requests":{"cpu":"100m","memory":"128Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"tolerations":[],"volumeMounts":[],"volumes":[]},"ownCluster":{"enabled":true},"proxyCa":{"existingSecretName":"","mode":"generatedSecret","secretName":"smithbox-proxy-ca"},"quotas":{"maxCpuCores":200,"maxEphemeralStorageGib":100,"maxMemoryGb":400,"maxSandboxes":1000,"minEphemeralStorageGb":1},"sandboxHost":{"autoscaling":{"enabled":false,"headroomHosts":1,"maxReplicas":10,"minReplicas":1,"scaleDownStabilizationSeconds":300,"targetUtilizationPercent":70},"deployment":{"annotations":{},"extraEnv":[],"initContainers":[],"labels":{},"nodeSelector":{},"podAnnotations":{},"podSecurityContext":{},"priorityClassName":"","readinessProbe":{"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":10,"tcpSocket":{"port":"http"},"timeoutSeconds":3},"replicas":1,"resources":{"requests":{"cpu":"2","memory":"2Gi"}},"securityContext":{"privileged":true},"sidecars":[],"terminationGracePeriodSeconds":300,"tolerations":[{"effect":"NoSchedule","key":"sandbox.langsmith.com/host","operator":"Equal","value":"true"}],"volumeMounts":[],"volumes":[]},"existingSecretName":"","name":"sandbox-host","pdb":{"annotations":{},"enabled":false,"labels":{},"maxUnavailable":1},"pools":{},"rbac":{"annotations":{},"create":true,"labels":{}},"serviceAccount":{"annotations":{},"automountServiceAccountToken":true,"create":true,"labels":{},"name":""}},"serviceAuth":{"previousSecret":"","previousSecretKey":"","secret":"","secretKey":""},"serviceUrlBaseUrl":""}` | LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart. |
 | sandboxes.authProxy.httpProxy | object | `{"noProxy":[],"url":""}` | Route sandbox egress (the sandbox auth proxy's upstream connections) through a corporate HTTP forward proxy, as an HTTP_PROXY/HTTPS_PROXY client would: plain HTTP as standard proxy requests, HTTPS and other TCP through CONNECT. The proxy must allow CONNECT to 443 and any other TCP ports sandboxes use; nothing falls back to direct access. |
 | sandboxes.authProxy.httpProxy.noProxy | list | `[]` | Destinations dialed directly instead of through the proxy, with standard NO_PROXY matching: "internal.corp" matches the host and its subdomains, ".internal.corp" only subdomains, plus IP addresses, CIDR ranges such as "10.0.0.0/8", "host:port" entries, and "*". |
 | sandboxes.authProxy.httpProxy.url | string | `""` | Proxy URL, `http://host:port` or `https://host:port` (TLS to the proxy itself, verified against config.customCa when set, otherwise the system roots); empty sends egress directly. A private address is allowed. For Basic proxy authentication use `http://user:password@host:port`, percent-encoding reserved characters; sandboxes never see the credentials. Stored in the LangSmith app Secret, or set key `sandbox_egress_proxy_url` in config.existingSecretName instead. |
@@ -1216,6 +1216,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | sandboxes.sandboxHost.deployment.resources | object | `{"requests":{"cpu":"2","memory":"2Gi"}}` | Resource requests and limits for sandbox-host. Include the CPU and memory required by its JuiceFS mount process. |
 | sandboxes.sandboxHost.deployment.securityContext | object | `{"privileged":true}` | Container security context. Must stay privileged, with a writable root: the host needs netns, iptables and mount propagation, and unpacks the guest tools image. |
 | sandboxes.sandboxHost.deployment.tolerations | list | `[{"effect":"NoSchedule","key":"sandbox.langsmith.com/host","operator":"Equal","value":"true"}]` | Tolerations for sandbox-host pods. The default expects sandbox-host nodes tainted `sandbox.langsmith.com/host=true:NoSchedule`; override this if your sandbox node pool uses different taints. |
+| sandboxes.sandboxHost.existingSecretName | string | `""` | Existing Secret that sandbox-host reads its service-auth key (the `sandboxes.serviceAuth` key names), `sandbox_callback_signing_jwk` and the optional `sandbox_egress_proxy_url` from, instead of the release Secret. The values must match the release Secret. Set it so the sandbox node references no key of the release Secret: the kubelet can read every Secret that a pod on its node references. |
 | sandboxes.sandboxHost.name | string | `"sandbox-host"` | Component name for sandbox-host. Resources are named `<release-fullname>-<name>`, which the chart passes to the host as SANDBOX_HOST_DEPLOYMENT_NAME. |
 | sandboxes.sandboxHost.pdb | object | `{"annotations":{},"enabled":false,"labels":{},"maxUnavailable":1}` | Disruption budget for sandbox-host, capping concurrent evictions since each drain suspends every microVM on that host. maxUnavailable keeps a small pool drainable; setting minAvailable overrides it. |
 | sandboxes.sandboxHost.pools | object | `{}` | Extra sandbox-host Deployments keyed by pool name, a DNS label other than `default`, one per kind of sandbox node, such as arm64 nodes beside amd64 ones or a newer CPU generation beside the current one. The settings above stay the default pool. A pool takes `enabled`; `deployment` and `autoscaling` settings merged over the ones above (maps merge key by key, lists and scalars replace); and `cacheDirs`, replacing sandboxes.juicefs.hostMount.cacheDirs on its nodes. Its `deployment.nodeSelector` replaces the default's and defaults to `sandbox.langsmith.com/host-pool: <pool>`; tolerations are inherited. Each pool runs as `<release-fullname>-<name>-<pool>`; with autoscaling enabled, each pool sizes itself. Give each pool nodes that no other pool's node selector, the default's included, matches. Examples: `arm64: {enabled: true, deployment: {nodeSelector: {kubernetes.io/arch: arm64}}}`; `amd64-next: {enabled: true}` on nodes labeled only `sandbox.langsmith.com/host-pool=amd64-next`. Requires sandboxes.guestArchitecture. |
@@ -2010,6 +2011,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | config.infoEndpointAuthRequired | bool | `false` | Require authentication on the GET /info endpoint. When enabled, unauthenticated requests to /info will receive a 401 and must supply a valid API key. The LangSmith SDK handles this automatically by retrying with credentials. Useful for deployments that must not expose instance configuration (version, feature flags, batch ingest config) to unauthenticated callers. |
 | config.initialOrgAdminEmail | string | `""` |  |
 | config.initialOrgName | string | `"Default"` | Initial org name to be provisioned. |
+| config.installationName | string | `""` | Name of this installation, such as `prod` or `staging`. Lowercase letters, digits and hyphens, at most 63 characters. A future chart version will require it. |
 | config.langsmithLicenseKey | string | `""` |  |
 | config.llmAuthProxyIssuer | string | `""` | Optional issuer (iss claim) for tokens minted by the LLM auth proxy. Maps to LLM_AUTH_PROXY_ISSUER. Must match the jwtIssuer configured in the auth proxy chart. Left empty by default (not emitted); set it when using the LLM auth proxy. |
 | config.logLevel | string | `"info"` |  |
@@ -2613,6 +2615,33 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 
 ## Listener (Optional)
 
+### Unified Listener
+
+By default (`listener.topology: unified`), the queue pods run the listener's
+work and no listener pod runs. Size `queue.deployment.resources` for the extra
+load. The queue's service account gets the listener's RBAC. Set
+`listener.topology: cluster` for a separate listener pod on installations with
+many deployments or frequent builds. Switching modes restarts any in-progress
+builds.
+
+With `unified`, the chart fails if these listener values are set. Move each one to
+the queue pod:
+
+| Listener value | Queue value |
+|---|---|
+| `listener.deployment.extraEnv` | `queue.deployment.extraEnv` |
+| `listener.deployment.volumes` | `queue.deployment.volumes` |
+| `listener.deployment.volumeMounts` | `queue.deployment.volumeMounts` |
+| `listener.deployment.labels`, `.annotations` | `queue.deployment.labels`, `.annotations` |
+| `listener.deployment.sidecars`, `.initContainers` | `queue.deployment.sidecars`, `.initContainers` |
+| `listener.deployment.extraContainerConfig` | `queue.deployment.extraContainerConfig` |
+| `listener.serviceAccount.create`, `.name`, `.annotations` | `queue.serviceAccount.create`, `.name`, `.annotations` |
+| `listener.rbac.create: false` | Bind your RBAC to the queue ServiceAccount |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: the queue's own values apply. On AWS without IRSA, check that the queue
+runs on nodes whose IAM role allows builds.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | listener.autoscaling.hpa.enabled | bool | `false` |  |
@@ -2695,6 +2724,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | listener.serviceAccount.create | bool | `true` |  |
 | listener.serviceAccount.labels | object | `{}` |  |
 | listener.serviceAccount.name | string | `""` |  |
+| listener.topology | string | `"unified"` | `unified` runs the listener's work on the queue pods and is good for most installations. `cluster` runs a separate listener pod; use it only for installations with many deployments or frequent builds. Only applies when config.deployment.enabled is true. |
 
 ## Agent Gateway (Optional)
 

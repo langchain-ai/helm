@@ -274,6 +274,10 @@ Allowed long-lived days as JSON. Fails at render time on values the backend refu
 Template containing common environment variables that are used by several services.
 */}}
 {{- define "langsmith.commonEnv" -}}
+{{- with .Values.config.installationName }}
+- name: LANGSMITH_INSTALLATION_NAME
+  value: {{ . | quote }}
+{{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_BACKEND_SERVICE_URL
   value: "{{ include "langsmith.fullname" . }}-trajectory-backend:8086"
@@ -577,8 +581,9 @@ Template containing common environment variables that are used by several servic
       key: langsmith_license_key
       optional: {{ .Values.config.disableSecretCreation }}
 {{- if .Values.config.deployment.enabled }}
+{{- /* The single queue worker only reads SINGLE_WORKER_QUEUE ("default"), so a unified listener needs host jobs enqueued there. */}}
 - name: HOST_QUEUE
-  value: "host"
+  value: {{ ternary "default" "host" (eq (include "langsmith.listenerEmbedded" .) "true") | quote }}
 - name: HOST_WORKER_RECONCILIATION_CRON_ENABLED
   value: "true"
 - name: HOSTED_K8S_ROOT_DOMAIN
@@ -1421,6 +1426,37 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.listener.name) .Values.listener.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.listener.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when the queue workers run the listener's host jobs and crons (unified
+topology), so no listener Deployment renders. Only applies to deployments.
+*/}}
+{{- define "langsmith.listenerEmbedded" -}}
+{{- if and .Values.config.deployment.enabled (eq .Values.listener.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when a separate listener Deployment runs (cluster topology).
+*/}}
+{{- define "langsmith.listenerStandalone" -}}
+{{- if and .Values.config.deployment.enabled (ne .Values.listener.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+The ServiceAccount that runs host jobs: the queue's with a unified listener
+topology, else the listener's. It gets the listener's deployment RBAC.
+*/}}
+{{- define "langsmith.hostWorkerServiceAccountName" -}}
+{{- if include "langsmith.listenerEmbedded" . -}}
+{{ include "queue.serviceAccountName" . }}
+{{- else -}}
+{{ include "listener.serviceAccountName" . }}
 {{- end -}}
 {{- end -}}
 

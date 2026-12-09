@@ -38,7 +38,7 @@ selects, and add the pool label, which only their own Deployment selects. */}}
   (default dict $sandboxHost.deployment.labels)
   (include "langsmith.labels" $root | fromYaml)
   $poolLabels }}
-{{- $secretsName := include "langsmith.secretsName" $root }}
+{{- $secretsName := $sandboxHost.existingSecretName | default (include "langsmith.secretsName" $root) }}
 {{- $optional := $root.Values.config.disableSecretCreation }}
 {{- $previous := dict }}
 {{- with include "langsmith.sandboxes.serviceAuthPreviousSecretKey" $root }}
