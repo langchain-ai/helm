@@ -1,0 +1,41 @@
+charts/langsmith/templates/sandboxes/sandbox-host-deployment.yaml
+  s_aed69e61711750::t_702dfbff0df65b 41
+charts/langsmith/examples/langsmith-observability/components/sandboxes/README.md
+  s_aed69e61711750::t_702dfbff0df65b 52,102
+charts/langsmith/examples/langsmith-observability/datadog-dashboard.json
+  s_aed69e61711750::t_702dfbff0df65b 5886,5966,6059,6085
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_702dfbff0df65b 278-279
+charts/langsmith/tests/sandboxes_service_auth_test.yaml
+  s_aed69e61711750::t_702dfbff0df65b 66-114
+charts/langsmith/examples/langsmith-observability/components/sandboxes/datadog.py
+  s_aed69e61711750::t_702dfbff0df65b 242,257,276-281,287-290
+charts/langsmith/examples/langsmith-observability/components/sandboxes/grafana.py
+  s_aed69e61711750::t_702dfbff0df65b 61-68,109,122-127
+charts/langsmith/examples/langsmith-observability/components/sandboxes/test_datadog.py
+  s_aed69e61711750::t_702dfbff0df65b 194-200
+charts/langsmith/examples/langsmith-observability/promql_test_cases.py
+  s_aed69e61711750::t_702dfbff0df65b 46,49-51,173-216,220
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_702dfbff0df65b 8
+charts/langsmith/README.md
+  s_aed69e61711750::t_702dfbff0df65b 3,1196,1239
+charts/langsmith/examples/langsmith-observability/grafana-dashboard.json
+  s_aed69e61711750::t_702dfbff0df65b 2812,3009-3010,3030-3031
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f927ef0454550b607104ba0c69d6e2c8ebded571",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
