@@ -1,6 +1,6 @@
 # langsmith-sandbox
 
-![Version: 0.18.17](https://img.shields.io/badge/Version-0.18.17-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026120800](https://img.shields.io/badge/AppVersion-0.18.2026120800-informational?style=flat-square)
+![Version: 0.18.18](https://img.shields.io/badge/Version-0.18.18-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026120900](https://img.shields.io/badge/AppVersion-0.18.2026120900-informational?style=flat-square)
 
 Helm chart to deploy the LangSmith sandbox runtime in a dedicated Kubernetes cluster.
 
