@@ -2809,7 +2809,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "(max(last_over_time(langsmith_sandbox_host_pool_ready_hosts{namespace=~\"${namespace:regex}\",cluster=~\"${sandbox_cluster:regex}\",job=~\"${sandbox_job:regex}\"}[60s])))",
+                        "expr": "(sum(max by (cluster,namespace,pool)(last_over_time(langsmith_sandbox_host_pool_ready_hosts{namespace=~\"${namespace:regex}\",cluster=~\"${sandbox_cluster:regex}\",job=~\"${sandbox_job:regex}\"}[60s]))))",
                         "legendFormat": "Ready hosts",
                         "instant": true,
                         "range": false
@@ -3006,8 +3006,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "(max(last_over_time(langsmith_sandbox_host_pool_ready_hosts{namespace=~\"${namespace:regex}\",cluster=~\"${sandbox_cluster:regex}\",job=~\"${sandbox_job:regex}\"}[60s])))",
-                        "legendFormat": "ready",
+                        "expr": "(max by (pool)(last_over_time(langsmith_sandbox_host_pool_ready_hosts{namespace=~\"${namespace:regex}\",cluster=~\"${sandbox_cluster:regex}\",job=~\"${sandbox_job:regex}\"}[60s])))",
+                        "legendFormat": "ready {{pool}}",
                         "instant": false,
                         "range": true
                       }
@@ -3027,8 +3027,8 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "(max(last_over_time(langsmith_sandbox_host_pool_desired_replicas{namespace=~\"${namespace:regex}\",cluster=~\"${sandbox_cluster:regex}\",job=~\"${sandbox_job:regex}\"}[60s])))",
-                        "legendFormat": "desired",
+                        "expr": "(max by (pool)(last_over_time(langsmith_sandbox_host_pool_desired_replicas{namespace=~\"${namespace:regex}\",cluster=~\"${sandbox_cluster:regex}\",job=~\"${sandbox_job:regex}\"}[60s])))",
+                        "legendFormat": "desired {{pool}}",
                         "instant": false,
                         "range": true
                       }

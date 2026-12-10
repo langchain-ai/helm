@@ -5883,7 +5883,7 @@
           {
             "definition": {
               "type": "note",
-              "content": "Snapshots use 5m; trends use the dashboard range. Per-host samples align for up to 60s. Ready/desired counts use max with interpolation off to avoid adding leader reports: select one cluster/namespace, not a multi-pool total. Missing data is unknown, not zero. Commitment is assigned capacity; desired replicas update only while scaling is active.",
+              "content": "Snapshots use 5m; trends use the dashboard range. Per-host samples align for up to 60s. Each pool's ready/desired counts come from one leader; the per-pool chart takes max per pool with interpolation off, so successive leaders do not add together: select one cluster/namespace for it. Ready hosts adds the pools and can count a pool twice for a sample during a leader handoff. Missing data is unknown, not zero. Commitment is assigned capacity; desired replicas update only while scaling is active.",
               "background_color": "transparent",
               "font_size": "14",
               "text_align": "left",
@@ -5963,7 +5963,7 @@
                     {
                       "data_source": "metrics",
                       "name": "q",
-                      "query": "max:langsmith_sandbox_host_pool_ready_hosts{$env,kube_cluster_name:$cluster.value,$namespace}.fill(null)",
+                      "query": "sum:langsmith_sandbox_host_pool_ready_hosts{$env,kube_cluster_name:$cluster.value,$namespace}.fill(null)",
                       "aggregator": "last"
                     }
                   ],
@@ -6056,7 +6056,7 @@
                     {
                       "data_source": "metrics",
                       "name": "q",
-                      "query": "max:langsmith_sandbox_host_pool_ready_hosts{$env,kube_cluster_name:$cluster.value,$namespace}.fill(null)"
+                      "query": "max:langsmith_sandbox_host_pool_ready_hosts{$env,kube_cluster_name:$cluster.value,$namespace} by {pool}.fill(null)"
                     }
                   ],
                   "response_format": "timeseries",
@@ -6082,7 +6082,7 @@
                     {
                       "data_source": "metrics",
                       "name": "q",
-                      "query": "max:langsmith_sandbox_host_pool_desired_replicas{$env,kube_cluster_name:$cluster.value,$namespace}.fill(null)"
+                      "query": "max:langsmith_sandbox_host_pool_desired_replicas{$env,kube_cluster_name:$cluster.value,$namespace} by {pool}.fill(null)"
                     }
                   ],
                   "response_format": "timeseries",
