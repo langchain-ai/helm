@@ -1,0 +1,51 @@
+charts/langsmith/templates/validate.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 38-40,866-867,869-881,883,886,890,901,903,906
+charts/langsmith/README.md
+  s_aed69e61711750::t_edb25d6ea5593f 231-242,787,790,793,806,809,816,830-831,834,2031,2036,3001
+  s_aed69e61711750::t_493a2a01617fbe 3
+charts/langsmith-sandbox/Chart.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 8-9
+charts/langsmith/templates/listener/scaled-object.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 51
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 68,72,78,82,111,115,119,135,1143-1144,3513
+charts/langsmith/templates/_helpers.tpl
+  s_aed69e61711750::t_edb25d6ea5593f 1739-1759,1761,1774
+charts/langsmith/templates/platform-backend/deployment.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 78-79,82,89,94,100
+charts/langsmith-sandbox/README.md
+  s_aed69e61711750::t_edb25d6ea5593f 3
+charts/langsmith/README.md.gotmpl
+  s_aed69e61711750::t_edb25d6ea5593f 228-239
+charts/langsmith/templates/ingest-queue/scaled-object.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 51,58,65
+charts/langsmith/tests/pod_identity_test.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 1-328
+charts/langsmith/templates/config-map.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 181-184
+charts/langsmith/templates/platform-backend/rbac.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 1
+charts/langsmith/templates/queue/scaled-object.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 51
+charts/langsmith/tests/pod_identity_default_test.yaml
+  s_aed69e61711750::t_edb25d6ea5593f 1-53
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_493a2a01617fbe 8
+  s_aed69e61711750::t_edb25d6ea5593f 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "067fc41e56edd95f4e518b3a40659f7bd76397b7",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
