@@ -59,8 +59,8 @@ rule files, the release's namespace in the chart's PrometheusRule.
 | Signal | Early | Alert | Wait | Severity | Needs | What to do |
 |:--|--:|--:|:--|:--|:--|:--|
 | <a id="api-errors"></a>**API errors users see (5xx), every service**<br>`api-errors`, Romain Priour's guidance: alert on every service's HTTP errors, 2026-03 | 1 | 5 | 10m | urgent | `langsmith` | The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path. |
-| <a id="query-failures"></a>**SmithDB queries that failed**<br>`query-failures`, Alert 6 | 5 | 10 | 15m | urgent | `smithdb` | Users see errors or empty pages. Usually slow queries first: check compaction and the query pods' memory. |
-| <a id="slow-queries"></a>**SmithDB query latency, p95**<br>`slow-queries`, Alert 9 | 10 | 20 | 15m | non-urgent | `smithdb` | Pages load slowly. Usually compaction is behind; cheaper to fix early. |
+| <a id="query-failures"></a>**SmithDB queries that failed, worst pool**<br>`query-failures`, Alert 6 | 5 | 10 | 15m | urgent | `smithdb` | Users see errors or empty pages. The breakdown names the pool; usually slow queries first: check compaction and that pool's memory. |
+| <a id="slow-queries"></a>**SmithDB query latency, p95, slowest pool**<br>`slow-queries`, Alert 9 | 10 | 20 | 15m | non-urgent | `smithdb` | Pages load slowly. Usually compaction is behind; cheaper to fix early. |
 | <a id="reads-refused"></a>**Reads refused for scan fanout**<br>`reads-refused`, LangSmith Lite | 1 | 50 | 10m | non-urgent | `smithdb` | A query would scan more than the partition limit: segments waiting for their merge, or one query across many projects. Ask per project; raising the limit trades refusals for memory. |
 | <a id="admission-rejections"></a>**Queries rejected by a full admission queue**<br>`admission-rejections`, Datadog SmithDB tab; separate query pools in production, 2026-11 | 1 |  |  | shown only | `smithdb` | Query pods turn work away. More query replicas, or a separate stats-query pool for heavy reads. |
 

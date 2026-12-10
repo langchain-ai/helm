@@ -258,6 +258,7 @@ def catalog_cases():
     deployment = 'kube_deployment_%s{namespace="unit",deployment="%s"}'
     writes = 'server_requests_duration_count{namespace="unit",type="grpc",path="/ingestion.IngestionService/Ingest",status="%s"}'
     restarts = 'kube_pod_container_status_restarts_total{namespace="unit",pod="p",container="c"}'
+    reads = 'server_requests_duration_count{namespace="unit",pod="%s",path="/query.QueryService/Runs",status="%s"}'
     waiting = 'kube_pod_container_status_waiting_reason{namespace="unit",pod="p",container="c",reason="%s"}'
     wait = 'lg_api_run_queue_wait_time_1st_attempt_bucket{namespace="unit",pod="ls-standalone-polly-queue-7c9-x1",le="%s"}'
     agent_http = 'lg_api_http_requests_total{namespace="unit",pod="ls-standalone-polly-api-server-7c9-x1",status="%s"}'
@@ -315,6 +316,10 @@ def catalog_cases():
         fires("api-errors", [{"series": responses % "503", "values": "0+10x20"},
                              {"series": responses % "200", "values": "0+10x20"}], "15m"),
         quiet("api-errors", [{"series": responses % "503", "values": "0 49x20"}], "15m"),
+        # One pool failing half its reads fires, though the busy healthy pool beside it keeps the average under 5%.
+        fires("query-failures", [{"series": reads % ("ls-smithdb-stats-query-7c9-x1", "14"), "values": "0+10x20"},
+                                 {"series": reads % ("ls-smithdb-stats-query-7c9-x1", "0"), "values": "0+10x20"},
+                                 {"series": reads % ("ls-smithdb-query-7c9-x1", "0"), "values": "0+400x20"}], "15m"),
         # A crash loop is a failure; a container still being created is not.
         fires("pods-not-starting", [{"series": waiting % "CrashLoopBackOff", "values": "1x10"}], "5m"),
         quiet("pods-not-starting", [{"series": waiting % "ContainerCreating", "values": "1x10"}], "5m"),

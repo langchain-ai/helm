@@ -60,6 +60,12 @@ def by_product(expr):
     return f'label_replace({expr}, "product", "$1", "pod", ".*-standalone-([a-z]+)-(api-server|queue)-.*")'
 
 
+# SmithDB's read pools (query, stats-query, export, mutations, run-rules), read off the pod name. A query
+# signal summed over every pool averaged one failing pool away; the Datadog tab already split them.
+def by_pool(expr):
+    return f'label_replace({expr}, "pool", "$1", "pod", ".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*")'
+
+
 # What LangSmith reports to LangChain (beacon): usage for billing, from platform-backend, sandboxes and
 # Engine. A failed batch means the cluster cannot reach beacon, the same route the licence check takes.
 USAGE_FAILURES = "langsmith_(usage_report|sandbox_usage_report|sandbox_usage_upload|issues_agent_usage_report)_batches_failed_total"
@@ -238,14 +244,14 @@ SIGNALS = (
       warn=1, crit=5, for_="10m", severity="urgent",
       guard='sum by (namespace) (increase(langsmith_http_responses_total{namespace=~"{ns}",status_code=~"5.."}[10m])) >= 50',
       zero_when_absent=True),
-    Signal("query-failures", "Read path", "Queries", "SmithDB queries that failed",
-      f'100 * sum by (namespace) (increase(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS},status=~"2|4|8|13|14|15|error|timeout"}}[15m]))'
-      f' / sum by (namespace) (increase(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS}}}[15m]))',
-      "percent", "Users see errors or empty pages. Usually slow queries first: check compaction and the query "
-      "pods' memory.", "Alert 6", ("smithdb",), warn=5, crit=10, for_="15m", severity="urgent", docs="6-queries-fail", zero_when_absent=True),
-    Signal("slow-queries", "Read path", "Queries", "SmithDB query latency, p95",
-      'histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~"{ns}",'
-      f'{SMITHDB_READS},path!~"(?i).*/(ingestfeedback|deleteruns)"}}[15m])))',
+    Signal("query-failures", "Read path", "Queries", "SmithDB queries that failed, worst pool",
+      '100 * max by (namespace) (sum by (namespace, pool) (' + by_pool(f'increase(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS},status=~"2|4|8|13|14|15|error|timeout"}}[15m])') + ')'
+      ' / sum by (namespace, pool) (' + by_pool(f'increase(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS}}}[15m])') + '))',
+      "percent", "Users see errors or empty pages. The breakdown names the pool; usually slow queries first: "
+      "check compaction and that pool's memory.", "Alert 6", ("smithdb",), warn=5, crit=10, for_="15m", severity="urgent", docs="6-queries-fail", zero_when_absent=True),
+    Signal("slow-queries", "Read path", "Queries", "SmithDB query latency, p95, slowest pool",
+      'max by (namespace) (histogram_quantile(0.95, sum by (namespace, pool, le) (' + by_pool('rate(server_requests_duration_bucket{namespace=~"{ns}",'
+      f'{SMITHDB_READS},path!~"(?i).*/(ingestfeedback|deleteruns)"}}[15m])') + ')))',
       "s", "Pages load slowly. Usually compaction is behind; cheaper to fix early.",
       "Alert 9", ("smithdb",), warn=10, crit=20, for_="15m", docs="9-queries-are-slow"),
     Signal("reads-refused", "Read path", "Queries", "Reads refused for scan fanout",

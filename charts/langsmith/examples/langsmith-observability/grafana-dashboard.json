@@ -1013,7 +1013,7 @@
         "kind": "Panel",
         "spec": {
           "id": 10009,
-          "title": "SmithDB query latency, p95",
+          "title": "SmithDB query latency, p95, slowest pool",
           "description": "Pages load slowly. Usually compaction is behind; cheaper to fix early.\n\nLevels: early level at or above 10; alert at or above 20 for 15m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 9.",
           "links": [
             {
@@ -1040,7 +1040,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m])))",
+                        "expr": "max by (namespace) (histogram_quantile(0.95, sum by (namespace, pool, le) (label_replace(rate(server_requests_duration_bucket{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\"))))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true
@@ -2827,8 +2827,8 @@
         "kind": "Panel",
         "spec": {
           "id": 10026,
-          "title": "SmithDB queries that failed",
-          "description": "Users see errors or empty pages. Usually slow queries first: check compaction and the query pods' memory.\n\nLevels: early level at or above 5; alert at or above 10 for 15m (urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 6.",
+          "title": "SmithDB queries that failed, worst pool",
+          "description": "Users see errors or empty pages. The breakdown names the pool; usually slow queries first: check compaction and that pool's memory.\n\nLevels: early level at or above 5; alert at or above 10 for 15m (urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 6.",
           "links": [
             {
               "title": "What to do",
@@ -2854,7 +2854,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]))",
+                        "expr": "100 * max by (namespace) (sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")) / sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true
@@ -2935,7 +2935,7 @@
         "kind": "Panel",
         "spec": {
           "id": 10027,
-          "title": "SmithDB query latency, p95",
+          "title": "SmithDB query latency, p95, slowest pool",
           "description": "Pages load slowly. Usually compaction is behind; cheaper to fix early.\n\nLevels: early level at or above 10; alert at or above 20 for 15m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 9.",
           "links": [
             {
@@ -2962,7 +2962,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m])))",
+                        "expr": "max by (namespace) (histogram_quantile(0.95, sum by (namespace, pool, le) (label_replace(rate(server_requests_duration_bucket{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\"))))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true
@@ -10384,8 +10384,8 @@
         "kind": "Panel",
         "spec": {
           "id": 30004,
-          "title": "SmithDB queries that failed",
-          "description": "Users see errors or empty pages. Usually slow queries first: check compaction and the query pods' memory.\n\nLevels: early level at or above 5; alert at or above 10 for 15m (urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 6.",
+          "title": "SmithDB queries that failed, worst pool",
+          "description": "Users see errors or empty pages. The breakdown names the pool; usually slow queries first: check compaction and that pool's memory.\n\nLevels: early level at or above 5; alert at or above 10 for 15m (urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 6.",
           "links": [
             {
               "title": "What to do",
@@ -10411,7 +10411,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]))",
+                        "expr": "100 * max by (namespace) (sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")) / sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true
@@ -10494,7 +10494,7 @@
         "kind": "Panel",
         "spec": {
           "id": 30005,
-          "title": "SmithDB query latency, p95",
+          "title": "SmithDB query latency, p95, slowest pool",
           "description": "Pages load slowly. Usually compaction is behind; cheaper to fix early.\n\nLevels: early level at or above 10; alert at or above 20 for 15m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 9.",
           "links": [
             {
@@ -10521,7 +10521,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m])))",
+                        "expr": "max by (namespace) (histogram_quantile(0.95, sum by (namespace, pool, le) (label_replace(rate(server_requests_duration_bucket{namespace=~\"${namespace:regex}\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\"))))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true

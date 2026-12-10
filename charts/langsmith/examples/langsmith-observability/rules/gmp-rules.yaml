@@ -164,23 +164,23 @@ spec:
             description: "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#api-errors"
         - alert: "LangSmithQueryFailures"
-          expr: "((100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]))) >= 10) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * max by (namespace) (sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")) / sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")))) >= 10) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
           for: "15m"
           labels:
             severity: "critical"
             signal: "query-failures"
           annotations:
-            summary: "SmithDB queries that failed: {{ $value | humanize }} in {{ $labels.namespace }}"
-            description: "Users see errors or empty pages. Usually slow queries first: check compaction and the query pods' memory."
+            summary: "SmithDB queries that failed, worst pool: {{ $value | humanize }} in {{ $labels.namespace }}"
+            description: "Users see errors or empty pages. The breakdown names the pool; usually slow queries first: check compaction and that pool's memory."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#6-queries-fail"
         - alert: "LangSmithSlowQueries"
-          expr: "((histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m])))) >= 20) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (histogram_quantile(0.95, sum by (namespace, pool, le) (label_replace(rate(server_requests_duration_bucket{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\"))))) >= 20) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
           for: "15m"
           labels:
             severity: "warning"
             signal: "slow-queries"
           annotations:
-            summary: "SmithDB query latency, p95: {{ $value | humanize }} in {{ $labels.namespace }}"
+            summary: "SmithDB query latency, p95, slowest pool: {{ $value | humanize }} in {{ $labels.namespace }}"
             description: "Pages load slowly. Usually compaction is behind; cheaper to fix early."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#9-queries-are-slow"
         - alert: "LangSmithReadsRefused"
