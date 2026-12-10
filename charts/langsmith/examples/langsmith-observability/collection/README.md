@@ -61,6 +61,19 @@ from it; at its default of 15 seconds, targets scraped every 60 seconds leave th
 
 ## Checking that it works
 
+`verify_live.py` asks the install. It lists every scrape target in the namespace (up or down), whether
+each signal and panel has data, which collection requirement a missing one needs, and whether every
+alert evaluates:
+
+```bash
+python3 verify_live.py --prometheus http://localhost:9090 --namespace langsmith
+# OpenShift: port-forward thanos-querier in openshift-monitoring and pass a token with cluster-monitoring-view
+python3 verify_live.py --prometheus https://localhost:9091 --namespace langsmith --bearer-token-file token
+```
+
+A missing metric for a component the release does not run is expected; the dashboard hides that tab. It
+exits 1 when a target is down or an alert does not evaluate. Then:
+
 1. On the dashboard's Overview, **Metrics targets down** and **Components running without metrics** read
    0 for your namespace. Anything else names the gap before any other panel can be trusted.
 2. Every Overview tile shows a value. A tile that reads "No data" is missing the requirement its

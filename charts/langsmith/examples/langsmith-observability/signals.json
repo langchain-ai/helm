@@ -936,6 +936,30 @@
       "credit": "The Deployments page's pool metrics"
     },
     {
+      "id": "licence-check-failing",
+      "tab": "Egress",
+      "section": "LangChain",
+      "title": "LangSmith cannot start: platform-backend exits on its licence check",
+      "expr": "count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\"{ns}\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)",
+      "unit": "short",
+      "warn": null,
+      "crit": 1,
+      "below": false,
+      "for": "5m",
+      "severity": "urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable beacon needs the proxy, the firewall, or TLS inspection fixed.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": "LangSmithLicenceCheckFailing",
+      "credit": "A lab install whose key expired, 2026-12-10; a licence that expired in production, 2026-11"
+    },
+    {
       "id": "usage-reports-failing",
       "tab": "Egress",
       "section": "LangChain",
@@ -1405,7 +1429,7 @@
     {
       "id": "licence-check",
       "tab": "Egress",
-      "need": "A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it.",
+      "need": "A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it, and only after the fact (the licence-check-failing signal).",
       "ask": "A counter of licence checks by result.",
       "who": "a TLS-inspecting proxy, 2026-11"
     },

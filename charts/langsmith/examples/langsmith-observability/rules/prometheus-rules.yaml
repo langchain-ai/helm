@@ -314,6 +314,16 @@ groups:
           runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-api-errors"
   - name: "langsmith-egress"
     rules:
+      - alert: "LangSmithLicenceCheckFailing"
+        expr: "((count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+        for: "5m"
+        labels:
+          severity: "critical"
+          signal: "licence-check-failing"
+        annotations:
+          summary: "LangSmith cannot start: platform-backend exits on its licence check: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable beacon needs the proxy, the firewall, or TLS inspection fixed."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing"
       - alert: "LangSmithCertificateExpiry"
         expr: "((min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~\".+\"} - time()) / 86400) <= 7) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
         for: "1h"

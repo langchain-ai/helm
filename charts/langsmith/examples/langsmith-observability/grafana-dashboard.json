@@ -4852,6 +4852,110 @@
         "kind": "Panel",
         "spec": {
           "id": 10045,
+          "title": "LangSmith cannot start: platform-backend exits on its licence check",
+          "description": "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable beacon needs the proxy, the firewall, or TLS inspection fixed.\n\nLevels: alert at or above 1 for 5m (urgent). Needs: kube-state-metrics. Source: A lab install whose key expired, 2026-12-10; a licence that expired in production, 2026-11.",
+          "links": [
+            {
+              "title": "What to do",
+              "url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing",
+              "targetBlank": true
+            }
+          ],
+          "transparent": false,
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)",
+                        "legendFormat": "{{namespace}}",
+                        "instant": false,
+                        "range": true
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "colorMode": "background_solid",
+                "graphMode": "area",
+                "textMode": "auto",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "decimals": 0,
+                  "noValue": "0",
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "#161F34",
+                        "value": null
+                      },
+                      {
+                        "color": "#8C3D3D",
+                        "value": 1
+                      }
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null+nan",
+                        "result": {
+                          "color": "#161F34",
+                          "index": 0
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "overview-10046": {
+        "kind": "Panel",
+        "spec": {
+          "id": 10046,
           "title": "Usage reports to LangChain that failed, last hour",
           "description": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: A licence that expired in production, 2026-11; a TLS-inspecting proxy, 2026-11.",
           "links": [
@@ -4952,10 +5056,10 @@
           }
         }
       },
-      "overview-10046": {
+      "overview-10047": {
         "kind": "Panel",
         "spec": {
-          "id": 10046,
+          "id": 10047,
           "title": "Engine usage refused by the licence, last hour",
           "description": "LangChain refused Engine's usage for this licence: Engine is not in it, or the key is wrong.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: Engine's usage reporter (smith-go engine/usage).",
           "links": [
@@ -5056,10 +5160,10 @@
           }
         }
       },
-      "overview-10047": {
+      "overview-10048": {
         "kind": "Panel",
         "spec": {
-          "id": 10047,
+          "id": 10048,
           "title": "Tool server calls that failed (5xx)",
           "description": "MCP servers that agents call through LangSmith's tool gateway fail. The breakdown names the server; it is usually the server or its credentials, not LangSmith.\n\nLevels: early level at or above 5. Needs: LangSmith service metrics. Source: The tool gateway's own metrics (smith-go managedtools).",
           "links": [
@@ -5160,10 +5264,10 @@
           }
         }
       },
-      "overview-10048": {
+      "overview-10049": {
         "kind": "Panel",
         "spec": {
-          "id": 10048,
+          "id": 10049,
           "title": "Days until the nearest certificate expires",
           "description": "The UI, the API and sandbox callbacks stop at expiry. cert-manager renews 30 days ahead by default, so under 14 days means renewal is failing: read the Certificate's events.\n\nLevels: early level below 14; alert below 7 for 1h (non-urgent). Needs: cert-manager's controller metrics, where it issues the installation's certificates. Source: cert-manager's renewal window.",
           "links": [
@@ -5268,10 +5372,10 @@
           }
         }
       },
-      "overview-10049": {
+      "overview-10050": {
         "kind": "Panel",
         "spec": {
-          "id": 10049,
+          "id": 10050,
           "title": "Deployments with no available pod",
           "description": "A component is down, and its own signals go quiet with it. kubectl get deploy shows which.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics. Source: Alert 12; LangSmith Lite (every deployment, not SmithDB's alone).",
           "links": [
@@ -5372,10 +5476,10 @@
           }
         }
       },
-      "overview-10050": {
+      "overview-10051": {
         "kind": "Panel",
         "spec": {
-          "id": 10050,
+          "id": 10051,
           "title": "StatefulSets with no ready pod",
           "description": "An in-chart store is down: Redis, Postgres, ClickHouse or RustFS run as StatefulSets, which the deployments signal does not see. Everything that reads it fails next.\n\nLevels: alert at or above 1 for 5m (urgent). Needs: kube-state-metrics. Source: Mission Control's workload_unavailable rule.",
           "links": [
@@ -5476,10 +5580,10 @@
           }
         }
       },
-      "overview-10051": {
+      "overview-10052": {
         "kind": "Panel",
         "spec": {
-          "id": 10051,
+          "id": 10052,
           "title": "Most restarts of one container in 30 minutes",
           "description": "Usually a container over its memory limit. The first sign a component is too small.\n\nLevels: early level at or above 1; alert at or above 3 for 0m (non-urgent). Needs: kube-state-metrics. Source: Alert 13.",
           "links": [
@@ -5584,10 +5688,10 @@
           }
         }
       },
-      "overview-10052": {
+      "overview-10053": {
         "kind": "Panel",
         "spec": {
-          "id": 10052,
+          "id": 10053,
           "title": "Containers OOM-killed in 30 minutes",
           "description": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics. Source: A production installation, 2026-11.",
           "links": [
@@ -5688,10 +5792,10 @@
           }
         }
       },
-      "overview-10053": {
+      "overview-10054": {
         "kind": "Panel",
         "spec": {
-          "id": 10053,
+          "id": 10054,
           "title": "Memory of its limit, fullest container",
           "description": "A container near its limit is OOM-killed next. Raise its limit, or add replicas.\n\nLevels: early level at or above 80; alert at or above 95 for 10m (non-urgent). Needs: the kubelet's cAdvisor and volume statistics, kube-state-metrics. Source: LangSmith Lite; Dave Stampfli's AKS kit.",
           "links": [
@@ -5796,10 +5900,10 @@
           }
         }
       },
-      "overview-10054": {
+      "overview-10055": {
         "kind": "Panel",
         "spec": {
-          "id": 10054,
+          "id": 10055,
           "title": "Autoscalers at their maximum",
           "description": "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Datadog SmithDB tab; an autoscaler that never scaled, in production.",
           "links": [
@@ -5900,10 +6004,10 @@
           }
         }
       },
-      "overview-10055": {
+      "overview-10056": {
         "kind": "Panel",
         "spec": {
-          "id": 10055,
+          "id": 10056,
           "title": "Containers that cannot start",
           "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics. Source: Insights and Chat behind a TLS-inspecting proxy, 2026-11.",
           "links": [
@@ -6004,10 +6108,10 @@
           }
         }
       },
-      "overview-10056": {
+      "overview-10057": {
         "kind": "Panel",
         "spec": {
-          "id": 10056,
+          "id": 10057,
           "title": "Pods waiting for a node",
           "description": "No node has the CPU, memory or volume a pod asks for. A rollout or an autoscaler stops there; add nodes or lower the requests.\n\nLevels: alert at or above 1 for 15m (non-urgent). Needs: kube-state-metrics. Source: OpenShift SmithDB and Fleet CPU shortfall (terraform#630 session log); bare-metal datastores Pending for ten minutes (2026-10-30).",
           "links": [
@@ -6108,10 +6212,10 @@
           }
         }
       },
-      "overview-10057": {
+      "overview-10058": {
         "kind": "Panel",
         "spec": {
-          "id": 10057,
+          "id": 10058,
           "title": "Pods evicted",
           "description": "The node ran short of memory or disk and removed a pod; evictions never show as restarts. Find the node's pressure, then the pod with no memory limit.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Mission Control's evicted_pods rule.",
           "links": [
@@ -6212,10 +6316,10 @@
           }
         }
       },
-      "overview-10058": {
+      "overview-10059": {
         "kind": "Panel",
         "spec": {
-          "id": 10058,
+          "id": 10059,
           "title": "Jobs that failed (migrations, hooks)",
           "description": "A migration or hook Job gave up. Helm reports only BackoffLimitExceeded; the Job's pod logs say why. An upgrade that continues past a failed migration serves on an old schema.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: The module's deploy script, which reports failed hook Jobs for the same reason.",
           "links": [
@@ -6316,10 +6420,10 @@
           }
         }
       },
-      "overview-10059": {
+      "overview-10060": {
         "kind": "Panel",
         "spec": {
-          "id": 10059,
+          "id": 10060,
           "title": "Autoscalers that cannot read their metric",
           "description": "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: KEDA rejecting the queue ScaledObjects, 2026-12.",
           "links": [
@@ -6420,10 +6524,10 @@
           }
         }
       },
-      "overview-10060": {
+      "overview-10061": {
         "kind": "Panel",
         "spec": {
-          "id": 10060,
+          "id": 10061,
           "title": "Volume claims not bound",
           "description": "A store's volume was never provisioned: no default StorageClass, or one that cannot place it. Its pod stays Pending.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: OpenShift's existing-cluster install, terraform#630.",
           "links": [
@@ -14792,6 +14896,112 @@
         "kind": "Panel",
         "spec": {
           "id": 70001,
+          "title": "LangSmith cannot start: platform-backend exits on its licence check",
+          "description": "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable beacon needs the proxy, the firewall, or TLS inspection fixed.\n\nLevels: alert at or above 1 for 5m (urgent). Needs: kube-state-metrics. Source: A lab install whose key expired, 2026-12-10; a licence that expired in production, 2026-11.",
+          "links": [
+            {
+              "title": "What to do",
+              "url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing",
+              "targetBlank": true
+            }
+          ],
+          "transparent": false,
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "expr": "count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)",
+                        "legendFormat": "{{namespace}}",
+                        "instant": false,
+                        "range": true
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "noValue": "0",
+                  "color": {
+                    "mode": "shades",
+                    "fixedColor": "#7FC8FF"
+                  },
+                  "custom": {
+                    "axisSoftMax": 1.2,
+                    "drawStyle": "line",
+                    "lineWidth": 2,
+                    "fillOpacity": 0,
+                    "stacking": {
+                      "mode": "none"
+                    },
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "thresholdsStyle": {
+                      "mode": "dashed+area"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "transparent",
+                        "value": null
+                      },
+                      {
+                        "color": "#DB8C8C",
+                        "value": 1
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "egress-70002": {
+        "kind": "Panel",
+        "spec": {
+          "id": 70002,
           "title": "Usage reports to LangChain that failed, last hour",
           "description": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: A licence that expired in production, 2026-11; a TLS-inspecting proxy, 2026-11.",
           "links": [
@@ -14894,10 +15104,10 @@
           }
         }
       },
-      "egress-70002": {
+      "egress-70003": {
         "kind": "Panel",
         "spec": {
-          "id": 70002,
+          "id": 70003,
           "title": "Engine usage refused by the licence, last hour",
           "description": "LangChain refused Engine's usage for this licence: Engine is not in it, or the key is wrong.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: Engine's usage reporter (smith-go engine/usage).",
           "links": [
@@ -15000,10 +15210,10 @@
           }
         }
       },
-      "egress-70003": {
+      "egress-70004": {
         "kind": "Panel",
         "spec": {
-          "id": 70003,
+          "id": 70004,
           "title": "Usage report batches that failed, by reporter",
           "description": "Each failure is a batch that did not reach beacon; it is retried.",
           "links": [],
@@ -15158,10 +15368,10 @@
           }
         }
       },
-      "egress-70004": {
+      "egress-70005": {
         "kind": "Panel",
         "spec": {
-          "id": 70004,
+          "id": 70005,
           "title": "Usage report rows sent",
           "description": "Rows per second reaching beacon: the proof the route works.",
           "links": [],
@@ -15294,10 +15504,10 @@
           }
         }
       },
-      "egress-70005": {
+      "egress-70006": {
         "kind": "Panel",
         "spec": {
-          "id": 70005,
+          "id": 70006,
           "title": "Tool server calls that failed (5xx)",
           "description": "MCP servers that agents call through LangSmith's tool gateway fail. The breakdown names the server; it is usually the server or its credentials, not LangSmith.\n\nLevels: early level at or above 5. Needs: LangSmith service metrics. Source: The tool gateway's own metrics (smith-go managedtools).",
           "links": [
@@ -15400,10 +15610,10 @@
           }
         }
       },
-      "egress-70006": {
+      "egress-70007": {
         "kind": "Panel",
         "spec": {
-          "id": 70006,
+          "id": 70007,
           "title": "Tool server calls by server and status",
           "description": "MCP calls through the tool gateway in platform-backend.",
           "links": [],
@@ -15494,10 +15704,10 @@
           }
         }
       },
-      "egress-70007": {
+      "egress-70008": {
         "kind": "Panel",
         "spec": {
-          "id": 70007,
+          "id": 70008,
           "title": "OpenAPI tool calls by status class",
           "description": "Calls to OpenAPI tool servers, by the upstream's answer.",
           "links": [],
@@ -15588,10 +15798,10 @@
           }
         }
       },
-      "egress-70008": {
+      "egress-70009": {
         "kind": "Panel",
         "spec": {
-          "id": 70008,
+          "id": 70009,
           "title": "Days until the nearest certificate expires",
           "description": "The UI, the API and sandbox callbacks stop at expiry. cert-manager renews 30 days ahead by default, so under 14 days means renewal is failing: read the Certificate's events.\n\nLevels: early level below 14; alert below 7 for 1h (non-urgent). Needs: cert-manager's controller metrics, where it issues the installation's certificates. Source: cert-manager's renewal window.",
           "links": [
@@ -15697,10 +15907,10 @@
           }
         }
       },
-      "egress-70009": {
+      "egress-70010": {
         "kind": "Panel",
         "spec": {
-          "id": 70009,
+          "id": 70010,
           "title": "",
           "description": "",
           "links": [],
@@ -15720,7 +15930,7 @@
             "spec": {
               "options": {
                 "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible. Needed upstream: A /metrics endpoint with calls by provider, model and status. (This bundle's component survey, 2026-12-10)\n- A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read. Needed upstream: A langsmith_license_expiry_timestamp_seconds gauge. (A production installation's ask, 2026-11)\n- A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it. Needed upstream: A counter of licence checks by result. (a TLS-inspecting proxy, 2026-11)"
+                "content": "**Not measurable yet.**\n\n- The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible. Needed upstream: A /metrics endpoint with calls by provider, model and status. (This bundle's component survey, 2026-12-10)\n- A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read. Needed upstream: A langsmith_license_expiry_timestamp_seconds gauge. (A production installation's ask, 2026-11)\n- A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it, and only after the fact (the licence-check-failing signal). Needed upstream: A counter of licence checks by result. (a TLS-inspecting proxy, 2026-11)"
               },
               "fieldConfig": {
                 "defaults": {},
@@ -27944,6 +28154,19 @@
                                     "name": "overview-10048"
                                   }
                                 }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 0,
+                                  "y": 4,
+                                  "width": 6,
+                                  "height": 4,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "overview-10049"
+                                  }
+                                }
                               }
                             ]
                           }
@@ -27968,19 +28191,6 @@
                                   "height": 4,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "overview-10049"
-                                  }
-                                }
-                              },
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 6,
-                                  "y": 0,
-                                  "width": 6,
-                                  "height": 4,
-                                  "element": {
-                                    "kind": "ElementReference",
                                     "name": "overview-10050"
                                   }
                                 }
@@ -27988,7 +28198,7 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 12,
+                                  "x": 6,
                                   "y": 0,
                                   "width": 6,
                                   "height": 4,
@@ -28001,7 +28211,7 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 18,
+                                  "x": 12,
                                   "y": 0,
                                   "width": 6,
                                   "height": 4,
@@ -28014,8 +28224,8 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 0,
-                                  "y": 4,
+                                  "x": 18,
+                                  "y": 0,
                                   "width": 6,
                                   "height": 4,
                                   "element": {
@@ -28027,7 +28237,7 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 6,
+                                  "x": 0,
                                   "y": 4,
                                   "width": 6,
                                   "height": 4,
@@ -28040,7 +28250,7 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 12,
+                                  "x": 6,
                                   "y": 4,
                                   "width": 6,
                                   "height": 4,
@@ -28053,7 +28263,7 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 18,
+                                  "x": 12,
                                   "y": 4,
                                   "width": 6,
                                   "height": 4,
@@ -28066,8 +28276,8 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 0,
-                                  "y": 8,
+                                  "x": 18,
+                                  "y": 4,
                                   "width": 6,
                                   "height": 4,
                                   "element": {
@@ -28079,7 +28289,7 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 6,
+                                  "x": 0,
                                   "y": 8,
                                   "width": 6,
                                   "height": 4,
@@ -28092,7 +28302,7 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 12,
+                                  "x": 6,
                                   "y": 8,
                                   "width": 6,
                                   "height": 4,
@@ -28105,13 +28315,26 @@
                               {
                                 "kind": "GridLayoutItem",
                                 "spec": {
-                                  "x": 18,
+                                  "x": 12,
                                   "y": 8,
                                   "width": 6,
                                   "height": 4,
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "overview-10060"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 18,
+                                  "y": 8,
+                                  "width": 6,
+                                  "height": 4,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "overview-10061"
                                   }
                                 }
                               }
@@ -29723,6 +29946,19 @@
                                     "name": "egress-70004"
                                   }
                                 }
+                              },
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 8,
+                                  "y": 9,
+                                  "width": 8,
+                                  "height": 9,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "egress-70005"
+                                  }
+                                }
                               }
                             ]
                           }
@@ -29747,7 +29983,7 @@
                                   "height": 9,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "egress-70005"
+                                    "name": "egress-70006"
                                   }
                                 }
                               },
@@ -29760,7 +29996,7 @@
                                   "height": 9,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "egress-70006"
+                                    "name": "egress-70007"
                                   }
                                 }
                               },
@@ -29773,7 +30009,7 @@
                                   "height": 9,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "egress-70007"
+                                    "name": "egress-70008"
                                   }
                                 }
                               }
@@ -29800,7 +30036,7 @@
                                   "height": 9,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "egress-70008"
+                                    "name": "egress-70009"
                                   }
                                 }
                               }
@@ -29827,7 +30063,7 @@
                                   "height": 5,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "egress-70009"
+                                    "name": "egress-70010"
                                   }
                                 }
                               }

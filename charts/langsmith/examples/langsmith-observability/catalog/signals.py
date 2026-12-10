@@ -355,6 +355,15 @@ SIGNALS = (
       "The Deployments page's pool metrics", ("agent-server",), warn=1, zero_when_absent=True),
 
     # Egress: what LangSmith calls outside the cluster
+    Signal("licence-check-failing", "Egress", "LangChain", "LangSmith cannot start: platform-backend exits on its licence check",
+      'count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~"{ns}",'
+      'pod=~".*-platform-backend-.*",reason="CrashLoopBackOff"} == 1)',
+      "short", "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; "
+      "backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the "
+      "cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable "
+      "beacon needs the proxy, the firewall, or TLS inspection fixed.",
+      "A lab install whose key expired, 2026-12-10; a licence that expired in production, 2026-11",
+      ("kube-state-metrics",), crit=1, for_="5m", severity="urgent", zero_when_absent=True),
     Signal("usage-reports-failing", "Egress", "LangChain", "Usage reports to LangChain that failed, last hour",
       f'ceil(sum by (namespace) (increase({{__name__=~"{USAGE_FAILURES}",namespace=~"{{ns}}"}}[1h])))',
       "short", "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when "
@@ -499,7 +508,7 @@ GAPS = (
         "expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
         "A langsmith_license_expiry_timestamp_seconds gauge.", "A production installation's ask, 2026-11"),
     Gap("licence-check", "Egress", "A failed licence check makes platform-backend and ingest-queue exit; only their "
-        "restarts show it.", "A counter of licence checks by result.", "a TLS-inspecting proxy, 2026-11"),
+        "restarts show it, and only after the fact (the licence-check-failing signal).", "A counter of licence checks by result.", "a TLS-inspecting proxy, 2026-11"),
     Gap("agent-deployments", "Agents", "Agent deployments the operator creates carry no app.kubernetes.io labels and "
         "may run outside the release's namespace, so the chart's PodMonitor cannot select them.",
         "The chart's standard labels on operator-made pods.", "This bundle's component survey, 2026-12-10"),

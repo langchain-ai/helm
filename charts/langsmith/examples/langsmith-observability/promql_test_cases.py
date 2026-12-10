@@ -320,6 +320,9 @@ def catalog_cases():
         fires("query-failures", [{"series": reads % ("ls-smithdb-stats-query-7c9-x1", "14"), "values": "0+10x20"},
                                  {"series": reads % ("ls-smithdb-stats-query-7c9-x1", "0"), "values": "0+10x20"},
                                  {"series": reads % ("ls-smithdb-query-7c9-x1", "0"), "values": "0+400x20"}], "15m"),
+        # The licence check: platform-backend's crash loop, not another component's.
+        fires("licence-check-failing", [{"series": 'kube_pod_container_status_waiting_reason{namespace="unit",pod="ls-platform-backend-7c9-x1",container="platform-backend",reason="CrashLoopBackOff"}', "values": "1x10"}], "6m"),
+        quiet("licence-check-failing", [{"series": 'kube_pod_container_status_waiting_reason{namespace="unit",pod="ls-ingest-queue-7c9-x1",container="ingest-queue",reason="CrashLoopBackOff"}', "values": "1x10"}], "6m"),
         # A crash loop is a failure; a container still being created is not.
         fires("pods-not-starting", [{"series": waiting % "CrashLoopBackOff", "values": "1x10"}], "5m"),
         quiet("pods-not-starting", [{"series": waiting % "ContainerCreating", "values": "1x10"}], "5m"),
