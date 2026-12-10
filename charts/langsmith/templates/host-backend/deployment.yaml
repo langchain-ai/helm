@@ -3,7 +3,6 @@
   value: {{ default .Values.config.basePath .Values.config.deployment.basePath | quote }}
 - name: HOSTED_K8S_CLUSTER_DOMAIN
   value: {{ .Values.clusterDomain | quote }}
-{{- /* The public path of the host-backend API, which its docs page and OpenAPI paths use. */}}
 - name: HOST_DOCS_PREFIX
   value: {{ with (default .Values.config.basePath .Values.config.deployment.basePath) }}/{{ . }}{{ end }}/api-host
 {{- /* Agent Builder OAuth and Trigger Server configuration */ -}}

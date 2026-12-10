@@ -2445,33 +2445,15 @@ A deployment gets its service account and pod token at its next deploy, so redep
 ### Unified Host Backend
 
 By default (`hostBackend.topology: unified`), the backend pods serve the
-deployments API at `/host` and no host-backend pod runs. The `host-backend`
-Service and the public `/api-host` path stay the same, so callers do not change.
-Set `hostBackend.topology: cluster` for a separate host-backend pod on
-installations with heavy deployment traffic.
+deployments API and no host-backend pod runs. Size `backend.deployment.resources`
+for both. The backend's ServiceAccount gets host-backend's RBAC. Set
+`hostBackend.topology: cluster` for a separate host-backend pod.
 
-With `unified`, the backend pods share their resources with the deployments API,
-so size `backend.deployment.resources` for both. The backend's service account
-gets host-backend's RBAC, including access to Secrets and StatefulSets in the
-namespace. A host-backend configuration error now stops the backend pods.
-
-With `unified`, the chart fails if these host-backend values are set. Move each one to
-the backend pod:
-
-| Host backend value | Backend value |
-|---|---|
-| `hostBackend.deployment.extraEnv` | `backend.deployment.extraEnv` |
-| `hostBackend.deployment.volumes` | `backend.deployment.volumes` |
-| `hostBackend.deployment.volumeMounts` | `backend.deployment.volumeMounts` |
-| `hostBackend.deployment.labels`, `.annotations` | `backend.deployment.labels`, `.annotations` |
-| `hostBackend.deployment.sidecars`, `.initContainers` | `backend.deployment.sidecars`, `.initContainers` |
-| `hostBackend.deployment.extraContainerConfig` | `backend.deployment.extraContainerConfig` |
-| `hostBackend.serviceAccount.create`, `.name`, `.annotations` | `backend.serviceAccount.create`, `.name`, `.annotations` |
-| `hostBackend.rbac.create: false` | Bind your RBAC to the backend ServiceAccount |
-
-It also fails if `backend.deployment.command` is not the image entrypoint: a custom
-command does not start the combined app. Sizing and placement values (`resources`,
-`autoscaling`, `nodeSelector`, and similar) do not fail: the backend's own values apply.
+With `unified`, the chart fails if host-backend-only values are set: move
+`hostBackend.deployment` `extraEnv`, `volumes`, `volumeMounts`, `labels`,
+`annotations`, `sidecars`, `initContainers` and `extraContainerConfig`, and
+`hostBackend.serviceAccount` settings, to the same keys under `backend`. It also
+fails on `hostBackend.rbac.create: false`, a custom `backend.deployment.command` or a backend image older than 0.19.8.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -2556,7 +2538,7 @@ command does not start the combined app. Sizing and placement values (`resources
 | hostBackend.serviceAccount.create | bool | `true` |  |
 | hostBackend.serviceAccount.labels | object | `{}` |  |
 | hostBackend.serviceAccount.name | string | `""` |  |
-| hostBackend.topology | string | `"unified"` | `unified` serves the host-backend API from the backend pods at /host and is good for most installations; the backend pods then also get host-backend's Kubernetes permissions, so size backend.deployment.resources for both. `cluster` runs a separate host-backend pod; use it for installations with heavy deployment traffic. Only applies when config.deployment.enabled or hostBackend.enabled is true. |
+| hostBackend.topology | string | `"unified"` | `unified` serves the host-backend API from the backend pods. `cluster` runs a separate host-backend pod. |
 
 ## Frontend
 

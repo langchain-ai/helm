@@ -1,4 +1,4 @@
-# Unified topologies: the queue pods run the listener, platform-backend serves the agent gateway, and the backend pods serve the host-backend API.
+# Unified topologies: the queue pods run the listener, platform-backend serves the agent gateway, and backend serves host-backend.
 
 config:
   langsmithLicenseKey: "YOUR_LICENSE_KEY"

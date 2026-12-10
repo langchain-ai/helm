@@ -25,7 +25,6 @@ spec:
   ports:
     - name: host-backend
       port: {{ .Values.hostBackend.service.port }}
-      {{- /* Embedded, the backend pods serve the host API on their own port. */}}
       targetPort: {{ ternary "backend" "host-backend" (eq (include "langsmith.hostBackendEmbedded" .) "true") }}
       protocol: TCP
   selector:

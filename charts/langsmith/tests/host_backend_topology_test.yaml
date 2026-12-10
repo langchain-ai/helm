@@ -6,8 +6,6 @@ set:
   config.skipValidation: true
   config.deployment.enabled: true
 tests:
-  # --- Standalone (default) ---
-
   - it: cluster topology renders the host-backend deployment
     template: templates/host-backend/deployment.yaml
     set:
@@ -64,8 +62,6 @@ tests:
       - equal:
           path: subjects[0].name
           value: RELEASE-NAME-langsmith-host-backend
-
-  # --- Unified ---
 
   - it: defaults to unified topology
     template: templates/host-backend/deployment.yaml

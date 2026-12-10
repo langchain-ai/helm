@@ -1421,29 +1421,20 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 {{- end -}}
 
-{{/*
-"true" when the backend pods serve the host-backend API, so no host-backend
-Deployment renders. Empty otherwise.
-*/}}
+{{/* "true" when the backend pods serve the host-backend API. */}}
 {{- define "langsmith.hostBackendEmbedded" -}}
 {{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (eq .Values.hostBackend.topology "unified") -}}
 true
 {{- end -}}
 {{- end -}}
 
-{{/*
-True when a standalone host-backend Deployment runs.
-*/}}
 {{- define "langsmith.hostBackendStandalone" -}}
 {{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (ne .Values.hostBackend.topology "unified") -}}
 true
 {{- end -}}
 {{- end -}}
 
-{{/*
-The ServiceAccount that serves the host-backend API: the backend's when
-topology is unified, else host-backend's. It gets host-backend's RBAC.
-*/}}
+{{/* The ServiceAccount that gets host-backend's RBAC. */}}
 {{- define "langsmith.hostApiServiceAccountName" -}}
 {{- if include "langsmith.hostBackendEmbedded" . -}}
 {{ include "backend.serviceAccountName" . }}
@@ -1452,9 +1443,6 @@ topology is unified, else host-backend's. It gets host-backend's RBAC.
 {{- end -}}
 {{- end -}}
 
-{{/*
-In-cluster URL of the host-backend API. The backend app mounts it at /host.
-*/}}
 {{- define "langsmith.hostBackendUrl" -}}
 http://{{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.hostBackend.service.port }}{{ if include "langsmith.hostBackendEmbedded" . }}/host{{ end }}
 {{- end -}}

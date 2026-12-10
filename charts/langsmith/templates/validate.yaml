@@ -115,15 +115,13 @@ AWS Marketplace Helm template verification).
 {{- if not (has .Values.hostBackend.topology (list "cluster" "unified")) -}}
 {{- fail "hostBackend.topology must be one of: cluster, unified." -}}
 {{- end -}}
-{{- /* With a unified host-backend, the host API calls the Kubernetes API with the backend's ServiceAccount token. */ -}}
 {{- if and (include "langsmith.hostBackendEmbedded" .) (not .Values.backend.serviceAccount.automountServiceAccountToken) -}}
 {{- fail "A unified host-backend topology requires backend.serviceAccount.automountServiceAccountToken: the host-backend API manages deployments through the Kubernetes API." -}}
 {{- end -}}
-{{- /* Host-backend's Role can read and write Secrets, so it must not go to the namespace's default ServiceAccount, which every pod without its own uses. */ -}}
+{{- /* Every pod without its own ServiceAccount runs as default, and the Role can read Secrets. */ -}}
 {{- if and (include "langsmith.hostBackendEmbedded" .) (eq (include "backend.serviceAccountName" . | trim) "default") -}}
 {{- fail "A unified host-backend topology gives host-backend's RBAC to the backend ServiceAccount, which here is the namespace's default ServiceAccount. Set backend.serviceAccount.create: true or backend.serviceAccount.name, or set hostBackend.topology: cluster." -}}
 {{- end -}}
-{{- /* Backend images before 0.19.8 have no combined app, so the backend pods would not serve the host-backend API. Tags that are not versions are not checked. */ -}}
 {{- if include "langsmith.hostBackendEmbedded" . -}}
 {{- $backendTag := toString (.Values.images.backendImage.tag | default .Chart.AppVersion) -}}
 {{- $backendVersion := regexFind "^v?[0-9]+\\.[0-9]+\\.[0-9]+" $backendTag -}}
@@ -131,7 +129,6 @@ AWS Marketplace Helm template verification).
 {{- fail (printf "A unified host-backend topology needs backend image 0.19.8 or later, but images.backendImage.tag is %s. Upgrade the image or set hostBackend.topology: cluster." $backendTag) -}}
 {{- end -}}
 {{- end -}}
-{{- /* A unified host-backend has no pod or ServiceAccount of its own, so host-backend-only env, volumes and identity would be dropped without notice. */ -}}
 {{- if include "langsmith.hostBackendEmbedded" . -}}
 {{- $ignored := list -}}
 {{- with .Values.hostBackend.deployment -}}
@@ -150,7 +147,6 @@ AWS Marketplace Helm template verification).
 {{- if .name }}{{ $ignored = append $ignored "hostBackend.serviceAccount.name -> backend.serviceAccount.name" }}{{ end -}}
 {{- if .annotations }}{{ $ignored = append $ignored "hostBackend.serviceAccount.annotations -> backend.serviceAccount.annotations" }}{{ end -}}
 {{- end -}}
-{{- /* The combined app starts from the image entrypoint, which a custom command skips. */ -}}
 {{- $command := .Values.backend.deployment.command | default list -}}
 {{- if and $command (or (ne (len $command) 1) (not (hasSuffix "entrypoint.sh" (first $command)))) }}{{ $ignored = append $ignored "backend.deployment.command -> remove it; a custom command skips APP_MODULE, so the backend would not serve the host-backend API" }}{{ end -}}
 {{- if $ignored -}}
