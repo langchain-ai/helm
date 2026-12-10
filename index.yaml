@@ -4164,6 +4164,20 @@ entries:
     - https://github.com/langchain-ai/helm/releases/download/langsmith-0.18.0-rc.1/langsmith-0.18.0-rc.1.tgz
     version: 0.18.0-rc.1
   - apiVersion: v2
+    appVersion: 0.17.2026121000
+    created: "2026-12-10T21:14:11.946566803Z"
+    description: Helm chart to deploy the langsmith application and all services it
+      depends on.
+    digest: c46200254e687eda4faf1239947fa77de78fced1a4ee4d11a956c2edc85a2fe1
+    maintainers:
+    - email: ankush@langchain.dev
+      name: Ankush
+    name: langsmith
+    type: application
+    urls:
+    - https://github.com/langchain-ai/helm/releases/download/langsmith-0.17.77/langsmith-0.17.77.tgz
+    version: 0.17.77
+  - apiVersion: v2
     appVersion: 0.17.2026120801
     created: "2026-12-10T03:19:47.928724474Z"
     description: Helm chart to deploy the langsmith application and all services it
@@ -14865,4 +14879,4 @@ entries:
     urls:
     - https://github.com/langchain-ai/helm/releases/download/open-gpts-0.1.0/open-gpts-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-10T19:26:17.030531841Z"
+generated: "2026-12-10T21:14:11.948616135Z"
