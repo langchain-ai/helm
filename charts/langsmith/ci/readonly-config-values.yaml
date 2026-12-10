@@ -476,8 +476,6 @@ backend:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
 hostBackend:
-  # unified-topology-values covers the unified topology.
-  topology: cluster
   deployment:
     resources:
       requests:
