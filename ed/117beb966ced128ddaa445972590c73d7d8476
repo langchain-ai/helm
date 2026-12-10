@@ -1,0 +1,73 @@
+charts/langsmith/templates/config-map.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 189
+charts/langsmith/templates/agent-gateway/service.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 1
+charts/langsmith/templates/_helpers.tpl
+  s_aed69e61711750::t_e3a1bd059a78e1 1543-1574,1583-1585
+  s_aed69e61711750::t_0e2849a9c74cd0 1586
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 4586-4587
+charts/langsmith/templates/agent-gateway/hpa.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 1
+charts/langsmith/templates/platform-backend/deployment.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 4-6,111
+charts/langsmith/templates/validate.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 60-84
+charts/langsmith/tests/auth_endpoint_test.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 94
+charts/langsmith/templates/frontend/config-map.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 618,620,627,1488,1490,1497
+charts/langsmith/tests/agent_gateway_test.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 6-275,305-371
+charts/langsmith/tests/deployment_priority_class_name_test.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 69
+charts/langgraph-dataplane/tests/operator_watch_namespace_test.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 1-39
+charts/langsmith/README.md
+  s_aed69e61711750::t_e3a1bd059a78e1 2764-2791,2849
+  s_aed69e61711750::t_5b45fb611e9987 3
+charts/langsmith/templates/agent-gateway/service-account.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 1
+charts/langgraph-dataplane/templates/operator/deployment.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 116
+charts/langsmith/tests/pod_service_account_test.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 64
+charts/langsmith/templates/agent-gateway/deployment.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 1
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_5b45fb611e9987 8
+charts/langgraph-dataplane/templates/_helpers.tpl
+  s_aed69e61711750::t_e3a1bd059a78e1 157-173
+charts/langgraph-dataplane/Chart.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 8
+charts/langgraph-dataplane/templates/operator/rbac.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 2,96,98
+charts/langgraph-dataplane/tests/operator_rbac_scope_test.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 1-142
+charts/langgraph-dataplane/values.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 94,181
+charts/langgraph-dataplane/README.md.gotmpl
+  s_aed69e61711750::t_e3a1bd059a78e1 19-26
+charts/langsmith/ci/unified-topology-values.yaml
+  s_aed69e61711750::t_e3a1bd059a78e1 1-131
+charts/langsmith/README.md.gotmpl
+  s_aed69e61711750::t_e3a1bd059a78e1 361-388
+charts/langgraph-dataplane/README.md
+  s_aed69e61711750::t_e3a1bd059a78e1 3,17-24,109,123,237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed117beb966ced128ddaa445972590c73d7d8476",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
