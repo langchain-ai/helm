@@ -70,7 +70,7 @@
     },
     "annotations": {
       "summary": "Runs lost: Redis evicted keys: {{ $value | humanize }} in {{ $labels.namespace }}",
-      "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; Klarna lost runs this way without an error anywhere.",
+      "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere.",
       "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost"
     },
     "enabled": true,
@@ -190,7 +190,7 @@
     },
     "annotations": {
       "summary": "Ingestion tasks waiting for a retry: {{ $value | humanize }} in {{ $labels.namespace }}",
-      "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; S&P Global's grew from 6,112 to 16,304 behind one missing KMS permission.",
+      "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission.",
       "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old"
     },
     "enabled": true,
@@ -690,7 +690,7 @@
     },
     "annotations": {
       "summary": "Containers OOM-killed in 30 minutes: {{ $value | humanize }} in {{ $labels.namespace }}",
-      "description": "A container ran out of memory. CPU autoscalers never react to this: Klarna's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
+      "description": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
       "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed"
     },
     "enabled": true,

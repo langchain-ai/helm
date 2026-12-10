@@ -708,7 +708,7 @@
     {
       "type": "timeseries",
       "title": "Oldest waiting ingestion task",
-      "description": "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency.\n\nLevels: early level at or above 600; alert at or above 1800 for 5m (urgent). Needs: LangSmith service metrics. Source: Alert 3; S&P Global's KMS denial, Abridge.",
+      "description": "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency.\n\nLevels: early level at or above 600; alert at or above 1800 for 5m (urgent). Needs: LangSmith service metrics. Source: Alert 3; a KMS denial and a write backlog in production.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -800,7 +800,7 @@
     {
       "type": "timeseries",
       "title": "API errors users see (5xx), every service",
-      "description": "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path.\n\nLevels: early level at or above 1; alert at or above 5 for 10m (urgent). Needs: LangSmith service metrics. Source: Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18.",
+      "description": "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path.\n\nLevels: early level at or above 1; alert at or above 5 for 10m (urgent). Needs: LangSmith service metrics. Source: Romain Priour's guidance: alert on every service's HTTP errors, 2026-03.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -985,7 +985,7 @@
     {
       "type": "timeseries",
       "title": "Redis memory of maxmemory",
-      "description": "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 4; Klarna, Abridge, Dave Stampfli's load test.",
+      "description": "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 4; two production installations; Dave Stampfli's load test.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1177,7 +1177,7 @@
     {
       "type": "stat",
       "title": "Runs lost: Redis evicted keys",
-      "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; Klarna lost runs this way without an error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 1; Klarna, 2026-11-06.",
+      "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 1; a production installation, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1264,7 +1264,7 @@
     {
       "type": "stat",
       "title": "Feedback lost: tasks out of retries",
-      "description": "Feedback is lost. Often feedback that arrives before its run is written; read ingest-queue's logs.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: LangSmith service metrics. Source: Alert 2; Klarna's feedback retry loop, 2026-11-09.",
+      "description": "Feedback is lost. Often feedback that arrives before its run is written; read ingest-queue's logs.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: LangSmith service metrics. Source: Alert 2; a feedback retry loop in production, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1528,7 +1528,7 @@
     {
       "type": "stat",
       "title": "Redis memory of maxmemory",
-      "description": "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 4; Klarna, Abridge, Dave Stampfli's load test.",
+      "description": "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 4; two production installations; Dave Stampfli's load test.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1797,7 +1797,7 @@
     {
       "type": "stat",
       "title": "Oldest waiting ingestion task",
-      "description": "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency.\n\nLevels: early level at or above 600; alert at or above 1800 for 5m (urgent). Needs: LangSmith service metrics. Source: Alert 3; S&P Global's KMS denial, Abridge.",
+      "description": "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency.\n\nLevels: early level at or above 600; alert at or above 1800 for 5m (urgent). Needs: LangSmith service metrics. Source: Alert 3; a KMS denial and a write backlog in production.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1887,7 +1887,7 @@
     {
       "type": "stat",
       "title": "Ingestion tasks waiting for a retry",
-      "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; S&P Global's grew from 6,112 to 16,304 behind one missing KMS permission.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics. Source: Alert 3; S&P Global, 2026-12-08.",
+      "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics. Source: Alert 3; a production installation, 2026-12.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1978,7 +1978,7 @@
     {
       "type": "stat",
       "title": "Oldest waiting feedback task",
-      "description": "Feedback waits; its retries hold the worker slots runs need. Feedback before its run is the usual cause.\n\nLevels: early level at or above 600; alert at or above 1800 for 15m (non-urgent). Needs: LangSmith service metrics. Source: Klarna's feedback retry loop, 2026-11-09.",
+      "description": "Feedback waits; its retries hold the worker slots runs need. Feedback before its run is the usual cause.\n\nLevels: early level at or above 600; alert at or above 1800 for 15m (non-urgent). Needs: LangSmith service metrics. Source: A feedback retry loop in production, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2353,7 +2353,7 @@
     {
       "type": "stat",
       "title": "API errors users see (5xx), every service",
-      "description": "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path.\n\nLevels: early level at or above 1; alert at or above 5 for 10m (urgent). Needs: LangSmith service metrics. Source: Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18.",
+      "description": "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path.\n\nLevels: early level at or above 1; alert at or above 5 for 10m (urgent). Needs: LangSmith service metrics. Source: Romain Priour's guidance: alert on every service's HTTP errors, 2026-03.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2716,7 +2716,7 @@
     {
       "type": "stat",
       "title": "Queries rejected by a full admission queue",
-      "description": "Query pods turn work away. More query replicas, or a separate stats-query pool for heavy reads.\n\nLevels: early level at or above 1. Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Datadog SmithDB tab; Klarna's query pools, 2026-11-17.",
+      "description": "Query pods turn work away. More query replicas, or a separate stats-query pool for heavy reads.\n\nLevels: early level at or above 1. Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Datadog SmithDB tab; separate query pools in production, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -3080,7 +3080,7 @@
     {
       "type": "stat",
       "title": "Compaction jobs that failed, worst kind",
-      "description": "One kind of job fails again and again, often too large for a worker's memory.\n\nLevels: early level at or above 20; alert at or above 50 for 0m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 11; Abridge, 2026-12-02.",
+      "description": "One kind of job fails again and again, often too large for a worker's memory.\n\nLevels: early level at or above 20; alert at or above 50 for 0m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 11; a production installation, 2026-12.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -3726,7 +3726,7 @@
     {
       "type": "stat",
       "title": "Object store operations that failed",
-      "description": "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling.\n\nLevels: early level at or above 1; alert at or above 5 for 15m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: S&P Global's KMS denial; Dave Stampfli's AKS kit.",
+      "description": "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling.\n\nLevels: early level at or above 1; alert at or above 5 for 15m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: A KMS denial in production; Dave Stampfli's AKS kit.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -4198,7 +4198,7 @@
     {
       "type": "stat",
       "title": "Usage reports to LangChain that failed, last hour",
-      "description": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: Klarna's licence outage, 2026-11-20; a TLS-inspecting proxy, #ask-infra 2026-11-13.",
+      "description": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: A licence that expired in production, 2026-11; a TLS-inspecting proxy, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -4828,7 +4828,7 @@
     {
       "type": "stat",
       "title": "Containers OOM-killed in 30 minutes",
-      "description": "A container ran out of memory. CPU autoscalers never react to this: Klarna's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics. Source: Klarna, 2026-11-17.",
+      "description": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics. Source: A production installation, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -5006,7 +5006,7 @@
     {
       "type": "stat",
       "title": "Autoscalers at their maximum",
-      "description": "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Datadog SmithDB tab; Pylon #35121.",
+      "description": "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Datadog SmithDB tab; an autoscaler that never scaled, in production.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -5093,7 +5093,7 @@
     {
       "type": "stat",
       "title": "Containers that cannot start",
-      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics. Source: Insights and Chat behind a TLS-inspecting proxy, #ask-infra 2026-11-13.",
+      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics. Source: Insights and Chat behind a TLS-inspecting proxy, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -5441,7 +5441,7 @@
     {
       "type": "stat",
       "title": "Autoscalers that cannot read their metric",
-      "description": "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: KEDA rejecting the queue ScaledObjects, #ask-infra 2026-12-07.",
+      "description": "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: KEDA rejecting the queue ScaledObjects, 2026-12.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -5745,7 +5745,7 @@
     {
       "type": "timeseries",
       "title": "Runs lost: Redis evicted keys",
-      "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; Klarna lost runs this way without an error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 1; Klarna, 2026-11-06.",
+      "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 1; a production installation, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -5834,7 +5834,7 @@
     {
       "type": "timeseries",
       "title": "Feedback lost: tasks out of retries",
-      "description": "Feedback is lost. Often feedback that arrives before its run is written; read ingest-queue's logs.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: LangSmith service metrics. Source: Alert 2; Klarna's feedback retry loop, 2026-11-09.",
+      "description": "Feedback is lost. Often feedback that arrives before its run is written; read ingest-queue's logs.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: LangSmith service metrics. Source: Alert 2; a feedback retry loop in production, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -6117,7 +6117,7 @@
     {
       "type": "timeseries",
       "title": "Redis memory of maxmemory",
-      "description": "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 4; Klarna, Abridge, Dave Stampfli's load test.",
+      "description": "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace. Source: Alert 4; two production installations; Dave Stampfli's load test.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -6805,7 +6805,7 @@
     {
       "type": "timeseries",
       "title": "Oldest waiting ingestion task",
-      "description": "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency.\n\nLevels: early level at or above 600; alert at or above 1800 for 5m (urgent). Needs: LangSmith service metrics. Source: Alert 3; S&P Global's KMS denial, Abridge.",
+      "description": "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency.\n\nLevels: early level at or above 600; alert at or above 1800 for 5m (urgent). Needs: LangSmith service metrics. Source: Alert 3; a KMS denial and a write backlog in production.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -6897,7 +6897,7 @@
     {
       "type": "timeseries",
       "title": "Ingestion tasks waiting for a retry",
-      "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; S&P Global's grew from 6,112 to 16,304 behind one missing KMS permission.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics. Source: Alert 3; S&P Global, 2026-12-08.",
+      "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics. Source: Alert 3; a production installation, 2026-12.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -6989,7 +6989,7 @@
     {
       "type": "timeseries",
       "title": "Oldest waiting feedback task",
-      "description": "Feedback waits; its retries hold the worker slots runs need. Feedback before its run is the usual cause.\n\nLevels: early level at or above 600; alert at or above 1800 for 15m (non-urgent). Needs: LangSmith service metrics. Source: Klarna's feedback retry loop, 2026-11-09.",
+      "description": "Feedback waits; its retries hold the worker slots runs need. Feedback before its run is the usual cause.\n\nLevels: early level at or above 600; alert at or above 1800 for 15m (non-urgent). Needs: LangSmith service metrics. Source: A feedback retry loop in production, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -7269,7 +7269,7 @@
     {
       "type": "timeseries",
       "title": "Feedback tasks: pending and waiting for a retry",
-      "description": "Retries are usually feedback that arrived before its run; they hold the worker slots runs need (Klarna, 2026-11-09; the Datadog SmithDB tab).",
+      "description": "Retries are usually feedback that arrived before its run; they hold the worker slots runs need (a feedback retry loop in production, 2026-11; the Datadog SmithDB tab).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -8591,7 +8591,7 @@
     {
       "type": "timeseries",
       "title": "API errors users see (5xx), every service",
-      "description": "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path.\n\nLevels: early level at or above 1; alert at or above 5 for 10m (urgent). Needs: LangSmith service metrics. Source: Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18.",
+      "description": "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path.\n\nLevels: early level at or above 1; alert at or above 5 for 10m (urgent). Needs: LangSmith service metrics. Source: Romain Priour's guidance: alert on every service's HTTP errors, 2026-03.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -9130,7 +9130,7 @@
     {
       "type": "timeseries",
       "title": "Queries rejected by a full admission queue",
-      "description": "Query pods turn work away. More query replicas, or a separate stats-query pool for heavy reads.\n\nLevels: early level at or above 1. Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Datadog SmithDB tab; Klarna's query pools, 2026-11-17.",
+      "description": "Query pods turn work away. More query replicas, or a separate stats-query pool for heavy reads.\n\nLevels: early level at or above 1. Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Datadog SmithDB tab; separate query pools in production, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -9527,7 +9527,7 @@
     {
       "type": "timeseries",
       "title": "Peak memory per query, p99, by source (top 8)",
-      "description": "One heavy query can OOM a query pod at low CPU (Klarna); route heavy reads to stats-query.",
+      "description": "One heavy query can OOM a query pod at low CPU, as in production; route heavy reads to stats-query.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -9619,7 +9619,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "**Not measurable yet.**\n\n- Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric. Needed upstream: A counter of reads served by each store. (Quentin Brosse, Klarna)"
+        "content": "**Not measurable yet.**\n\n- Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric. Needed upstream: A counter of reads served by each store. (A production installation migrating to SmithDB)"
       },
       "id": 130,
       "gridPos": {
@@ -10120,7 +10120,7 @@
     {
       "type": "timeseries",
       "title": "Compaction jobs that failed, worst kind",
-      "description": "One kind of job fails again and again, often too large for a worker's memory.\n\nLevels: early level at or above 20; alert at or above 50 for 0m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 11; Abridge, 2026-12-02.",
+      "description": "One kind of job fails again and again, often too large for a worker's memory.\n\nLevels: early level at or above 20; alert at or above 50 for 0m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: Alert 11; a production installation, 2026-12.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -10728,7 +10728,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "**Not measurable yet.**\n\n- Compaction windows that lag (Abridge, 2026-12-02) are visible only by querying the metastore. Needed upstream: A gauge of the oldest compaction window's age, in the critical export set. (Ben Nagengast, #internal-abridge)"
+        "content": "**Not measurable yet.**\n\n- Compaction windows that lag (seen in production, 2026-12) are visible only by querying the metastore. Needed upstream: A gauge of the oldest compaction window's age, in the critical export set. (Ben Nagengast)"
       },
       "id": 148,
       "gridPos": {
@@ -11442,7 +11442,7 @@
     {
       "type": "timeseries",
       "title": "Object store operations that failed",
-      "description": "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling.\n\nLevels: early level at or above 1; alert at or above 5 for 15m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: S&P Global's KMS denial; Dave Stampfli's AKS kit.",
+      "description": "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling.\n\nLevels: early level at or above 1; alert at or above 5 for 15m (non-urgent). Needs: SmithDB metrics from every SmithDB workload (the chart's default critical export set). Source: A KMS denial in production; Dave Stampfli's AKS kit.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -12592,7 +12592,7 @@
     {
       "type": "timeseries",
       "title": "Usage reports to LangChain that failed, last hour",
-      "description": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: Klarna's licence outage, 2026-11-20; a TLS-inspecting proxy, #ask-infra 2026-11-13.",
+      "description": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics. Source: A licence that expired in production, 2026-11; a TLS-inspecting proxy, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -13356,7 +13356,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "**Not measurable yet.**\n\n- The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible. Needed upstream: A /metrics endpoint with calls by provider, model and status. (This bundle's component survey, 2026-12-10)\n- A licence's expiry is only in /api/v1/info (license_expiration_time); Klarna's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read. Needed upstream: A langsmith_license_expiry_timestamp_seconds gauge. (Klarna's ask, 2026-11-20)\n- A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it. Needed upstream: A counter of licence checks by result. (a TLS-inspecting proxy, #ask-infra 2026-11-13)"
+        "content": "**Not measurable yet.**\n\n- The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible. Needed upstream: A /metrics endpoint with calls by provider, model and status. (This bundle's component survey, 2026-12-10)\n- A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read. Needed upstream: A langsmith_license_expiry_timestamp_seconds gauge. (A production installation's ask, 2026-11)\n- A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it. Needed upstream: A counter of licence checks by result. (a TLS-inspecting proxy, 2026-11)"
       },
       "id": 194,
       "gridPos": {
@@ -13678,7 +13678,7 @@
     {
       "type": "timeseries",
       "title": "Containers OOM-killed in 30 minutes",
-      "description": "A container ran out of memory. CPU autoscalers never react to this: Klarna's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics. Source: Klarna, 2026-11-17.",
+      "description": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics. Source: A production installation, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -13859,7 +13859,7 @@
     {
       "type": "timeseries",
       "title": "CPU throttled, most throttled pod",
-      "description": "A throttled Go pod stalls for the rest of its window. Abridge's ingest-queue ran at a 1-CPU limit; raise the CPU limit of the pod that tops this.\n\nLevels: shown, never alerted. Needs: the kubelet's cAdvisor and volume statistics. Source: LangSmith Lite; Abridge.",
+      "description": "A throttled Go pod stalls for the rest of its window. One installation's ingest-queue ran at a 1-CPU limit; raise the CPU limit of the pod that tops this.\n\nLevels: shown, never alerted. Needs: the kubelet's cAdvisor and volume statistics. Source: LangSmith Lite; a production installation.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -13942,7 +13942,7 @@
     {
       "type": "timeseries",
       "title": "Autoscalers at their maximum",
-      "description": "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Datadog SmithDB tab; Pylon #35121.",
+      "description": "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Datadog SmithDB tab; an autoscaler that never scaled, in production.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -14585,7 +14585,7 @@
     {
       "type": "timeseries",
       "title": "Containers that cannot start",
-      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics. Source: Insights and Chat behind a TLS-inspecting proxy, #ask-infra 2026-11-13.",
+      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics. Source: Insights and Chat behind a TLS-inspecting proxy, 2026-11.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -14941,7 +14941,7 @@
     {
       "type": "timeseries",
       "title": "Autoscalers that cannot read their metric",
-      "description": "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: KEDA rejecting the queue ScaledObjects, #ask-infra 2026-12-07.",
+      "description": "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: KEDA rejecting the queue ScaledObjects, 2026-12.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -15134,7 +15134,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "**Not measurable yet.**\n\n- SmithDB panics (alert 14) are only in its logs; Prometheus-only installs cannot see them. Needed upstream: A smithdb_panics_total counter, by component. (Steffen Hausmann's alert 14)\n- SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install. Needed upstream: Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set. (Tobias Lindaaker, Pylon #37610)"
+        "content": "**Not measurable yet.**\n\n- SmithDB panics (alert 14) are only in its logs; Prometheus-only installs cannot see them. Needed upstream: A smithdb_panics_total counter, by component. (Steffen Hausmann's alert 14)\n- SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install. Needed upstream: Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set. (Tobias Lindaaker)"
       },
       "id": 220,
       "gridPos": {
@@ -15625,7 +15625,7 @@
     {
       "type": "timeseries",
       "title": "Autoscalers at their maximum",
-      "description": "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Datadog SmithDB tab; Pylon #35121.",
+      "description": "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.\n\nLevels: early level at or above 1. Needs: kube-state-metrics. Source: Datadog SmithDB tab; an autoscaler that never scaled, in production.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -15729,7 +15729,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "**Not measurable yet.**\n\n- Ingest-queue's task slots are its first ceiling (about 109 runs/s on one 1-CPU pod), but the configured concurrency is not exported, so saturation can only be inferred. Needed upstream: A langsmith_asynq_worker_concurrency gauge per pod, beside asynq_*_active. (Dave Stampfli's load test)\n- Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds. Needed upstream: A gauge of runs and bytes held in Redis, by key family. (Dave Stampfli; Abridge's Redis cost)"
+        "content": "**Not measurable yet.**\n\n- Ingest-queue's task slots are its first ceiling (about 109 runs/s on one 1-CPU pod), but the configured concurrency is not exported, so saturation can only be inferred. Needed upstream: A langsmith_asynq_worker_concurrency gauge per pod, beside asynq_*_active. (Dave Stampfli's load test)\n- Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds. Needed upstream: A gauge of runs and bytes held in Redis, by key family. (Dave Stampfli; a production installation's Redis cost)"
       },
       "id": 231,
       "gridPos": {

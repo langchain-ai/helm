@@ -7,8 +7,8 @@ Sources, credited where each signal came from:
   on boxes on bare metal and three clouds.
 - Dave Stampfli's AKS monitoring kit and load test (2026-11-04): compaction age and capacity, scrape
   health, and ingest-queue's concurrency as the first ceiling.
-- Field incidents, 2026-10 to 2026-12: Klarna (Redis eviction, query OOM at low CPU), Abridge (ingest
-  backlog, CPU throttling), S&P Global (writes retried behind a KMS denial), Pylon #35121 (an autoscaler
+- Field incidents, 2026-10 to 2026-12: Redis eviction and query pods OOM-killed at low CPU, an ingest
+  backlog and CPU throttling, writes retried behind a KMS denial, and an autoscaler
   that never scaled).
 
 `{ns}` in an expression is the namespace selector: the dashboard's Namespace(s) picker, `.+` in the
@@ -120,8 +120,8 @@ SIGNALS = (
     Signal("redis-evictions", "Write path", "Data loss", "Runs lost: Redis evicted keys",
       'ceil(sum by (namespace) (increase(redis_evicted_keys_total{namespace=~"{ns}"}[15m])))',
       "short", "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest "
-      "faster; Klarna lost runs this way without an error anywhere.",
-      "Alert 1; Klarna, 2026-11-06", ("redis-exporter",), crit=1, severity="urgent", docs="1-runs-are-lost",
+      "faster; one installation lost runs this way without an error anywhere.",
+      "Alert 1; a production installation, 2026-11", ("redis-exporter",), crit=1, severity="urgent", docs="1-runs-are-lost",
       zero_when_absent=True),
     Signal("feedback-lost", "Write path", "Data loss", "Feedback lost: tasks out of retries",
       'ceil(sum by (namespace) ('
@@ -129,7 +129,7 @@ SIGNALS = (
       ' or increase(langsmith_ingest_task_failures_total{namespace=~"{ns}",'
       'task=~"smithdb_feedback_mutation|coalesced_smithdb_feedbacks",attempt="25"}[15m])))',
       "short", "Feedback is lost. Often feedback that arrives before its run is written; read ingest-queue's logs.",
-      "Alert 2; Klarna's feedback retry loop, 2026-11-09", ("langsmith",), crit=1, severity="urgent",
+      "Alert 2; a feedback retry loop in production, 2026-11", ("langsmith",), crit=1, severity="urgent",
       docs="2-feedback-is-lost", zero_when_absent=True),
 
     # Write path: API and Redis
@@ -155,7 +155,7 @@ SIGNALS = (
       ' / max by (namespace) (redis_memory_max_bytes{namespace=~"{ns}"} > 0)',
       "percent", "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with "
       "throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.",
-      "Alert 4; Klarna, Abridge, Dave Stampfli's load test", ("redis-exporter",),
+      "Alert 4; two production installations; Dave Stampfli's load test", ("redis-exporter",),
       warn=80, crit=90, for_="10m", severity="urgent", docs="4-redis-is-almost-full"),
     Signal("redis-hours-to-full", "Write path", "API and Redis", "Redis hours to full at the last hour's growth",
       '(max by (namespace) (redis_memory_max_bytes{namespace=~"{ns}"} > 0)'
@@ -182,18 +182,18 @@ SIGNALS = (
       'max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~"{ns}",queue=~"ingestion.*"})',
       "s", "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each "
       "task is slow, read SmithDB's write latency.",
-      "Alert 3; S&P Global's KMS denial, Abridge", ("langsmith",),
+      "Alert 3; a KMS denial and a write backlog in production", ("langsmith",),
       warn=600, crit=1800, for_="5m", severity="urgent", docs="3-the-ingestion-backlog-gets-old"),
     Signal("backlog-retries", "Write path", "Ingest queues", "Ingestion tasks waiting for a retry",
       'max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~"{ns}"})',
-      "short", "Writes fail and are retried. Read ingest-queue's and smithdb's logs; S&P Global's grew from "
+      "short", "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from "
       "6,112 to 16,304 behind one missing KMS permission.",
-      "Alert 3; S&P Global, 2026-12-08", ("langsmith",),
+      "Alert 3; a production installation, 2026-12", ("langsmith",),
       warn=100, crit=1000, for_="30m", severity="urgent", docs="3-the-ingestion-backlog-gets-old"),
     Signal("feedback-backlog-age", "Write path", "Ingest queues", "Oldest waiting feedback task",
       'max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~"{ns}",queue="feedback"})',
       "s", "Feedback waits; its retries hold the worker slots runs need. Feedback before its run is the "
-      "usual cause.", "Klarna's feedback retry loop, 2026-11-09", ("langsmith",),
+      "usual cause.", "A feedback retry loop in production, 2026-11", ("langsmith",),
       warn=600, crit=1800, for_="15m", zero_when_absent=True),
 
     # Write path: SmithDB ingestion
@@ -227,7 +227,7 @@ SIGNALS = (
       ' / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~"{ns}"}[5m]))',
       "percent", "The UI and API answer with errors. The breakdown names the service; its logs name the cause. "
       "Ingest's own errors are on the write path.",
-      "Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18", ("langsmith",),
+      "Romain Priour's guidance: alert on every service's HTTP errors, 2026-03", ("langsmith",),
       warn=1, crit=5, for_="10m", severity="urgent",
       guard='sum by (namespace) (increase(langsmith_http_responses_total{namespace=~"{ns}",status_code=~"5.."}[10m])) >= 50',
       zero_when_absent=True),
@@ -249,7 +249,7 @@ SIGNALS = (
     Signal("admission-rejections", "Read path", "Queries", "Queries rejected by a full admission queue",
       'ceil(sum by (namespace) (increase(query_admission_queue_rejections_total{namespace=~"{ns}"}[10m])))',
       "short", "Query pods turn work away. More query replicas, or a separate stats-query pool for heavy reads.",
-      "Datadog SmithDB tab; Klarna's query pools, 2026-11-17", ("smithdb",), warn=1, zero_when_absent=True),
+      "Datadog SmithDB tab; separate query pools in production, 2026-11", ("smithdb",), warn=1, zero_when_absent=True),
 
     # Compaction
     Signal("compaction-backlog", "Compaction", "Queue", "Compaction jobs pending",
@@ -272,7 +272,7 @@ SIGNALS = (
       'status="failure",job_kind=~".*_compaction"}[1h])) / sum by (namespace, job_kind) (increase('
       'compaction_job_completion{namespace=~"{ns}",job_kind=~".*_compaction"}[1h])))',
       "percent", "One kind of job fails again and again, often too large for a worker's memory.",
-      "Alert 11; Abridge, 2026-12-02", ("smithdb",), warn=20, crit=50, docs="11-compaction-stops-or-fails", zero_when_absent=True),
+      "Alert 11; a production installation, 2026-12", ("smithdb",), warn=20, crit=50, docs="11-compaction-stops-or-fails", zero_when_absent=True),
     Signal("compaction-workers-saturated", "Compaction", "Workers", "Compaction worker capacity in use",
       '100 * sum by (namespace) (compaction_worker_capacity_used{namespace=~"{ns}"})'
       ' / sum by (namespace) (compaction_worker_capacity_limit{namespace=~"{ns}"} > 0)',
@@ -313,7 +313,7 @@ SIGNALS = (
       '100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~"{ns}",result!~"success|canceled"}[15m]))'
       ' / sum by (namespace) (rate(object_store_op_duration_count{namespace=~"{ns}"}[15m]))',
       "percent", "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling.",
-      "S&P Global's KMS denial; Dave Stampfli's AKS kit", ("smithdb",), warn=1, crit=5, for_="15m", zero_when_absent=True),
+      "A KMS denial in production; Dave Stampfli's AKS kit", ("smithdb",), warn=1, crit=5, for_="15m", zero_when_absent=True),
 
     # Agents: Chat, Insights and Engine, Fleet on the LangGraph API server
     Signal("agent-run-wait", "Agents", "Runs", "Agent runs waiting to start, p95",
@@ -347,7 +347,7 @@ SIGNALS = (
       "short", "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when "
       "it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, "
       "which broke the licence check at two customers whose proxy re-signed beacon's certificate.",
-      "Klarna's licence outage, 2026-11-20; a TLS-inspecting proxy, #ask-infra 2026-11-13", ("langsmith",),
+      "A licence that expired in production, 2026-11; a TLS-inspecting proxy, 2026-11", ("langsmith",),
       warn=1, for_="1h", zero_when_absent=True),
     Signal("engine-licence-rejected", "Egress", "LangChain", "Engine usage refused by the licence, last hour",
       'ceil(sum by (namespace) (increase(langsmith_engine_lsi_usage_license_rejected_total{namespace=~"{ns}"}[1h])))',
@@ -385,9 +385,9 @@ SIGNALS = (
       'ceil(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace=~"{ns}"}[30m])'
       ' * on (namespace, pod, container) group_left max by (namespace, pod, container)'
       ' (kube_pod_container_status_last_terminated_reason{namespace=~"{ns}",reason="OOMKilled"})))',
-      "short", "A container ran out of memory. CPU autoscalers never react to this: Klarna's query pods were "
+      "short", "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were "
       "OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
-      "Klarna, 2026-11-17", ("kube-state-metrics",), crit=1, zero_when_absent=True),
+      "A production installation, 2026-11", ("kube-state-metrics",), crit=1, zero_when_absent=True),
     Signal("pod-memory", "Resources", "Pods", "Memory of its limit, fullest container",
       '100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{'
       'namespace=~"{ns}",container!=""}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{'
@@ -397,13 +397,13 @@ SIGNALS = (
     Signal("cpu-throttled", "Resources", "Pods", "CPU throttled, most throttled pod",
       '100 * max by (namespace) (sum by (namespace, pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=~"{ns}"}[5m]))'
       ' / sum by (namespace, pod) (rate(container_cpu_cfs_periods_total{namespace=~"{ns}"}[5m])))',
-      "percent", "A throttled Go pod stalls for the rest of its window. Abridge's ingest-queue ran at a 1-CPU "
-      "limit; raise the CPU limit of the pod that tops this.", "LangSmith Lite; Abridge", ("kubelet",)),
+      "percent", "A throttled Go pod stalls for the rest of its window. One installation's ingest-queue ran at a 1-CPU "
+      "limit; raise the CPU limit of the pod that tops this.", "LangSmith Lite; a production installation", ("kubelet",)),
     Signal("autoscaler-at-max", "Resources", "Pods", "Autoscalers at their maximum",
       'count by (namespace) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~"{ns}"}'
       ' >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"})',
       "short", "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.",
-      "Datadog SmithDB tab; Pylon #35121", ("kube-state-metrics",), warn=1, for_="15m", zero_when_absent=True),
+      "Datadog SmithDB tab; an autoscaler that never scaled, in production", ("kube-state-metrics",), warn=1, for_="15m", zero_when_absent=True),
 
     # Resources: what stops a component before any of its own metrics can move
     Signal("pods-not-starting", "Resources", "Startup", "Containers that cannot start",
@@ -412,7 +412,7 @@ SIGNALS = (
       "short", "A container crashes on start or never gets its image or its Secret. kubectl describe names "
       "the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check "
       "fails behind a TLS-inspecting proxy.",
-      "Insights and Chat behind a TLS-inspecting proxy, #ask-infra 2026-11-13", ("kube-state-metrics",),
+      "Insights and Chat behind a TLS-inspecting proxy, 2026-11", ("kube-state-metrics",),
       crit=1, for_="10m", severity="urgent", zero_when_absent=True),
     Signal("pods-unschedulable", "Resources", "Startup", "Pods waiting for a node",
       'count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",phase="Pending"} == 1)',
@@ -436,7 +436,7 @@ SIGNALS = (
       'condition="ScalingActive",status="false"} == 1)',
       "short", "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA "
       "scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.",
-      "KEDA rejecting the queue ScaledObjects, #ask-infra 2026-12-07", ("kube-state-metrics",),
+      "KEDA rejecting the queue ScaledObjects, 2026-12", ("kube-state-metrics",),
       warn=1, for_="15m", zero_when_absent=True),
     Signal("claims-unbound", "Resources", "Startup", "Volume claims not bound",
       'count by (namespace) (kube_persistentvolumeclaim_status_phase{namespace=~"{ns}",phase!="Bound"} == 1)',
@@ -465,8 +465,8 @@ class Gap:
 GAPS = (
     Gap("smithdb-panics", "Resources", "SmithDB panics (alert 14) are only in its logs; Prometheus-only installs cannot see them.",
         "A smithdb_panics_total counter, by component.", "Steffen Hausmann's alert 14"),
-    Gap("compaction-window-lag", "Compaction", "Compaction windows that lag (Abridge, 2026-12-02) are visible only by querying the metastore.",
-        "A gauge of the oldest compaction window's age, in the critical export set.", "Ben Nagengast, #internal-abridge"),
+    Gap("compaction-window-lag", "Compaction", "Compaction windows that lag (seen in production, 2026-12) are visible only by querying the metastore.",
+        "A gauge of the oldest compaction window's age, in the critical export set.", "Ben Nagengast"),
     Gap("ingest-queue-concurrency", "Scaling", "Ingest-queue's task slots are its first ceiling (about 109 runs/s on one 1-CPU pod), "
         "but the configured concurrency is not exported, so saturation can only be inferred.",
         "A langsmith_asynq_worker_concurrency gauge per pod, beside asynq_*_active.", "Dave Stampfli's load test"),
@@ -474,19 +474,19 @@ GAPS = (
         "(ASYNC_WORKER_SEMAPHORE_METRICS_ENABLED=false).", "Enable them by default, or in the chart.", "smith-go config"),
     Gap("redis-runs-held", "Scaling", "Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes "
         "payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds.",
-        "A gauge of runs and bytes held in Redis, by key family.", "Dave Stampfli; Abridge's Redis cost"),
+        "A gauge of runs and bytes held in Redis, by key family.", "Dave Stampfli; a production installation's Redis cost"),
     Gap("smithdb-memory-detail", "Resources", "SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) "
         "are outside the critical export set, so memory growth has no cause on a default install.",
         "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
-        "Tobias Lindaaker, Pylon #37610"),
+        "Tobias Lindaaker"),
     Gap("model-gateway", "Egress", "The model gateway (agent-gateway) serves no metrics, only /health: model provider "
         "errors, latency and spend through it are invisible.", "A /metrics endpoint with calls by provider, model and status.",
         "This bundle's component survey, 2026-12-10"),
-    Gap("licence-expiry", "Egress", "A licence's expiry is only in /api/v1/info (license_expiration_time); Klarna's "
+    Gap("licence-expiry", "Egress", "A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's "
         "expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
-        "A langsmith_license_expiry_timestamp_seconds gauge.", "Klarna's ask, 2026-11-20"),
+        "A langsmith_license_expiry_timestamp_seconds gauge.", "A production installation's ask, 2026-11"),
     Gap("licence-check", "Egress", "A failed licence check makes platform-backend and ingest-queue exit; only their "
-        "restarts show it.", "A counter of licence checks by result.", "a TLS-inspecting proxy, #ask-infra 2026-11-13"),
+        "restarts show it.", "A counter of licence checks by result.", "a TLS-inspecting proxy, 2026-11"),
     Gap("agent-deployments", "Agents", "Agent deployments the operator creates carry no app.kubernetes.io labels and "
         "may run outside the release's namespace, so the chart's PodMonitor cannot select them.",
         "The chart's standard labels on operator-made pods.", "This bundle's component survey, 2026-12-10"),
@@ -494,5 +494,5 @@ GAPS = (
         "no metrics; only their pods' state is visible.", "A /metrics endpoint on each, or the queue worker's "
         "SAQ_METRICS_PORT set by the chart.", "This bundle's component survey, 2026-12-10"),
     Gap("clickhouse-read-share", "Read path", "Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric.",
-        "A counter of reads served by each store.", "Quentin Brosse, Klarna"),
+        "A counter of reads served by each store.", "A production installation migrating to SmithDB"),
 )

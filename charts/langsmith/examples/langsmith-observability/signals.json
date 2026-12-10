@@ -109,14 +109,14 @@
       "needs": [
         "redis-exporter"
       ],
-      "action": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; Klarna lost runs this way without an error anywhere.",
+      "action": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere.",
       "runbook": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost",
       "docs": "1-runs-are-lost",
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
       "alert": "LangSmithRedisEvictions",
-      "credit": "Alert 1; Klarna, 2026-11-06"
+      "credit": "Alert 1; a production installation, 2026-11"
     },
     {
       "id": "feedback-lost",
@@ -140,7 +140,7 @@
       "no_data": false,
       "guard": null,
       "alert": "LangSmithFeedbackLost",
-      "credit": "Alert 2; Klarna's feedback retry loop, 2026-11-09"
+      "credit": "Alert 2; a feedback retry loop in production, 2026-11"
     },
     {
       "id": "ingest-api-errors",
@@ -212,7 +212,7 @@
       "no_data": false,
       "guard": null,
       "alert": "LangSmithRedisMemory",
-      "credit": "Alert 4; Klarna, Abridge, Dave Stampfli's load test"
+      "credit": "Alert 4; two production installations; Dave Stampfli's load test"
     },
     {
       "id": "redis-hours-to-full",
@@ -308,7 +308,7 @@
       "no_data": false,
       "guard": null,
       "alert": "LangSmithBacklogAge",
-      "credit": "Alert 3; S&P Global's KMS denial, Abridge"
+      "credit": "Alert 3; a KMS denial and a write backlog in production"
     },
     {
       "id": "backlog-retries",
@@ -325,14 +325,14 @@
       "needs": [
         "langsmith"
       ],
-      "action": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; S&P Global's grew from 6,112 to 16,304 behind one missing KMS permission.",
+      "action": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission.",
       "runbook": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old",
       "docs": "3-the-ingestion-backlog-gets-old",
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
       "alert": "LangSmithBacklogRetries",
-      "credit": "Alert 3; S&P Global, 2026-12-08"
+      "credit": "Alert 3; a production installation, 2026-12"
     },
     {
       "id": "feedback-backlog-age",
@@ -356,7 +356,7 @@
       "no_data": false,
       "guard": null,
       "alert": "LangSmithFeedbackBacklogAge",
-      "credit": "Klarna's feedback retry loop, 2026-11-09"
+      "credit": "A feedback retry loop in production, 2026-11"
     },
     {
       "id": "smithdb-write-failures",
@@ -476,7 +476,7 @@
       "no_data": false,
       "guard": "sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\"{ns}\",status_code=~\"5..\"}[10m])) >= 50",
       "alert": "LangSmithApiErrors",
-      "credit": "Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18"
+      "credit": "Romain Priour's guidance: alert on every service's HTTP errors, 2026-03"
     },
     {
       "id": "query-failures",
@@ -572,7 +572,7 @@
       "no_data": false,
       "guard": null,
       "alert": null,
-      "credit": "Datadog SmithDB tab; Klarna's query pools, 2026-11-17"
+      "credit": "Datadog SmithDB tab; separate query pools in production, 2026-11"
     },
     {
       "id": "compaction-backlog",
@@ -668,7 +668,7 @@
       "no_data": false,
       "guard": null,
       "alert": "LangSmithCompactionFailures",
-      "credit": "Alert 11; Abridge, 2026-12-02"
+      "credit": "Alert 11; a production installation, 2026-12"
     },
     {
       "id": "compaction-workers-saturated",
@@ -837,7 +837,7 @@
       "no_data": false,
       "guard": null,
       "alert": "LangSmithObjectStoreErrors",
-      "credit": "S&P Global's KMS denial; Dave Stampfli's AKS kit"
+      "credit": "A KMS denial in production; Dave Stampfli's AKS kit"
     },
     {
       "id": "agent-run-wait",
@@ -957,7 +957,7 @@
       "no_data": false,
       "guard": null,
       "alert": null,
-      "credit": "Klarna's licence outage, 2026-11-20; a TLS-inspecting proxy, #ask-infra 2026-11-13"
+      "credit": "A licence that expired in production, 2026-11; a TLS-inspecting proxy, 2026-11"
     },
     {
       "id": "engine-licence-rejected",
@@ -1094,14 +1094,14 @@
       "needs": [
         "kube-state-metrics"
       ],
-      "action": "A container ran out of memory. CPU autoscalers never react to this: Klarna's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
+      "action": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
       "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed",
       "docs": null,
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
       "alert": "LangSmithOomKilled",
-      "credit": "Klarna, 2026-11-17"
+      "credit": "A production installation, 2026-11"
     },
     {
       "id": "pod-memory",
@@ -1143,14 +1143,14 @@
       "needs": [
         "kubelet"
       ],
-      "action": "A throttled Go pod stalls for the rest of its window. Abridge's ingest-queue ran at a 1-CPU limit; raise the CPU limit of the pod that tops this.",
+      "action": "A throttled Go pod stalls for the rest of its window. One installation's ingest-queue ran at a 1-CPU limit; raise the CPU limit of the pod that tops this.",
       "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#cpu-throttled",
       "docs": null,
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
       "alert": null,
-      "credit": "LangSmith Lite; Abridge"
+      "credit": "LangSmith Lite; a production installation"
     },
     {
       "id": "autoscaler-at-max",
@@ -1174,7 +1174,7 @@
       "no_data": false,
       "guard": null,
       "alert": null,
-      "credit": "Datadog SmithDB tab; Pylon #35121"
+      "credit": "Datadog SmithDB tab; an autoscaler that never scaled, in production"
     },
     {
       "id": "pods-not-starting",
@@ -1198,7 +1198,7 @@
       "no_data": false,
       "guard": null,
       "alert": "LangSmithPodsNotStarting",
-      "credit": "Insights and Chat behind a TLS-inspecting proxy, #ask-infra 2026-11-13"
+      "credit": "Insights and Chat behind a TLS-inspecting proxy, 2026-11"
     },
     {
       "id": "pods-unschedulable",
@@ -1294,7 +1294,7 @@
       "no_data": false,
       "guard": null,
       "alert": null,
-      "credit": "KEDA rejecting the queue ScaledObjects, #ask-infra 2026-12-07"
+      "credit": "KEDA rejecting the queue ScaledObjects, 2026-12"
     },
     {
       "id": "claims-unbound",
@@ -1356,9 +1356,9 @@
     {
       "id": "compaction-window-lag",
       "tab": "Compaction",
-      "need": "Compaction windows that lag (Abridge, 2026-12-02) are visible only by querying the metastore.",
+      "need": "Compaction windows that lag (seen in production, 2026-12) are visible only by querying the metastore.",
       "ask": "A gauge of the oldest compaction window's age, in the critical export set.",
-      "who": "Ben Nagengast, #internal-abridge"
+      "who": "Ben Nagengast"
     },
     {
       "id": "ingest-queue-concurrency",
@@ -1379,14 +1379,14 @@
       "tab": "Scaling",
       "need": "Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds.",
       "ask": "A gauge of runs and bytes held in Redis, by key family.",
-      "who": "Dave Stampfli; Abridge's Redis cost"
+      "who": "Dave Stampfli; a production installation's Redis cost"
     },
     {
       "id": "smithdb-memory-detail",
       "tab": "Resources",
       "need": "SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install.",
       "ask": "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
-      "who": "Tobias Lindaaker, Pylon #37610"
+      "who": "Tobias Lindaaker"
     },
     {
       "id": "model-gateway",
@@ -1398,16 +1398,16 @@
     {
       "id": "licence-expiry",
       "tab": "Egress",
-      "need": "A licence's expiry is only in /api/v1/info (license_expiration_time); Klarna's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
+      "need": "A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
       "ask": "A langsmith_license_expiry_timestamp_seconds gauge.",
-      "who": "Klarna's ask, 2026-11-20"
+      "who": "A production installation's ask, 2026-11"
     },
     {
       "id": "licence-check",
       "tab": "Egress",
       "need": "A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it.",
       "ask": "A counter of licence checks by result.",
-      "who": "a TLS-inspecting proxy, #ask-infra 2026-11-13"
+      "who": "a TLS-inspecting proxy, 2026-11"
     },
     {
       "id": "agent-deployments",
@@ -1428,7 +1428,7 @@
       "tab": "Read path",
       "need": "Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric.",
       "ask": "A counter of reads served by each store.",
-      "who": "Quentin Brosse, Klarna"
+      "who": "A production installation migrating to SmithDB"
     }
   ]
 }
