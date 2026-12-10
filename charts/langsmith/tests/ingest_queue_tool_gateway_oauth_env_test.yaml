@@ -1,0 +1,124 @@
+suite: ingest-queue Tool Gateway OAuth env
+templates:
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+  - frontend/config-map.yaml
+  - ingest-queue/deployment.yaml
+set:
+  fleet.enabled: true
+  fleet.oauth.providerOrgId: 11111111-2222-3333-4444-555555555555
+  fleet.oauth.slackOAuthProvider: acme-slack
+  platformBackend.deployment.extraEnv:
+    - name: SLACK_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: tool-gateway-oauth-apps
+          key: slack-client-id
+    - name: MICROSOFT_OAUTH_TOKEN_URL
+      value: https://login.microsoftonline.com/tenant/oauth2/v2.0/token
+    - name: HTTPS_PROXY
+      value: http://proxy:3128
+tests:
+  - it: gives ingest-queue the Tool Gateway OAuth app env set on platform-backend
+    template: ingest-queue/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SLACK_OAUTH_CLIENT_ID
+            valueFrom:
+              secretKeyRef:
+                name: tool-gateway-oauth-apps
+                key: slack-client-id
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MICROSOFT_OAUTH_TOKEN_URL
+            value: https://login.microsoftonline.com/tenant/oauth2/v2.0/token
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HTTPS_PROXY
+          any: true
+
+  - it: gives ingest-queue the provider IDs and provider organization of host-backend
+    template: ingest-queue/deployment.yaml
+    set:
+      platformBackend.deployment.extraEnv:
+        - name: SLACK_OAUTH_PROVIDER
+          value: platform-backend-slack
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SLACK_OAUTH_PROVIDER
+            value: acme-slack
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
+            value: 11111111-2222-3333-4444-555555555555
+
+  - it: takes the provider organization from config.agentBuilder
+    template: ingest-queue/deployment.yaml
+    set:
+      fleet.enabled: false
+      config.agentBuilder.enabled: true
+      config.agentBuilder.encryptionKey: test-key
+      config.agentBuilder.oauthProviderOrgId: 22222222-2222-3333-4444-555555555555
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
+            value: 22222222-2222-3333-4444-555555555555
+
+  - it: lets ingestQueue extraEnv and commonEnv set the same names
+    template: ingest-queue/deployment.yaml
+    set:
+      commonEnv:
+        - name: SLACK_OAUTH_PROVIDER
+          value: common-slack
+      ingestQueue.deployment.extraEnv:
+        - name: SLACK_OAUTH_CLIENT_ID
+          value: ingest-queue-slack-client
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SLACK_OAUTH_PROVIDER
+            value: common-slack
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SLACK_OAUTH_CLIENT_ID
+            value: ingest-queue-slack-client
+
+  - it: still fails when extraEnv repeats a name the chart sets
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.deployment.extraEnv:
+        - name: QUEUE_PORT
+          value: "1990"
+    asserts:
+      - failedTemplate:
+          errorMessage: "Duplicate keys detected: [QUEUE_PORT]"
+
+  - it: adds no provider IDs when Fleet and Agent Builder are disabled
+    template: ingest-queue/deployment.yaml
+    set:
+      fleet.enabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SLACK_OAUTH_PROVIDER
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_BUILDER_AUTH_PROVIDER_ORG_ID
+          any: true
