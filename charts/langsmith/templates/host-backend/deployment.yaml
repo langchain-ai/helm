@@ -3,10 +3,9 @@
   value: {{ default .Values.config.basePath .Values.config.deployment.basePath | quote }}
 - name: HOSTED_K8S_CLUSTER_DOMAIN
   value: {{ .Values.clusterDomain | quote }}
-{{- with (default .Values.config.basePath .Values.config.deployment.basePath) }}
+{{- /* The public path of the host-backend API, which its docs page and OpenAPI paths use. */}}
 - name: HOST_DOCS_PREFIX
-  value: /{{ . }}/api-host
-{{- end }}
+  value: {{ with (default .Values.config.basePath .Values.config.deployment.basePath) }}/{{ . }}{{ end }}/api-host
 {{- /* Agent Builder OAuth and Trigger Server configuration */ -}}
 {{- if or .Values.config.agentBuilder.enabled .Values.fleet.enabled }}
 {{- with include "langsmith.agentBuilderOAuthProviderOrgId" . }}

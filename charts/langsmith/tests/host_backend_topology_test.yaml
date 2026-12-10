@@ -225,3 +225,70 @@ tests:
       hostBackend.topology: unified
     asserts:
       - notFailedTemplate: {}
+
+  - it: unified topology serves the host docs under the public path without a base path
+    template: templates/backend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOST_DOCS_PREFIX
+            value: /api-host
+
+  - it: serves the host docs under the base path
+    template: templates/host-backend/deployment.yaml
+    set:
+      hostBackend.topology: cluster
+      config.basePath: langsmith
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOST_DOCS_PREFIX
+            value: /langsmith/api-host
+
+  - it: unified topology rejects the namespace default ServiceAccount
+    template: templates/validate.yaml
+    set:
+      backend.serviceAccount.create: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "here is the namespace's default ServiceAccount"
+
+  - it: unified topology accepts a named backend ServiceAccount
+    template: templates/validate.yaml
+    set:
+      backend.serviceAccount.create: false
+      backend.serviceAccount.name: langsmith-backend
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: unified topology rejects a backend image without the combined app
+    template: templates/validate.yaml
+    set:
+      images.backendImage.tag: 0.19.7rc1
+    asserts:
+      - failedTemplate:
+          errorPattern: "needs backend image 0.19.8 or later, but images.backendImage.tag is 0.19.7rc1"
+
+  - it: unified topology accepts a release candidate that has the combined app
+    template: templates/validate.yaml
+    set:
+      images.backendImage.tag: 0.19.8rc1
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: unified topology does not check tags that are not versions
+    template: templates/validate.yaml
+    set:
+      images.backendImage.tag: latest
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: cluster topology works with older backend images
+    template: templates/validate.yaml
+    set:
+      hostBackend.topology: cluster
+      images.backendImage.tag: 0.19.7rc1
+    asserts:
+      - notFailedTemplate: {}
