@@ -1578,12 +1578,48 @@ topology, else the listener's. It gets the listener's deployment RBAC.
 {{- end -}}
 {{- end -}}
 
+{{/*
+"true" when platform-backend serves the gateway (unified topology).
+*/}}
+{{- define "langsmith.agentGatewayUnified" -}}
+{{- if and .Values.agentGateway.enabled (eq .Values.agentGateway.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "agentGatewayEnvVars" -}}
+{{- if include "langsmith.agentGatewayUnified" . }}
+- name: EMBEDDED_AGENT_GATEWAY_ENABLED
+  value: "true"
+{{- else }}
+- name: PORT
+  value: {{ .Values.agentGateway.containerPort | quote }}
+{{- end }}
+{{- if .Values.presidioAnalyzer.enabled }}
+{{- $presidioAnalyzerBaseUrl := include "presidioAnalyzer.baseUrl" . }}
+- name: PRESIDIO_ANALYZER_URL
+  value: "{{ $presidioAnalyzerBaseUrl }}:{{ .Values.presidioAnalyzer.service.port }}"
+{{- end }}
+{{- end -}}
+
+{{- define "agentGateway.endpoint" -}}
+{{- if include "langsmith.agentGatewayUnified" . -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.platformBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.platformBackend.service.port }}/gateway/
+{{- else -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.agentGateway.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.agentGateway.service.port }}
+{{- end -}}
+{{- end -}}
+
 {{- define "agentGateway.serviceAccountName" -}}
 {{- if .Values.agentGateway.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.agentGateway.name) .Values.agentGateway.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.agentGateway.serviceAccount.name }}
 {{- end -}}
+{{- end -}}
+
+{{- define "presidioAnalyzer.baseUrl" -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.presidioAnalyzer.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}
 {{- end -}}
 
 {{- define "presidioAnalyzer.serviceAccountName" -}}
