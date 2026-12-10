@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.18.25](https://img.shields.io/badge/Version-0.18.25-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026121000](https://img.shields.io/badge/AppVersion-0.18.2026121000-informational?style=flat-square)
+![Version: 0.18.26](https://img.shields.io/badge/Version-0.18.26-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026121000](https://img.shields.io/badge/AppVersion-0.18.2026121000-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -778,7 +778,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | ingestQueue.deployment.annotations | object | `{}` |  |
 | ingestQueue.deployment.command[0] | string | `"asynq_worker_entrypoint.sh"` |  |
 | ingestQueue.deployment.extraContainerConfig | object | `{}` |  |
-| ingestQueue.deployment.extraEnv | list | `[]` |  |
+| ingestQueue.deployment.extraEnv | list | `[]` | Extra env for ingest-queue. To move Fleet OAuth credentials to the Tool Gateway, ingest-queue also gets the Tool Gateway OAuth app env from `platformBackend.deployment.extraEnv` and the provider IDs and provider organization that host-backend gets. A name set here or in `commonEnv` wins. |
 | ingestQueue.deployment.initContainers | list | `[]` |  |
 | ingestQueue.deployment.labels | object | `{}` |  |
 | ingestQueue.deployment.lifecycle | object | `{}` |  |
@@ -2838,7 +2838,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | platformBackend.deployment.annotations | object | `{}` |  |
 | platformBackend.deployment.command[0] | string | `"smith_go_entrypoint.sh"` |  |
 | platformBackend.deployment.extraContainerConfig | object | `{}` |  |
-| platformBackend.deployment.extraEnv | list | `[]` |  |
+| platformBackend.deployment.extraEnv | list | `[]` | Extra env for platform-backend. Tool Gateway OAuth app entries here (`<PROVIDER>_OAUTH_*`, `FLEET_GITHUB_APP_*` credentials and endpoints) are also copied as written to ingest-queue, so do not build them from `$(VAR)` references to other entries. |
 | platformBackend.deployment.initContainers | list | `[]` |  |
 | platformBackend.deployment.labels | object | `{}` |  |
 | platformBackend.deployment.lifecycle.preStop.exec.command[0] | string | `"sleep"` |  |
