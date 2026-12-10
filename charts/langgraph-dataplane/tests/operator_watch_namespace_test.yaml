@@ -1,0 +1,39 @@
+suite: Operator watched namespaces
+release:
+  namespace: chart-test
+templates:
+  - operator/deployment.yaml
+  - operator/config-map.yaml
+set:
+  operator.enabled: true
+tests:
+  - it: watches only the listener's namespace when no namespace list is set
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WATCH_NAMESPACE
+            value: chart-test
+        template: operator/deployment.yaml
+
+  - it: watches the listener's namespaces when they are listed
+    set:
+      config.watchNamespaces: "team-a,team-b"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WATCH_NAMESPACE
+            value: team-a,team-b
+        template: operator/deployment.yaml
+
+  - it: watches the operator's own list when only that one is set
+    set:
+      operator.watchNamespaces: "agents"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WATCH_NAMESPACE
+            value: agents
+        template: operator/deployment.yaml
