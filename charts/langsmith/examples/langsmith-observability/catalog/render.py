@@ -7,18 +7,22 @@ group's rules. Standard library only, like the rest of the bundle.
 """
 import json
 
-from catalog.signals import DOCS, GAPS, NEEDS, SIGNALS, TABS
+from catalog.signals import DOCS, GAPS, LANGSMITH_NAMESPACES, NEEDS, SIGNALS, TABS
 
 
 def alert_name(signal):
     return "LangSmith" + "".join(part.capitalize() for part in signal.id.split("-"))
 
 
-def condition(signal, namespaces):
+def condition(signal, namespaces, scoped=True):
+    """scoped=False is for rules over every namespace: they fire only where LangSmith runs, or the
+    Kubernetes signals paged on a shared cluster's own system pods."""
     expr = signal.expr.replace("{ns}", namespaces)
     test = f"({expr}) {'<=' if signal.below else '>='} {signal.crit:g}"
     if signal.guard:
         test += f" and on (namespace) ({signal.guard.replace('{ns}', namespaces)})"
+    if not scoped:
+        test = f"({test}) and on (namespace) ({LANGSMITH_NAMESPACES})"
     return test
 
 
@@ -32,7 +36,7 @@ def rule_groups(namespaces):
     for tab in TABS:
         rules = [{
             "alert": alert_name(s),
-            "expr": condition(s, namespaces),
+            "expr": condition(s, namespaces, scoped=namespaces != ".+"),
             "for": s.for_,
             "labels": {"severity": "critical" if s.severity == "urgent" else "warning", "signal": s.id},
             "annotations": {

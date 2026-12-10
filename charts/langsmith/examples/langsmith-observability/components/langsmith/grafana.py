@@ -9,7 +9,7 @@ import base64
 from pathlib import Path
 
 from catalog.panels import INTROS, PANELS, REPEATS
-from catalog.signals import DOCS, GAPS, NEEDS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS
+from catalog.signals import DOCS, GAPS, LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS
 
 # LangChain brand: the status colours for levels, the one accent for series (shaded when several).
 PASS, WARN, FAIL, ACCENT, NEUTRAL = "#8CDB9B", "#FBB0A5", "#DB8C8C", "#7FC8FF", "#40668D"
@@ -23,6 +23,7 @@ QUIET = "#161F34"
 # A graph shades only above its levels; below them it draws on the panel's own ground.
 CLEAR = "transparent"
 DATASOURCE = {"type": "prometheus", "uid": "${datasource}"}
+NAMESPACES = f"query_result({LANGSMITH_NAMESPACES})"
 NAMESPACE = "${namespace:regex}"
 WIDTH = 24
 # The official wordmark, unmodified, inline: an air-gapped Grafana fetches nothing.
@@ -31,13 +32,14 @@ WORDMARK = base64.b64encode((Path(__file__).resolve().parents[2] / "assets/langs
 VARIABLES = [
     {"name": "datasource", "label": "Data source", "type": "datasource", "query": "prometheus",
      "current": {}, "hide": 0, "refresh": 1},
+    # Only namespaces LangSmith runs in: one with platform-backend (every installation has it, scraped or
+    # not), or one LangSmith's metrics come from. Any namespace with a Deployment, with All as .*, put every
+    # OpenShift system namespace into each tile and count (a shared cluster, 2026-12-10); All now expands
+    # to the listed namespaces only.
     {"name": "namespace", "label": "Namespace(s)", "type": "query", "datasource": DATASOURCE,
-     # Installations differ in what they collect; any one of these names the namespace.
-     "query": {"query": 'label_values({__name__=~"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes'
-               '|kube_deployment_spec_replicas|langsmith_sandbox_host_live_sandboxes"}, namespace)', "refId": "namespace"},
-     "definition": 'label_values({__name__=~"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes'
-                   '|kube_deployment_spec_replicas|langsmith_sandbox_host_live_sandboxes"}, namespace)',
-     "includeAll": True, "multi": True, "allValue": ".*", "current": {"text": "All", "value": "$__all"},
+     "query": {"query": NAMESPACES, "refId": "namespace"}, "definition": NAMESPACES,
+     "regex": '/namespace="([^"]+)"/',
+     "includeAll": True, "multi": True, "current": {"text": "All", "value": "$__all"},
      "hide": 0, "refresh": 2, "sort": 1},
 ]
 
@@ -207,12 +209,14 @@ def sections(tab):
     return order
 
 
+# Only this bundle's alerts, which all carry a signal label: every alert in a shared Prometheus, OpenShift's
+# always-firing Watchdog among them, filled the table and painted every timeline (2026-12-10).
 # Every alert of these rules that fires, as Prometheus records it (the ALERTS series): red bands on every
 # timeline, so when a problem started is read off any graph. Needs the rules loaded (the chart's
 # monitoring.prometheusRule or a file under rules/); without them it draws nothing.
 ALERT_ANNOTATION = {
     "name": "Alerts firing", "enable": True, "iconColor": FAIL, "datasource": DATASOURCE,
-    "expr": f'ALERTS{{alertstate="firing",namespace=~"{NAMESPACE}"}}', "step": "60s",
+    "expr": f'ALERTS{{alertstate="firing",signal!="",namespace=~"{NAMESPACE}"}}', "step": "60s",
     "titleFormat": "{{alertname}}", "textFormat": "{{namespace}}: {{signal}}", "tagKeys": "severity,namespace",
     "useValueForTime": False,
 }
@@ -220,8 +224,8 @@ ALERT_ANNOTATION = {
 
 def firing_now():
     """Where, at the top: each firing alert, its installation, how long, and a link to what to do."""
-    since = (f'time() - max by (alertname, namespace, signal, severity) (ALERTS_FOR_STATE{{namespace=~"{NAMESPACE}"}})'
-             f' and on (alertname, namespace) ALERTS{{alertstate="firing",namespace=~"{NAMESPACE}"}}')
+    since = (f'time() - max by (alertname, namespace, signal, severity) (ALERTS_FOR_STATE{{signal!="",namespace=~"{NAMESPACE}"}})'
+             f' and on (alertname, namespace) ALERTS{{alertstate="firing",signal!="",namespace=~"{NAMESPACE}"}}')
     return {
         "type": "table", "title": "Firing now", "datasource": DATASOURCE,
         "description": "Every alert of this bundle's rules that fires in the selected namespaces, the longest "

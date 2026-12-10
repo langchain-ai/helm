@@ -1,7 +1,7 @@
 [
   {
     "alert": "LangSmithTargetsDown",
-    "expression": "(sum by (namespace) (up{namespace=~\".+\"} == bool 0)) >= 1",
+    "expression": "((sum by (namespace) (up{namespace=~\".+\"} == bool 0)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT5M",
     "severity": 1,
     "labels": {
@@ -21,7 +21,7 @@
   },
   {
     "alert": "LangSmithMetricsMissing",
-    "expression": "(count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-smithdb-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\".+\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\".+\"})) >= 1",
+    "expression": "((count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-smithdb-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\".+\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\".+\"})) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 1,
     "labels": {
@@ -41,7 +41,7 @@
   },
   {
     "alert": "LangSmithRunsLost",
-    "expression": "(ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"persist_run_or_parent|persist_batched_runs|upgrade_batched_runs|otel_rootless_topology\",attempt=\"12\"}[15m])))) >= 1",
+    "expression": "((ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"persist_run_or_parent|persist_batched_runs|upgrade_batched_runs|otel_rootless_topology\",attempt=\"12\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT1M",
     "severity": 1,
     "labels": {
@@ -61,7 +61,7 @@
   },
   {
     "alert": "LangSmithRedisEvictions",
-    "expression": "(ceil(sum by (namespace) (increase(redis_evicted_keys_total{namespace=~\".+\"}[15m])))) >= 1",
+    "expression": "((ceil(sum by (namespace) (increase(redis_evicted_keys_total{namespace=~\".+\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT1M",
     "severity": 1,
     "labels": {
@@ -81,7 +81,7 @@
   },
   {
     "alert": "LangSmithFeedbackLost",
-    "expression": "(ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=\"persist_batched_feedbacks\",attempt=\"12\"}[15m]) or increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"smithdb_feedback_mutation|coalesced_smithdb_feedbacks\",attempt=\"25\"}[15m])))) >= 1",
+    "expression": "((ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=\"persist_batched_feedbacks\",attempt=\"12\"}[15m]) or increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"smithdb_feedback_mutation|coalesced_smithdb_feedbacks\",attempt=\"25\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT1M",
     "severity": 1,
     "labels": {
@@ -101,7 +101,7 @@
   },
   {
     "alert": "LangSmithIngestApiErrors",
-    "expression": "(100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[10m])) >= 50)",
+    "expression": "((100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 1,
     "labels": {
@@ -121,7 +121,7 @@
   },
   {
     "alert": "LangSmithRedisMemory",
-    "expression": "(100 * max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"}) / max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0)) >= 90",
+    "expression": "((100 * max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"}) / max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0)) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 1,
     "labels": {
@@ -141,7 +141,7 @@
   },
   {
     "alert": "LangSmithRedisHoursToFull",
-    "expression": "((max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0) - max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"})) / (max by (namespace) (deriv(redis_memory_used_bytes{namespace=~\".+\"}[1h])) > 0) / 3600) <= 3",
+    "expression": "(((max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0) - max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"})) / (max by (namespace) (deriv(redis_memory_used_bytes{namespace=~\".+\"}[1h])) > 0) / 3600) <= 3) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT30M",
     "severity": 3,
     "labels": {
@@ -161,7 +161,7 @@
   },
   {
     "alert": "LangSmithBacklogAge",
-    "expression": "(max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=~\"ingestion.*\"})) >= 1800",
+    "expression": "((max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=~\"ingestion.*\"})) >= 1800) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT5M",
     "severity": 1,
     "labels": {
@@ -181,7 +181,7 @@
   },
   {
     "alert": "LangSmithBacklogRetries",
-    "expression": "(max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~\".+\"})) >= 1000",
+    "expression": "((max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~\".+\"})) >= 1000) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT30M",
     "severity": 1,
     "labels": {
@@ -201,7 +201,7 @@
   },
   {
     "alert": "LangSmithFeedbackBacklogAge",
-    "expression": "(max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=\"feedback\"})) >= 1800",
+    "expression": "((max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=\"feedback\"})) >= 1800) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 3,
     "labels": {
@@ -221,7 +221,7 @@
   },
   {
     "alert": "LangSmithSmithdbWriteFailures",
-    "expression": "(100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\"}[15m]))) >= 5 and on (namespace) (sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) >= 50)",
+    "expression": "((100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\"}[15m]))) >= 5 and on (namespace) (sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 1,
     "labels": {
@@ -241,7 +241,7 @@
   },
   {
     "alert": "LangSmithSlowWrites",
-    "expression": "(histogram_quantile(0.5, sum by (namespace, le) (rate(ingest_batch_latency_bucket{namespace=~\".+\"}[15m])))) >= 2",
+    "expression": "((histogram_quantile(0.5, sum by (namespace, le) (rate(ingest_batch_latency_bucket{namespace=~\".+\"}[15m])))) >= 2) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 3,
     "labels": {
@@ -261,7 +261,7 @@
   },
   {
     "alert": "LangSmithSegmentsNotDraining",
-    "expression": "(clamp_min(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m] offset 30m)), 0)) >= 200",
+    "expression": "((clamp_min(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m] offset 30m)), 0)) >= 200) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT30M",
     "severity": 3,
     "labels": {
@@ -281,7 +281,7 @@
   },
   {
     "alert": "LangSmithApiErrors",
-    "expression": "(100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[10m])) >= 50)",
+    "expression": "((100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 1,
     "labels": {
@@ -301,7 +301,7 @@
   },
   {
     "alert": "LangSmithQueryFailures",
-    "expression": "(100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]))) >= 10",
+    "expression": "((100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]))) >= 10) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 1,
     "labels": {
@@ -321,7 +321,7 @@
   },
   {
     "alert": "LangSmithSlowQueries",
-    "expression": "(histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m])))) >= 20",
+    "expression": "((histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m])))) >= 20) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 3,
     "labels": {
@@ -341,7 +341,7 @@
   },
   {
     "alert": "LangSmithReadsRefused",
-    "expression": "(ceil(sum by (namespace) (increase(query_fanout_limit_exceeded_total{namespace=~\".+\"}[10m])))) >= 50",
+    "expression": "((ceil(sum by (namespace) (increase(query_fanout_limit_exceeded_total{namespace=~\".+\"}[10m])))) >= 50) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 3,
     "labels": {
@@ -361,7 +361,7 @@
   },
   {
     "alert": "LangSmithCompactionBacklog",
-    "expression": "(sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"})) >= 1000",
+    "expression": "((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"})) >= 1000) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT120M",
     "severity": 3,
     "labels": {
@@ -381,7 +381,7 @@
   },
   {
     "alert": "LangSmithCompactionOldestAge",
-    "expression": "(max by (namespace) (time() - (compaction_queue_oldest_pending_created_at_seconds{namespace=~\".+\"} > 0))) >= 7200",
+    "expression": "((max by (namespace) (time() - (compaction_queue_oldest_pending_created_at_seconds{namespace=~\".+\"} > 0))) >= 7200) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT30M",
     "severity": 3,
     "labels": {
@@ -401,7 +401,7 @@
   },
   {
     "alert": "LangSmithCompactionStopped",
-    "expression": "((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"}) > bool 0) unless on (namespace) (sum by (namespace) (compaction_worker_running_tasks{namespace=~\".+\"}) > 0)) >= 1",
+    "expression": "(((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"}) > bool 0) unless on (namespace) (sum by (namespace) (compaction_worker_running_tasks{namespace=~\".+\"}) > 0)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT30M",
     "severity": 3,
     "labels": {
@@ -421,7 +421,7 @@
   },
   {
     "alert": "LangSmithCompactionFailures",
-    "expression": "(100 * max by (namespace) (sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",status=\"failure\",job_kind=~\".*_compaction\"}[1h])) / sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",job_kind=~\".*_compaction\"}[1h])))) >= 50",
+    "expression": "((100 * max by (namespace) (sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",status=\"failure\",job_kind=~\".*_compaction\"}[1h])) / sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",job_kind=~\".*_compaction\"}[1h])))) >= 50) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT1M",
     "severity": 3,
     "labels": {
@@ -441,7 +441,7 @@
   },
   {
     "alert": "LangSmithCompactionWorkersSaturated",
-    "expression": "(100 * sum by (namespace) (compaction_worker_capacity_used{namespace=~\".+\"}) / sum by (namespace) (compaction_worker_capacity_limit{namespace=~\".+\"} > 0)) >= 90",
+    "expression": "((100 * sum by (namespace) (compaction_worker_capacity_used{namespace=~\".+\"}) / sum by (namespace) (compaction_worker_capacity_limit{namespace=~\".+\"} > 0)) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 3,
     "labels": {
@@ -461,7 +461,7 @@
   },
   {
     "alert": "LangSmithClickhouseParts",
-    "expression": "(max by (namespace) (ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace=~\".+\"})) >= 300",
+    "expression": "((max by (namespace) (ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace=~\".+\"})) >= 300) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT5M",
     "severity": 1,
     "labels": {
@@ -481,7 +481,7 @@
   },
   {
     "alert": "LangSmithMetastoreConnections",
-    "expression": "(100 * sum by (namespace) (pg_stat_activity_count{namespace=~\".+\"}) / max by (namespace) (pg_settings_max_connections{namespace=~\".+\"})) >= 90",
+    "expression": "((100 * sum by (namespace) (pg_stat_activity_count{namespace=~\".+\"}) / max by (namespace) (pg_settings_max_connections{namespace=~\".+\"})) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT5M",
     "severity": 1,
     "labels": {
@@ -501,7 +501,7 @@
   },
   {
     "alert": "LangSmithMetastoreCpu",
-    "expression": "(100 * max by (namespace) (sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\".+\",pod=~\".*postgres.*\",container!=\"\"}[15m])) / sum by (namespace, pod) (kube_pod_container_resource_limits{namespace=~\".+\",pod=~\".*postgres.*\",resource=\"cpu\"}))) >= 80",
+    "expression": "((100 * max by (namespace) (sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\".+\",pod=~\".*postgres.*\",container!=\"\"}[15m])) / sum by (namespace, pod) (kube_pod_container_resource_limits{namespace=~\".+\",pod=~\".*postgres.*\",resource=\"cpu\"}))) >= 80) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 1,
     "labels": {
@@ -521,7 +521,7 @@
   },
   {
     "alert": "LangSmithVolumeUsed",
-    "expression": "(100 * max by (namespace) (kubelet_volume_stats_used_bytes{namespace=~\".+\"} / kubelet_volume_stats_capacity_bytes{namespace=~\".+\"})) >= 90",
+    "expression": "((100 * max by (namespace) (kubelet_volume_stats_used_bytes{namespace=~\".+\"} / kubelet_volume_stats_capacity_bytes{namespace=~\".+\"})) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 1,
     "labels": {
@@ -541,7 +541,7 @@
   },
   {
     "alert": "LangSmithObjectStoreErrors",
-    "expression": "(100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\",result!~\"success|canceled\"}[15m])) / sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\"}[15m]))) >= 5",
+    "expression": "((100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\",result!~\"success|canceled\"}[15m])) / sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\"}[15m]))) >= 5) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 3,
     "labels": {
@@ -561,7 +561,7 @@
   },
   {
     "alert": "LangSmithAgentRunWait",
-    "expression": "(histogram_quantile(0.95, sum by (namespace, le) (rate(lg_api_run_queue_wait_time_1st_attempt_bucket{namespace=~\".+\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}[15m]))) / 1000) >= 300",
+    "expression": "((histogram_quantile(0.95, sum by (namespace, le) (rate(lg_api_run_queue_wait_time_1st_attempt_bucket{namespace=~\".+\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}[15m]))) / 1000) >= 300) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 3,
     "labels": {
@@ -581,7 +581,7 @@
   },
   {
     "alert": "LangSmithAgentApiErrors",
-    "expression": "(100 * sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[5m])) / sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[10m])) >= 50)",
+    "expression": "((100 * sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[5m])) / sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 3,
     "labels": {
@@ -601,7 +601,7 @@
   },
   {
     "alert": "LangSmithCertificateExpiry",
-    "expression": "(min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~\".+\"} - time()) / 86400) <= 7",
+    "expression": "((min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~\".+\"} - time()) / 86400) <= 7) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT60M",
     "severity": 3,
     "labels": {
@@ -621,7 +621,7 @@
   },
   {
     "alert": "LangSmithNoPods",
-    "expression": "(count by (namespace) ((kube_deployment_status_replicas_available{namespace=~\".+\"} < 1) unless on (namespace, deployment) (kube_deployment_spec_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_deployment_spec_replicas{namespace=~\".+\"}))) >= 1",
+    "expression": "((count by (namespace) ((kube_deployment_status_replicas_available{namespace=~\".+\"} < 1) unless on (namespace, deployment) (kube_deployment_spec_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_deployment_spec_replicas{namespace=~\".+\"}))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 1,
     "labels": {
@@ -641,7 +641,7 @@
   },
   {
     "alert": "LangSmithStoresDown",
-    "expression": "(count by (namespace) ((kube_statefulset_status_replicas_ready{namespace=~\".+\"} < 1) unless on (namespace, statefulset) (kube_statefulset_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_statefulset_replicas{namespace=~\".+\"}))) >= 1",
+    "expression": "((count by (namespace) ((kube_statefulset_status_replicas_ready{namespace=~\".+\"} < 1) unless on (namespace, statefulset) (kube_statefulset_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_statefulset_replicas{namespace=~\".+\"}))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT5M",
     "severity": 1,
     "labels": {
@@ -661,7 +661,7 @@
   },
   {
     "alert": "LangSmithRestarts",
-    "expression": "(max by (namespace) (round(increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m])))) >= 3",
+    "expression": "((max by (namespace) (round(increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m])))) >= 3) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT1M",
     "severity": 3,
     "labels": {
@@ -681,7 +681,7 @@
   },
   {
     "alert": "LangSmithOomKilled",
-    "expression": "(ceil(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m]) * on (namespace, pod, container) group_left max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{namespace=~\".+\",reason=\"OOMKilled\"})))) >= 1",
+    "expression": "((ceil(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m]) * on (namespace, pod, container) group_left max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{namespace=~\".+\",reason=\"OOMKilled\"})))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT1M",
     "severity": 3,
     "labels": {
@@ -701,7 +701,7 @@
   },
   {
     "alert": "LangSmithPodMemory",
-    "expression": "(100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\".+\",container!=\"\"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\".+\",resource=\"memory\"}))) >= 95",
+    "expression": "((100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\".+\",container!=\"\"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\".+\",resource=\"memory\"}))) >= 95) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 3,
     "labels": {
@@ -721,7 +721,7 @@
   },
   {
     "alert": "LangSmithPodsNotStarting",
-    "expression": "(count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",reason=~\"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError\"} == 1)) >= 1",
+    "expression": "((count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",reason=~\"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT10M",
     "severity": 1,
     "labels": {
@@ -741,7 +741,7 @@
   },
   {
     "alert": "LangSmithPodsUnschedulable",
-    "expression": "(count by (namespace) (kube_pod_status_phase{namespace=~\".+\",phase=\"Pending\"} == 1)) >= 1",
+    "expression": "((count by (namespace) (kube_pod_status_phase{namespace=~\".+\",phase=\"Pending\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
     "for": "PT15M",
     "severity": 3,
     "labels": {

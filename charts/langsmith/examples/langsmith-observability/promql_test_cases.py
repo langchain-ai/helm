@@ -318,6 +318,14 @@ def catalog_cases():
         # A crash loop is a failure; a container still being created is not.
         fires("pods-not-starting", [{"series": waiting % "CrashLoopBackOff", "values": "1x10"}], "5m"),
         quiet("pods-not-starting", [{"series": waiting % "ContainerCreating", "values": "1x10"}], "5m"),
+        # The rule files for every namespace fire only where LangSmith runs: a crash loop in a shared
+        # cluster's own namespace stays quiet, the same one beside platform-backend fires.
+        {"name": "rules over every namespace skip namespaces LangSmith does not run in", "interval": "1m",
+         "input_series": [{"series": 'kube_pod_container_status_waiting_reason{namespace="openshift-monitoring",pod="p",container="c",reason="CrashLoopBackOff"}', "values": "1x10"},
+                          {"series": 'kube_pod_container_status_waiting_reason{namespace="unit",pod="p",container="c",reason="CrashLoopBackOff"}', "values": "1x10"},
+                          {"series": 'kube_deployment_spec_replicas{namespace="unit",deployment="ls-platform-backend"}', "values": "1x10"}],
+         "promql_expr_test": [{"expr": f"count by (namespace) ({condition(SIGNAL['pods-not-starting'], '.+', scoped=False)})",
+                               "eval_time": "5m", "exp_samples": [{"labels": '{namespace="unit"}', "value": 1}]}]},
         # Expiry alerts below its level: 3 days left fires, 60 does not.
         fires("certificate-expiry", [{"series": 'certmanager_certificate_expiration_timestamp_seconds{namespace="unit",name="langsmith-tls"}',
                                       "values": f"{3 * 86400}x10"}], "5m"),

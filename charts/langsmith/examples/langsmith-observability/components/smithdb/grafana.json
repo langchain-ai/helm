@@ -32,13 +32,13 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|kube_deployment_spec_replicas|langsmith_sandbox_host_live_sandboxes\"}, namespace)",
+          "query": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
           "refId": "namespace"
         },
-        "definition": "label_values({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|kube_deployment_spec_replicas|langsmith_sandbox_host_live_sandboxes\"}, namespace)",
+        "definition": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
+        "regex": "/namespace=\"([^\"]+)\"/",
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
         "current": {
           "text": "All",
           "value": "$__all"
@@ -59,7 +59,7 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "expr": "ALERTS{alertstate=\"firing\",namespace=~\"${namespace:regex}\"}",
+        "expr": "ALERTS{alertstate=\"firing\",signal!=\"\",namespace=~\"${namespace:regex}\"}",
         "step": "60s",
         "titleFormat": "{{alertname}}",
         "textFormat": "{{namespace}}: {{signal}}",
@@ -109,7 +109,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - max by (alertname, namespace, signal, severity) (ALERTS_FOR_STATE{namespace=~\"${namespace:regex}\"}) and on (alertname, namespace) ALERTS{alertstate=\"firing\",namespace=~\"${namespace:regex}\"}",
+          "expr": "time() - max by (alertname, namespace, signal, severity) (ALERTS_FOR_STATE{signal!=\"\",namespace=~\"${namespace:regex}\"}) and on (alertname, namespace) ALERTS{alertstate=\"firing\",signal!=\"\",namespace=~\"${namespace:regex}\"}",
           "instant": true,
           "range": false,
           "format": "table",

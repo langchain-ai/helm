@@ -33,6 +33,13 @@ NEEDS = {
     "clickhouse": "ClickHouse's own metrics endpoint (the chart's ch-metrics port), where ClickHouse still runs",
 }
 
+# The namespaces LangSmith runs in: platform-backend runs in every installation, scraped or not, and
+# these metrics come only from LangSmith. A shared cluster's other namespaces (OpenShift's own among them)
+# are not installations: the dashboard's picker lists only these, and rules over every namespace join them.
+LANGSMITH_NAMESPACES = ('count by (namespace) (kube_deployment_spec_replicas{deployment=~".+-platform-backend"})'
+                        ' or count by (namespace) ({__name__=~"langsmith_asynq_ingestion_queue_pending'
+                        '|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes"})')
+
 TABS = ("Overview", "Write path", "Read path", "Compaction", "Stores", "Agents", "Egress", "Resources", "Scaling")
 # Tabs whose workloads a release may not run (Chat, Insights and Engine, Fleet are switched in the chart):
 # Grafana hides them, and their Overview row, where the release does not run them.
