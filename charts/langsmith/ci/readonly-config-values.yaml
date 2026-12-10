@@ -476,8 +476,26 @@ backend:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
 hostBackend:
-  # The backend pods serve the host-backend API, under the backend's read-only settings.
-  topology: unified
+  # unified-topology-values covers the unified topology.
+  topology: cluster
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 300Mi
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+    securityContext:
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
 
 listener:
   deployment:
