@@ -66,6 +66,7 @@ tests:
     template: agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
+      agentGateway.topology: cluster
       agentGateway.deployment.priorityClassName: workload-priority
     asserts:
       - equal:

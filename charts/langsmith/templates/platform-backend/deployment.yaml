@@ -1,6 +1,9 @@
 {{- define "platformBackendEnvVars" -}}
 - name: PORT
   value: {{ .Values.platformBackend.containerPort | quote }}
+{{- if include "langsmith.agentGatewayUnified" . }}
+{{ include "agentGatewayEnvVars" . }}
+{{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_GRPC_ENABLED
   value: "true"
@@ -103,9 +106,9 @@
 {{- $walVolumes := ternary (include "langsmith.walBatching.volumes" . | fromYamlArray) (list) (eq (include "langsmith.walBatching.enabled" .) "true") -}}
 {{- $walMounts := ternary (include "langsmith.walBatching.volumeMounts" . | fromYamlArray) (list) (eq (include "langsmith.walBatching.enabled" .) "true") -}}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "platformBackendEnvVars" . | fromYamlArray) $walEnv .Values.platformBackend.deployment.extraEnv -}}
-{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.platformBackend.deployment.volumes $walVolumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.platformBackend.deployment.volumeMounts $walMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
+{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $readinessProbe := .Values.platformBackend.deployment.readinessProbe }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 {{- /* Embedded gRPC readiness is part of the shared process's HTTP /ready endpoint. */}}
