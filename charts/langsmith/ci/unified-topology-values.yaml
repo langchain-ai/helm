@@ -68,8 +68,8 @@ hostBackend:
         memory: 500Mi
 
 platformBackend:
-  replicas: 1
   deployment:
+    replicas: 1
     resources:
       requests:
         cpu: 100m
@@ -83,7 +83,6 @@ playground:
         memory: 500Mi
 
 queue:
-  replicas: 1
   deployment:
     resources:
       requests:
@@ -110,3 +109,23 @@ clickhouse:
       requests:
         cpu: 100m
         memory: 500Mi
+
+ingestQueue:
+  enabled: false
+
+operator:
+  # CI uses a fresh cluster without LGP or KEDA CRDs.
+  createCRDs: true
+  kedaEnabled: false
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 300Mi
+
+fleetToolServer:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 300Mi
