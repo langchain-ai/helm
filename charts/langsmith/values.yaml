@@ -3367,6 +3367,7 @@ platformBackend:
       periodSeconds: 10
       timeoutSeconds: 1
     extraContainerConfig: {}
+    # -- Extra env for platform-backend. Tool Gateway OAuth app entries here (`<PROVIDER>_OAUTH_*`, `FLEET_GITHUB_APP_*` credentials and endpoints) are also copied as written to ingest-queue, so do not build them from `$(VAR)` references to other entries.
     extraEnv: []
     sidecars: []
     initContainers: []
@@ -4018,6 +4019,7 @@ ingestQueue:
       periodSeconds: 10
       timeoutSeconds: 1
     extraContainerConfig: {}
+    # -- Extra env for ingest-queue. To move Fleet OAuth credentials to the Tool Gateway, ingest-queue also gets the Tool Gateway OAuth app env from `platformBackend.deployment.extraEnv` and the provider IDs and provider organization that host-backend gets. A name set here or in `commonEnv` wins.
     extraEnv: []
     sidecars: []
     initContainers: []
