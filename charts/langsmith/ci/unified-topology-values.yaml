@@ -1,0 +1,150 @@
+# Unified topologies: the queue pods run the listener, platform-backend serves the agent
+# gateway, and one SmithDB pod runs every SmithDB component. helm_checks.yaml creates
+# smithdb-ci-config and the smithdb-metastore Postgres before the install.
+fullnameOverride: langsmith
+
+config:
+  langsmithLicenseKey: "YOUR_LICENSE_KEY"
+  apiKeySalt: "YOUR_API_KEY_SALT"
+  authType: "mixed"
+  basicAuth:
+    enabled: true
+    initialOrgAdminEmail: "youremail@corp.dev"
+    initialOrgAdminPassword: "TestLangSmith123!"
+    jwtSecret: "YOUR_JWT_SECRET"
+  deployment:
+    enabled: true
+  hostname: "test.smith.langchain.dev"
+
+ingress:
+  enabled: true
+
+insights:
+  encryptionKey: "rQ3qW2rSXP6YZF9N_O0Nga4GkQcW9a9tzFXAtJDVEJo="
+
+polly:
+  encryptionKey: "rQ3qW2rSXP6YZF9N_O0Nga4GkQcW9a9tzFXAtJDVEJo="
+
+listener:
+  topology: unified
+
+agentGateway:
+  enabled: true
+  topology: unified
+
+rustfs:
+  secretKey: "ci-rustfs-secret-key"
+  statefulSet:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+    persistence:
+      size: 1Gi
+
+smithdb:
+  enabled: true
+  topology: unified
+  config:
+    existingSecretName: smithdb-ci-config
+    metastore:
+      hostSecretKey: metastore_host
+      databaseSecretKey: metastore_database
+      usernameSecretKey: metastore_username
+      passwordSecretKey: metastore_password
+    objectStore:
+      type: s3
+      bucket: langsmith
+      s3:
+        region: us-east-1
+        endpoint: "http://langsmith-rustfs.default.svc.cluster.local:9000"
+        allowHttp: true
+        accessKeyIdSecretKey: rustfs_access_key
+        secretAccessKeySecretKey: rustfs_secret_key
+  unified:
+    deployment:
+      resources:
+        requests:
+          cpu: 200m
+          memory: 1Gi
+          ephemeral-storage: 1Gi
+        limits:
+          memory: 2Gi
+          ephemeral-storage: 2Gi
+      volumes:
+        - name: cache
+          emptyDir:
+            sizeLimit: 2Gi
+
+aceBackend:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 500Mi
+
+backend:
+  deployment:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+frontend:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 500Mi
+
+hostBackend:
+  deployment:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+platformBackend:
+  replicas: 1
+  deployment:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+playground:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 500Mi
+
+queue:
+  replicas: 1
+  deployment:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+postgres:
+  statefulSet:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+redis:
+  statefulSet:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+clickhouse:
+  statefulSet:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi

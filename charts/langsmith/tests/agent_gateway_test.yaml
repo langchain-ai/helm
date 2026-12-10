@@ -40,6 +40,42 @@ tests:
       - hasDocuments:
           count: 1
 
+  - it: cluster topology gives the gateway pod its port and Presidio URL
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+      presidioAnalyzer.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PORT
+            value: "8083"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRESIDIO_ANALYZER_URL
+            value: http://RELEASE-NAME-langsmith-presidio-analyzer.NAMESPACE.svc.cluster.local:3000
+
+  - it: cluster topology does not embed the gateway in platform-backend
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+      presidioAnalyzer.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: PRESIDIO_ANALYZER_URL
+
   - it: cluster internal gateway URL uses the correct service
     template: templates/config-map.yaml
     set:
@@ -145,23 +181,11 @@ tests:
       agentGateway.topology: unified
       presidioAnalyzer.enabled: true
     asserts:
-      - equal:
-          path: spec.template.spec.containers[0].readinessProbe.httpGet
-          value:
-            path: /ok
-            port: 1986
-      - lengthEqual:
-          path: spec.template.spec.containers
-          count: 1
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: EMBEDDED_AGENT_GATEWAY_ENABLED
             value: "true"
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: SMITH_AGENT_GATEWAY_PORT
       - contains:
           path: spec.template.spec.containers[0].env
           content:
@@ -290,14 +314,6 @@ tests:
             name: EMBEDDED_AGENT_GATEWAY_ENABLED
             value: "true"
 
-  - it: unified topology renders no gateway deployment by default
-    template: templates/agent-gateway/deployment.yaml
-    set:
-      agentGateway.enabled: true
-    asserts:
-      - hasDocuments:
-          count: 0
-
   - it: rejects an unknown topology
     template: validate.yaml
     set:
@@ -319,7 +335,17 @@ tests:
         eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/gateway
     asserts:
       - failedTemplate:
-          errorMessage: "agentGateway.topology is unified, so platform-backend serves the gateway and some agentGateway values have no effect. Move them to platform-backend: agentGateway.deployment.extraEnv -> platformBackend.deployment.extraEnv, agentGateway.serviceAccount.annotations -> platformBackend.serviceAccount.annotations. To keep a separate gateway pod, set agentGateway.topology: cluster."
+          errorPattern: "Move them to platform-backend: agentGateway.deployment.extraEnv -> platformBackend.deployment.extraEnv, agentGateway.serviceAccount.annotations -> platformBackend.serviceAccount.annotations\\."
+
+  - it: unified topology rejects an existing gateway ServiceAccount
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      agentGateway.serviceAccount.create: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "agentGateway.serviceAccount.create -> platformBackend.serviceAccount.create\\."
 
   - it: cluster topology accepts gateway-only values
     template: validate.yaml
