@@ -2413,6 +2413,52 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- end }}
 {{- end -}}
 
+{{/*
+Tool Gateway OAuth app env for ingest-queue, whose worker moves Fleet OAuth credentials to the
+Tool Gateway. The provider IDs and provider organization match host-backend; the app settings
+come from platformBackend.deployment.extraEnv. A name already in commonEnv or
+ingestQueue.deployment.extraEnv is left out so it does not fail langsmith.detectDuplicates.
+*/}}
+{{- define "langsmith.ingestQueue.toolGatewayOAuthEnv" -}}
+{{- $names := list
+  "GOOGLE_OAUTH_CLIENT_ID" "GOOGLE_OAUTH_CLIENT_SECRET" "GOOGLE_OAUTH_AUTHORIZATION_URL" "GOOGLE_OAUTH_TOKEN_URL" "GOOGLE_OAUTH_PROVIDER"
+  "SLACK_OAUTH_CLIENT_ID" "SLACK_OAUTH_CLIENT_SECRET" "SLACK_OAUTH_AUTHORIZATION_URL" "SLACK_OAUTH_TOKEN_URL" "SLACK_OAUTH_PROVIDER" "SLACK_LEGACY_OAUTH_PROVIDER"
+  "LINEAR_OAUTH_CLIENT_ID" "LINEAR_OAUTH_CLIENT_SECRET" "LINEAR_OAUTH_AUTHORIZATION_URL" "LINEAR_OAUTH_TOKEN_URL" "LINEAR_OAUTH_PROVIDER" "ENGINE_LINEAR_OAUTH_PROVIDER"
+  "LINKEDIN_OAUTH_CLIENT_ID" "LINKEDIN_OAUTH_CLIENT_SECRET" "LINKEDIN_OAUTH_AUTHORIZATION_URL" "LINKEDIN_OAUTH_TOKEN_URL" "LINKEDIN_OAUTH_PROVIDER"
+  "MICROSOFT_OAUTH_CLIENT_ID" "MICROSOFT_OAUTH_CLIENT_SECRET" "MICROSOFT_OAUTH_AUTHORIZATION_URL" "MICROSOFT_OAUTH_TOKEN_URL" "MICROSOFT_OAUTH_PROVIDER"
+  "MICROSOFT_OAUTH_CLIENT_PRIVATE_KEY" "MICROSOFT_OAUTH_CLIENT_CERTIFICATE" "MICROSOFT_OAUTH_CLIENT_ASSERTION_SIGNING_ALG"
+  "SALESFORCE_OAUTH_CLIENT_ID" "SALESFORCE_OAUTH_CLIENT_SECRET" "SALESFORCE_OAUTH_AUTHORIZATION_URL" "SALESFORCE_OAUTH_TOKEN_URL" "SALESFORCE_OAUTH_PROVIDER"
+  "ARCADE_OAUTH_CLIENT_ID" "ARCADE_OAUTH_CLIENT_SECRET" "ARCADE_OAUTH_AUTHORIZATION_URL" "ARCADE_OAUTH_TOKEN_URL" "ARCADE_OAUTH_PROVIDER"
+  "TWITTER_OAUTH_CLIENT_ID" "TWITTER_OAUTH_CLIENT_SECRET"
+  "FLEET_GITHUB_APP_ID" "FLEET_GITHUB_APP_PRIVATE_KEY" "FLEET_GITHUB_APP_CLIENT_ID" "FLEET_GITHUB_APP_CLIENT_SECRET" "FLEET_GITHUB_APP_AUTHORIZATION_URL" "FLEET_GITHUB_APP_TOKEN_URL" "GITHUB_OAUTH_PROVIDER"
+  "AGENT_BUILDER_AUTH_PROVIDER_ORG_ID"
+-}}
+{{- $candidates := list -}}
+{{- if or .Values.config.agentBuilder.enabled .Values.fleet.enabled -}}
+{{- with include "langsmith.agentBuilderOAuthProviderOrgId" . -}}
+{{- $candidates = append $candidates (dict "name" "AGENT_BUILDER_AUTH_PROVIDER_ORG_ID" "value" .) -}}
+{{- end -}}
+{{- $candidates = concat $candidates (include "agentBuilderOAuthEnvVars" . | fromYamlArray) -}}
+{{- end -}}
+{{- range .Values.platformBackend.deployment.extraEnv -}}
+{{- if has .name $names -}}
+{{- $candidates = append $candidates . -}}
+{{- end -}}
+{{- end -}}
+{{- $set := list -}}
+{{- range concat .Values.commonEnv .Values.ingestQueue.deployment.extraEnv -}}
+{{- $set = append $set .name -}}
+{{- end -}}
+{{- $out := list -}}
+{{- range $candidates -}}
+{{- if not (has .name $set) -}}
+{{- $out = append $out . -}}
+{{- $set = append $set .name -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $out -}}
+{{- end -}}
+
 {{- define "fleetToolServerEnvVars" -}}
 - name: "PORT"
   value: "{{ .Values.fleetToolServer.containerPort }}"
