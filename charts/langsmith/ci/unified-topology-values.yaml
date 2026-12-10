@@ -1,7 +1,4 @@
-# Unified topologies: the queue pods run the listener, platform-backend serves the agent
-# gateway, and one SmithDB pod runs every SmithDB component. helm_checks.yaml creates
-# smithdb-ci-config and the smithdb-metastore Postgres before the install.
-fullnameOverride: langsmith
+# Unified topologies: the queue pods run the listener and platform-backend serves the agent gateway.
 
 config:
   langsmithLicenseKey: "YOUR_LICENSE_KEY"
@@ -33,7 +30,6 @@ agentGateway:
   topology: unified
 
 rustfs:
-  secretKey: "ci-rustfs-secret-key"
   statefulSet:
     resources:
       requests:
@@ -41,40 +37,6 @@ rustfs:
         memory: 128Mi
     persistence:
       size: 1Gi
-
-smithdb:
-  enabled: true
-  topology: unified
-  config:
-    existingSecretName: smithdb-ci-config
-    metastore:
-      hostSecretKey: metastore_host
-      databaseSecretKey: metastore_database
-      usernameSecretKey: metastore_username
-      passwordSecretKey: metastore_password
-    objectStore:
-      type: s3
-      bucket: langsmith
-      s3:
-        region: us-east-1
-        endpoint: "http://langsmith-rustfs.default.svc.cluster.local:9000"
-        allowHttp: true
-        accessKeyIdSecretKey: rustfs_access_key
-        secretAccessKeySecretKey: rustfs_secret_key
-  unified:
-    deployment:
-      resources:
-        requests:
-          cpu: 200m
-          memory: 1Gi
-          ephemeral-storage: 1Gi
-        limits:
-          memory: 2Gi
-          ephemeral-storage: 2Gi
-      volumes:
-        - name: cache
-          emptyDir:
-            sizeLimit: 2Gi
 
 aceBackend:
   deployment:
