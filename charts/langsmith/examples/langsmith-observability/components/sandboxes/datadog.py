@@ -239,7 +239,7 @@ def layout(widgets, rows=None):
 def section_fleet_and_capacity():
     return [
         note(
-            "Snapshots use 5m; trends use the dashboard range. Per-host samples align for up to 60s. Ready/desired counts use max with interpolation off to avoid adding leader reports: select one cluster/namespace, not a multi-pool total. Missing data is unknown, not zero. Commitment is assigned capacity; desired replicas update only while scaling is active."
+            "Snapshots use 5m; trends use the dashboard range. Per-host samples align for up to 60s. Each pool's ready/desired counts come from one leader; the per-pool chart takes max per pool with interpolation off, so successive leaders do not add together: select one cluster/namespace for it. Ready hosts adds the pools and can count a pool twice for a sample during a leader handoff. Missing data is unknown, not zero. Commitment is assigned capacity; desired replicas update only while scaling is active."
         ),
         scalar(
             "Live sandboxes",
@@ -254,7 +254,7 @@ def section_fleet_and_capacity():
         scalar(
             "Ready hosts",
             metric(
-                query(POOL + "_ready_hosts", aggregation="max", rollup=".fill(null)"),
+                query(POOL + "_ready_hosts", rollup=".fill(null)"),
                 alias="Ready hosts",
                 unit="hosts",
             ),
@@ -273,13 +273,21 @@ def section_fleet_and_capacity():
         series(
             "Host pool: ready vs desired replicas",
             metric(
-                query(POOL + "_ready_hosts", aggregation="max", rollup=".fill(null)"),
+                query(
+                    POOL + "_ready_hosts",
+                    aggregation="max",
+                    by="pool",
+                    rollup=".fill(null)",
+                ),
                 alias="ready",
                 unit="hosts",
             ),
             metric(
                 query(
-                    POOL + "_desired_replicas", aggregation="max", rollup=".fill(null)"
+                    POOL + "_desired_replicas",
+                    aggregation="max",
+                    by="pool",
+                    rollup=".fill(null)",
                 ),
                 alias="desired",
                 unit="hosts",
