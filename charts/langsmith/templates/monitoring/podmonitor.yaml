@@ -1,0 +1,54 @@
+{{- if .Values.monitoring.podMonitor.enabled }}
+{{- $monitor := .Values.monitoring.podMonitor }}
+{{- $smithdb := list }}
+{{- range $component := include "langsmith.smithdb.metricsComponents" . | fromJsonArray }}
+{{- $smithdb = append $smithdb (include "langsmith.smithdb.componentName" (dict "root" $ "component" $component)) }}
+{{- end }}
+apiVersion: {{ $monitor.apiVersion }}
+kind: PodMonitor
+metadata:
+  name: {{ include "langsmith.fullname" . }}
+  namespace: {{ .Values.namespace | default .Release.Namespace }}
+  labels:
+    {{- include "langsmith.labels" . | nindent 4 }}
+    {{- with $monitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- include "langsmith.annotations" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "langsmith.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    {{- range $port := list "platform" "ingest-queue" "backend" "playground" "host-backend" }}
+    - port: {{ $port }}
+      path: /metrics
+      interval: {{ $monitor.interval }}
+      {{- with $monitor.relabelings }}
+      relabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $monitor.metricRelabelings }}
+      metricRelabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if $smithdb }}
+    - port: http
+      path: /metrics
+      interval: {{ $monitor.interval }}
+      relabelings:
+        # Other workloads also name a port http; only SmithDB's serve metrics on it.
+        - sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+          regex: {{ join "|" $smithdb }}
+          action: keep
+        {{- with $monitor.relabelings }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $monitor.metricRelabelings }}
+      metricRelabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+{{- end }}

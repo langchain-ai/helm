@@ -19,7 +19,7 @@ def local_path(relative):
 
 
 def load_source(component, backend):
-    if component not in ("smithdb",) or backend not in ("datadog", "grafana"):
+    if component not in ("smithdb",) or backend not in ("datadog",):
         raise ValueError("Unknown dashboard source")
     path = local_path(f"components/{component}/{backend}.json")
     if path.stat().st_size > 4_000_000:
@@ -336,7 +336,7 @@ def grafana_rows(source, name, elements, ids):
             }
             rows.append(current)
         panel_id = next(ids)
-        key = name.lower() + "-" + str(panel_id)
+        key = name.lower().replace(" ", "-") + "-" + str(panel_id)
         elements[key] = grafana_panel(panel, panel_id)
         pos = panel["gridPos"]
         current["spec"]["layout"]["spec"]["items"].append(
@@ -407,20 +407,9 @@ def sandbox_datadog():
 
 
 def build_dashboards(smithdb_metrics_prefix="smithdb."):
+    from components.langsmith.grafana import build_tabs
     from components.sandboxes.grafana import build_dashboard as sandbox_grafana
 
-    smithdb_grafana = load_source("smithdb", "grafana")
-    namespace = next(
-        variable
-        for variable in smithdb_grafana["templating"]["list"]
-        if variable["name"] == "namespace"
-    )
-    namespace["label"] = "Namespace(s)"
-    namespace["query"]["query"] = (
-        'label_values({__name__=~"sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes"}, namespace)'
-    )
-    namespace["definition"] = namespace["query"]["query"]
-    namespace["current"] = {"text": "All", "value": "$__all"}
     return {
         "datadog-dashboard.json": datadog_dashboard(
             [
@@ -429,19 +418,35 @@ def build_dashboards(smithdb_metrics_prefix="smithdb."):
             ]
         ),
         "grafana-dashboard.json": grafana_dashboard(
-            [
-                ("SmithDB", smithdb_grafana),
-                ("Sandboxes", sandbox_grafana()),
-            ]
+            build_tabs() + [("Sandboxes", sandbox_grafana())]
         ),
     }
 
 
+# The chart packages its own copy: the bundle is excluded from the chart archive (.helmignore).
+CHART_RULES = ROOT.parents[1] / "monitoring" / "rules.yaml"
+
+
 def artifacts(smithdb_metrics_prefix="smithdb."):
-    return {
+    from catalog import render
+    from components.langsmith.grafana import build_classic
+
+    files = {
         local_path(name): json.dumps(value, indent=2) + "\n"
         for name, value in build_dashboards(smithdb_metrics_prefix).items()
     }
+    files.update(
+        {
+            local_path("components/smithdb/grafana.json"): json.dumps(build_classic(), indent=2) + "\n",
+            local_path("signals.json"): render.signals_json(),
+            local_path("SIGNALS.md"): render.signals_md(),
+            local_path("rules/prometheus-rules.yaml"): render.prometheus_rules(),
+            local_path("rules/gmp-rules.yaml"): render.gmp_rules(),
+            local_path("rules/azure-rules.json"): render.azure_rules(),
+            CHART_RULES: render.chart_rules(),
+        }
+    )
+    return files
 
 
 def main():
@@ -460,9 +465,10 @@ def main():
             if not path.exists() or path.read_text() != text:
                 raise SystemExit(
                     "Regenerate dashboard artifacts: "
-                    + str(path.relative_to(ROOT.parent))
+                    + str(path.relative_to(ROOT.parents[1]))
                 )
         else:
+            path.parent.mkdir(exist_ok=True)
             path.write_text(text)
 
 

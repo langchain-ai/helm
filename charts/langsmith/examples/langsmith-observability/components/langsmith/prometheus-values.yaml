@@ -1,0 +1,25 @@
+# Prometheus scrape annotations for LangSmith's other services with a /metrics endpoint: backend, playground
+# and host-backend. Platform-backend and ingest-queue are in components/smithdb/prometheus-values.yaml.
+# Apply alongside your LangSmith values: helm upgrade ... -f values.yaml -f prometheus-values.yaml
+# The annotations change the pod templates, so the pods restart on the next upgrade.
+
+backend:
+  deployment:
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/path: "/metrics"
+      prometheus.io/port: "1984"
+
+playground:
+  deployment:
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/path: "/metrics"
+      prometheus.io/port: "1988"
+
+hostBackend:
+  deployment:
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/path: "/metrics"
+      prometheus.io/port: "1985"

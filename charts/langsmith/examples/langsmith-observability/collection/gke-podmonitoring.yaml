@@ -1,0 +1,52 @@
+# Google Cloud Managed Service for Prometheus reads its own PodMonitoring resources, not pod annotations or
+# the Prometheus Operator's PodMonitor. These two cover a release named `langsmith` in namespace `langsmith`;
+# replace both where they appear. Kubernetes metrics (kube-state-metrics, the kubelet) come from GKE's own
+# managed collection: enable kube-state-metrics in the cluster's monitoring settings.
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: langsmith
+  namespace: langsmith
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: langsmith
+  endpoints:
+    - port: platform
+      interval: 30s
+    - port: ingest-queue
+      interval: 30s
+    - port: backend
+      interval: 30s
+    - port: playground
+      interval: 30s
+    - port: host-backend
+      interval: 30s
+---
+# SmithDB serves metrics on its port named http; other workloads use that name for other things.
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: langsmith-smithdb
+  namespace: langsmith
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: langsmith
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          - langsmith-smithdb
+          - langsmith-smithdb-query
+          - langsmith-smithdb-mutations
+          - langsmith-smithdb-run-rules
+          - langsmith-smithdb-stats-query
+          - langsmith-smithdb-export
+          - langsmith-smithdb-ingestion
+          - langsmith-smithdb-compaction
+          - langsmith-smithdb-compaction-worker
+          - langsmith-smithdb-cluster-manager
+  endpoints:
+    - port: http
+      interval: 30s

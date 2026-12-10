@@ -1,0 +1,18 @@
+# Values for prometheus-community/prometheus-redis-exporter, pointed at LangSmith's Redis: in-cluster or
+# managed (ElastiCache, Memorystore, Azure Cache). Install it in the LangSmith namespace, so its series carry
+# the namespace every signal groups by:
+#   helm install langsmith-redis-exporter prometheus-community/prometheus-redis-exporter \
+#     -n <langsmith-namespace> -f redis-exporter-values.yaml
+# The Secret holds Redis's password under `password`. LangSmith Lite runs these values on every box.
+
+redisAddress: redis://<redis-host>:6379
+auth:
+  enabled: true
+  secret:
+    name: redis-exporter
+    key: password
+# Scraped by annotation; with the Prometheus Operator, set serviceMonitor.enabled instead.
+service:
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9121"

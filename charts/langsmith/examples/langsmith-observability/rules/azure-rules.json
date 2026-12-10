@@ -1,0 +1,602 @@
+[
+  {
+    "alert": "LangSmithTargetsDown",
+    "expression": "(sum by (namespace) (up{namespace=~\".+\"} == bool 0)) >= 1",
+    "for": "PT5M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "targets-down"
+    },
+    "annotations": {
+      "summary": "Metrics targets down: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "A pod's metrics endpoint stopped answering. Usually a NetworkPolicy that blocks the scraper, or a pod that restarts. Every other signal of that pod goes quiet with it.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#targets-down"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithMetricsMissing",
+    "expression": "(count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-smithdb-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\".+\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\".+\"})) >= 1",
+    "for": "PT10M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "metrics-missing"
+    },
+    "annotations": {
+      "summary": "Components running without metrics: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "SmithDB or platform-backend runs but no metric of it arrives: the collection settings were not applied, or the scraper cannot reach the pods. Until fixed, this dashboard cannot see them.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#metrics-missing"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithRunsLost",
+    "expression": "(ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"persist_run_or_parent|persist_batched_runs|upgrade_batched_runs|otel_rootless_topology\",attempt=\"12\"}[15m])))) >= 1",
+    "for": "PT1M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "runs-lost"
+    },
+    "annotations": {
+      "summary": "Runs lost: ingestion tasks out of retries: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Runs are lost: writes have failed for about 2.5 hours. Read smithdb's and ingest-queue's logs.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithRedisEvictions",
+    "expression": "(ceil(sum by (namespace) (increase(redis_evicted_keys_total{namespace=~\".+\"}[15m])))) >= 1",
+    "for": "PT1M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "redis-evictions"
+    },
+    "annotations": {
+      "summary": "Runs lost: Redis evicted keys: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; Klarna lost runs this way without an error anywhere.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithFeedbackLost",
+    "expression": "(ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=\"persist_batched_feedbacks\",attempt=\"12\"}[15m]) or increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"smithdb_feedback_mutation|coalesced_smithdb_feedbacks\",attempt=\"25\"}[15m])))) >= 1",
+    "for": "PT1M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "feedback-lost"
+    },
+    "annotations": {
+      "summary": "Feedback lost: tasks out of retries: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Feedback is lost. Often feedback that arrives before its run is written; read ingest-queue's logs.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#2-feedback-is-lost"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithIngestApiErrors",
+    "expression": "(100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[10m])) >= 50)",
+    "for": "PT10M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "ingest-api-errors"
+    },
+    "annotations": {
+      "summary": "Ingest API errors (5xx): {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Clients cannot send traces and retry. Redis down or full is the usual cause (every request's auth lookup reads it); then platform-backend's logs.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#ingest-api-errors"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithRedisMemory",
+    "expression": "(100 * max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"}) / max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0)) >= 90",
+    "for": "PT10M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "redis-memory"
+    },
+    "annotations": {
+      "summary": "Redis memory of maxmemory: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#4-redis-is-almost-full"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithRedisHoursToFull",
+    "expression": "((max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0) - max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"})) / (max by (namespace) (deriv(redis_memory_used_bytes{namespace=~\".+\"}[1h])) > 0) / 3600) <= 3",
+    "for": "PT30M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "redis-hours-to-full"
+    },
+    "annotations": {
+      "summary": "Redis hours to full at the last hour's growth: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "At the current growth Redis fills in this many hours. Growth flattens once the run expiry window is full; growth that does not flatten is a backlog.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#redis-hours-to-full"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithBacklogAge",
+    "expression": "(max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=~\"ingestion.*\"})) >= 1800",
+    "for": "PT5M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "backlog-age"
+    },
+    "annotations": {
+      "summary": "Oldest waiting ingestion task: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithBacklogRetries",
+    "expression": "(max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~\".+\"})) >= 1000",
+    "for": "PT30M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "backlog-retries"
+    },
+    "annotations": {
+      "summary": "Ingestion tasks waiting for a retry: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; S&P Global's grew from 6,112 to 16,304 behind one missing KMS permission.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithFeedbackBacklogAge",
+    "expression": "(max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=\"feedback\"})) >= 1800",
+    "for": "PT15M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "feedback-backlog-age"
+    },
+    "annotations": {
+      "summary": "Oldest waiting feedback task: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Feedback waits; its retries hold the worker slots runs need. Feedback before its run is the usual cause.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#feedback-backlog-age"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithSmithdbWriteFailures",
+    "expression": "(100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\"}[15m]))) >= 5 and on (namespace) (sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) >= 50)",
+    "for": "PT15M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "smithdb-write-failures"
+    },
+    "annotations": {
+      "summary": "SmithDB writes that failed: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "SmithDB cannot make data durable. Check the object store's credentials and the metastore.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#5-writes-fail"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithSlowWrites",
+    "expression": "(histogram_quantile(0.5, sum by (namespace, le) (rate(ingest_batch_latency_bucket{namespace=~\".+\"}[15m])))) >= 2",
+    "for": "PT15M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "slow-writes"
+    },
+    "annotations": {
+      "summary": "SmithDB write latency, median: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "A write waits for its flush: healthy is the flush interval plus about 0.2 s. Slow writes come before a backlog; check the object store's latency and the metastore.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#8-writes-are-slow"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithSegmentsNotDraining",
+    "expression": "(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m] offset 30m))) >= 200",
+    "for": "PT30M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "segments-not-draining"
+    },
+    "annotations": {
+      "summary": "Segments waiting: rise of the low point in 30 minutes: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Merges are not keeping up with ingest, and every read scans the pile. Check the object store and SmithDB ingestion's CPU.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#segments-not-draining"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithQueryFailures",
+    "expression": "(100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]))) >= 10",
+    "for": "PT15M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "query-failures"
+    },
+    "annotations": {
+      "summary": "SmithDB queries that failed: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Users see errors or empty pages. Usually slow queries first: check compaction and the query pods' memory.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#6-queries-fail"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithSlowQueries",
+    "expression": "(histogram_quantile(0.95, sum by (namespace, le) (rate(server_requests_duration_bucket{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m])))) >= 20",
+    "for": "PT15M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "slow-queries"
+    },
+    "annotations": {
+      "summary": "SmithDB query latency, p95: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Pages load slowly. Usually compaction is behind; cheaper to fix early.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#9-queries-are-slow"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithReadsRefused",
+    "expression": "(ceil(sum by (namespace) (increase(query_fanout_limit_exceeded_total{namespace=~\".+\"}[10m])))) >= 50",
+    "for": "PT10M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "reads-refused"
+    },
+    "annotations": {
+      "summary": "Reads refused for scan fanout: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "A query would scan more than the partition limit: segments waiting for their merge, or one query across many projects. Ask per project; raising the limit trades refusals for memory.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#reads-refused"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithCompactionBacklog",
+    "expression": "(sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"})) >= 1000",
+    "for": "PT120M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "compaction-backlog"
+    },
+    "annotations": {
+      "summary": "Compaction jobs pending: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Reads scan more segments each day. Add compaction workers or their CPU. A v0.18 upgrade rebuilds a lookup table and runs high for 7 to 10 days on purpose.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#10-compaction-falls-behind"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithCompactionOldestAge",
+    "expression": "(max by (namespace) (time() - (compaction_queue_oldest_pending_created_at_seconds{namespace=~\".+\"} > 0))) >= 7200",
+    "for": "PT30M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "compaction-oldest-age"
+    },
+    "annotations": {
+      "summary": "Oldest pending compaction job: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Jobs wait instead of running: too few workers, or workers too small for the jobs (see jobs skipped for capacity).",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#10-compaction-falls-behind"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithCompactionStopped",
+    "expression": "((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"}) > bool 0) unless on (namespace) (sum by (namespace) (compaction_worker_running_tasks{namespace=~\".+\"}) > 0)) >= 1",
+    "for": "PT30M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "compaction-stopped"
+    },
+    "annotations": {
+      "summary": "Compaction stopped: jobs waiting, none running: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Compaction makes no progress. Read the compaction workers' logs.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#11-compaction-stops-or-fails"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithCompactionFailures",
+    "expression": "(100 * max by (namespace) (sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",status=\"failure\",job_kind=~\".*_compaction\"}[1h])) / sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",job_kind=~\".*_compaction\"}[1h])))) >= 50",
+    "for": "PT1M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "compaction-failures"
+    },
+    "annotations": {
+      "summary": "Compaction jobs that failed, worst kind: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "One kind of job fails again and again, often too large for a worker's memory.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#11-compaction-stops-or-fails"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithCompactionWorkersSaturated",
+    "expression": "(100 * sum by (namespace) (compaction_worker_capacity_used{namespace=~\".+\"}) / sum by (namespace) (compaction_worker_capacity_limit{namespace=~\".+\"} > 0)) >= 90",
+    "for": "PT15M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "compaction-workers-saturated"
+    },
+    "annotations": {
+      "summary": "Compaction worker capacity in use: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Workers are full; jobs queue behind them. Add workers before the backlog grows.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#compaction-workers-saturated"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithMetastoreConnections",
+    "expression": "(100 * sum by (namespace) (pg_stat_activity_count{namespace=~\".+\"}) / max by (namespace) (pg_settings_max_connections{namespace=~\".+\"})) >= 90",
+    "for": "PT5M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "metastore-connections"
+    },
+    "annotations": {
+      "summary": "Metastore connections of max_connections: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "At the limit, writes fail. Raise max_connections, or run fewer SmithDB pods.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithMetastoreCpu",
+    "expression": "(100 * max by (namespace) (sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\".+\",pod=~\".*postgres.*\",container!=\"\"}[15m])) / sum by (namespace, pod) (kube_pod_container_resource_limits{namespace=~\".+\",pod=~\".*postgres.*\",resource=\"cpu\"}))) >= 80",
+    "for": "PT15M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "metastore-cpu"
+    },
+    "annotations": {
+      "summary": "In-cluster Postgres CPU of its limit: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "A slow metastore slows ingestion, queries and compaction at once. A managed database reports this in its cloud's metrics instead.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithVolumeUsed",
+    "expression": "(100 * max by (namespace) (kubelet_volume_stats_used_bytes{namespace=~\".+\"} / kubelet_volume_stats_capacity_bytes{namespace=~\".+\"})) >= 90",
+    "for": "PT10M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "volume-used"
+    },
+    "annotations": {
+      "summary": "Fullest persistent volume: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithObjectStoreErrors",
+    "expression": "(100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\",result!~\"success|canceled\"}[15m])) / sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\"}[15m]))) >= 5",
+    "for": "PT15M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "object-store-errors"
+    },
+    "annotations": {
+      "summary": "Object store operations that failed: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#object-store-errors"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithNoPods",
+    "expression": "(count by (namespace) ((kube_deployment_status_replicas_available{namespace=~\".+\"} < 1) unless on (namespace, deployment) (kube_deployment_spec_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_deployment_spec_replicas{namespace=~\".+\"}))) >= 1",
+    "for": "PT10M",
+    "severity": 1,
+    "labels": {
+      "severity": "critical",
+      "signal": "no-pods"
+    },
+    "annotations": {
+      "summary": "Deployments with no available pod: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "A component is down, and its own signals go quiet with it. kubectl get deploy shows which.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#12-a-component-has-no-pods"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithRestarts",
+    "expression": "(max by (namespace) (round(increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m])))) >= 3",
+    "for": "PT1M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "restarts"
+    },
+    "annotations": {
+      "summary": "Most restarts of one container in 30 minutes: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "Usually a container over its memory limit. The first sign a component is too small.",
+      "runbook_url": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#13-pods-restart-often"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithOomKilled",
+    "expression": "(ceil(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m]) * on (namespace, pod, container) group_left max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{namespace=~\".+\",reason=\"OOMKilled\"})))) >= 1",
+    "for": "PT1M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "oom-killed"
+    },
+    "annotations": {
+      "summary": "Containers OOM-killed in 30 minutes: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "A container ran out of memory. CPU autoscalers never react to this: Klarna's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  },
+  {
+    "alert": "LangSmithPodMemory",
+    "expression": "(100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\".+\",container!=\"\"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\".+\",resource=\"memory\"}))) >= 95",
+    "for": "PT10M",
+    "severity": 3,
+    "labels": {
+      "severity": "warning",
+      "signal": "pod-memory"
+    },
+    "annotations": {
+      "summary": "Memory of its limit, fullest container: {{ $value | humanize }} in {{ $labels.namespace }}",
+      "description": "A container near its limit is OOM-killed next. Raise its limit, or add replicas.",
+      "runbook_url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pod-memory"
+    },
+    "enabled": true,
+    "resolveConfiguration": {
+      "autoResolved": true,
+      "timeToResolve": "PT10M"
+    }
+  }
+]

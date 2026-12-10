@@ -1,0 +1,22 @@
+# Values for prometheus-community/prometheus-postgres-exporter, pointed at SmithDB's metastore: in-cluster or
+# managed (RDS, Cloud SQL, Azure Database). Install it in the LangSmith namespace, so its series carry the
+# namespace every signal groups by:
+#   helm install langsmith-postgres-exporter prometheus-community/prometheus-postgres-exporter \
+#     -n <langsmith-namespace> -f postgres-exporter-values.yaml
+# The Secret holds the password under `password`. LangSmith Lite runs these values on every box.
+
+config:
+  datasource:
+    host: <metastore-host>
+    port: "5432"
+    user: <user>
+    database: <metastore-database>
+    sslmode: require
+    passwordSecret:
+      name: postgres-exporter
+      key: password
+# Scraped by annotation; with the Prometheus Operator, set serviceMonitor.enabled instead.
+service:
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9187"

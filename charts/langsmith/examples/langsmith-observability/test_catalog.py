@@ -1,0 +1,156 @@
+import json
+import re
+import unittest
+
+from catalog import render
+from catalog.panels import INTROS, PANELS, REPEATS
+from catalog.signals import GAPS, NEEDS, SIGNALS, TABS
+from components.langsmith.grafana import NEUTRAL, PASS, build_tabs, steps
+from generate_dashboards import CHART_RULES, local_path
+
+BY_ID = {signal.id: signal for signal in SIGNALS}
+
+# Datadog widgets that draw a catalog signal's levels. A test, not the builder, holds them together, so
+# the Datadog dashboard stays byte-for-byte what customers imported until someone changes a level here.
+DATADOG_TILES = {
+    "Oldest waiting ingestion task": "backlog-age",
+    "Ingestion tasks waiting for retry": "backlog-retries",
+    "SmithDB write error rate": "smithdb-write-failures",
+    "Query error rate, worst pool": "query-failures",
+    "Pending compaction jobs": "compaction-backlog",
+    "Metastore connections, % of max": "metastore-connections",
+    "Redis memory, % of limit": "redis-memory",
+    "Container restarts": "restarts",
+}
+DATADOG_LINES = {
+    "Oldest waiting task by queue": "backlog-age",
+    "Ingestion queue: pending vs retry": "backlog-retries",
+    "SmithDB batch latency and flush failures": "slow-writes",
+    "SmithDB write error rate": "smithdb-write-failures",
+    "Query latency p95 by pool": "slow-queries",
+    "Query error rate by pool": "query-failures",
+    "Compaction jobs: pending vs running": "compaction-backlog",
+    "Compaction failure rate by job kind": "compaction-failures",
+    "Redis memory, % of limit": "redis-memory",
+    "Metastore connections": "metastore-connections",
+    "Metastore CPU": "metastore-cpu",
+}
+
+
+def datadog_widgets():
+    def walk(items):
+        for item in items:
+            yield item["definition"]
+            yield from walk(item["definition"].get("widgets", []))
+
+    return list(walk(json.loads(local_path("components/smithdb/datadog.json").read_text())["widgets"]))
+
+
+def metric_names(expr):
+    return set(re.findall(r"([a-z_][a-z0-9_]*)\{", expr))
+
+
+class CatalogTests(unittest.TestCase):
+    def test_signals_are_well_formed(self):
+        self.assertEqual(len(BY_ID), len(SIGNALS))
+        for s in SIGNALS:
+            with self.subTest(s.id):
+                self.assertRegex(s.id, r"^[a-z][a-z0-9-]*$")
+                self.assertIn(s.tab, TABS)
+                self.assertIn(s.severity, ("urgent", "non-urgent"))
+                self.assertRegex(s.for_, r"^\d+[mh]$")
+                self.assertTrue(set(s.needs) <= set(NEEDS) and s.needs)
+                self.assertIn('namespace=~"{ns}"', s.expr)
+                # One alert and one graph line an installation.
+                self.assertRegex(s.expr, r"(by|on) \(namespace")
+                if s.warn is not None and s.crit is not None:
+                    self.assertTrue(s.warn > s.crit if s.below else s.warn < s.crit)
+                if s.severity == "urgent":
+                    self.assertTrue(s.alerting, "an urgent signal must alert")
+                self.assertTrue(s.action.endswith("."))
+
+    def test_every_queried_metric_exists_upstream(self):
+        names = json.loads(local_path("catalog/metric_names.json").read_text())
+        known = set(names["smithdb"]) | set(names["langsmith"])
+        known |= {name for group in names["external"].values() for name in group}
+        exprs = [s.expr for s in SIGNALS] + [s.guard for s in SIGNALS if s.guard]
+        exprs += [expr for panel in PANELS for expr, _ in panel.queries]
+        for expr in exprs:
+            for name in metric_names(expr):
+                base = re.sub(r"_(bucket|count|sum)$", "", name)
+                self.assertTrue(name in known or base in known, f"{name} is not exported: {expr}")
+
+    def test_imported_datadog_links_keep_their_anchors(self):
+        text = local_path("components/smithdb/datadog.json").read_text()
+        linked = set(re.findall(r"self-host-smithdb-alerts#([a-z0-9-]+)", text))
+        served = {s.docs for s in SIGNALS if s.docs}
+        # Alert 14 reads logs, which Prometheus cannot; the catalog lists it as a gap instead.
+        self.assertEqual(linked - served, {"14-smithdb-panics"})
+        self.assertIn("smithdb-panics", {gap.id for gap in GAPS})
+
+    def test_datadog_levels_match_the_catalog(self):
+        widgets = {}
+        for definition in datadog_widgets():
+            widgets.setdefault(definition.get("title"), []).append(definition)
+        for title, signal_id in DATADOG_TILES.items():
+            signal = BY_ID[signal_id]
+            tile = next(w for w in widgets[title] if w["type"] == "query_value")
+            formats = tile["requests"][0]["conditional_formats"]
+            red = [f["value"] for f in formats if f["palette"] == "white_on_red"]
+            yellow = [f["value"] for f in formats if f["palette"] == "white_on_yellow"]
+            with self.subTest(title):
+                self.assertEqual(red, [signal.crit])
+                self.assertEqual(yellow, [] if signal.warn is None else [signal.warn])
+        for title, signal_id in DATADOG_LINES.items():
+            signal = BY_ID[signal_id]
+            chart = next(w for w in widgets[title] if w["type"] == "timeseries")
+            lines = {m["display_type"].split()[0]: float(m["value"].split("=")[1]) for m in chart["markers"]}
+            with self.subTest(title):
+                self.assertEqual(lines.get("error"), signal.crit)
+                self.assertEqual(lines.get("warning"), signal.warn)
+
+    def test_every_alerting_signal_has_a_tile_a_graph_and_a_rule(self):
+        tabs = dict(build_tabs())
+        overview = {p["title"] for p in tabs["Overview"]["panels"] if p["type"] == "stat"}
+        graphs = {p["title"] for name, tab in tabs.items() if name != "Overview" for p in tab["panels"]}
+        rules = {rule["labels"]["signal"] for group in render.rule_groups(".+") for rule in group["rules"]}
+        for s in SIGNALS:
+            with self.subTest(s.id):
+                if s.warn is not None or s.crit is not None:
+                    self.assertIn(s.title, overview)
+                if s.tab != "Overview":
+                    self.assertIn(s.title, graphs)
+                self.assertEqual(s.id in rules, s.alerting)
+
+    def test_tiles_colour_where_the_alert_fires(self):
+        for s in SIGNALS:
+            levels = [step["value"] for step in steps(s)[1:]]
+            expected = sorted(v for v in (s.warn, s.crit) if v is not None)
+            self.assertEqual(sorted(levels), expected, s.id)
+
+    def test_an_empty_tile_is_never_coloured_as_a_failure(self):
+        tiles = {p["title"]: p for p in dict(build_tabs())["Overview"]["panels"] if p["type"] == "stat"}
+        for s in SIGNALS:
+            if s.title in tiles:
+                result = tiles[s.title]["fieldConfig"]["defaults"]["mappings"][0]["options"]["result"]
+                self.assertEqual(result["color"], PASS if s.zero_when_absent else NEUTRAL, s.id)
+
+    def test_every_tab_has_an_introduction_and_every_gap_a_home(self):
+        self.assertEqual(set(INTROS), set(TABS))
+        self.assertTrue({gap.tab for gap in GAPS} <= set(TABS))
+        self.assertTrue(set(REPEATS) <= set(TABS))
+        for tab in TABS:
+            self.assertTrue(any(s.tab == tab for s in SIGNALS) or any(p.tab == tab for p in PANELS), tab)
+
+    def test_azure_waits_at_least_a_minute(self):
+        for rule in json.loads(local_path("rules/azure-rules.json").read_text()):
+            self.assertRegex(rule["for"], r"^PT([1-9]\d*)M$")
+
+    def test_the_chart_rules_keep_the_namespace_for_helm(self):
+        self.assertEqual(CHART_RULES.read_text(), render.chart_rules())
+        self.assertIn('namespace=~\\"{ns}\\"', CHART_RULES.read_text())
+        self.assertNotIn("{ns}", local_path("rules/prometheus-rules.yaml").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
