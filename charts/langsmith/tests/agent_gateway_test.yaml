@@ -3,6 +3,276 @@ set:
   config.existingSecretName: langsmith-secrets
   config.skipValidation: true
 tests:
+
+  - it: cluster topology creates gateway deployment
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: cluster topology creates gateway service
+    template: templates/agent-gateway/service.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: cluster topology creates gateway hpa
+    template: templates/agent-gateway/hpa.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: cluster topology creates gateway service-account
+    template: templates/agent-gateway/service-account.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: cluster topology gives the gateway pod its port and Presidio URL
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+      presidioAnalyzer.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PORT
+            value: "8083"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRESIDIO_ANALYZER_URL
+            value: http://RELEASE-NAME-langsmith-presidio-analyzer.NAMESPACE.svc.cluster.local:3000
+
+  - it: cluster topology does not embed the gateway in platform-backend
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+      presidioAnalyzer.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: PRESIDIO_ANALYZER_URL
+
+  - it: cluster internal gateway URL uses the correct service
+    template: templates/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+    asserts:
+      - equal:
+          path: data.AGENT_GATEWAY_URL
+          value: http://RELEASE-NAME-langsmith-agent-gateway.NAMESPACE.svc.cluster.local:8083
+      - equal:
+          path: data.DEFAULT_ORG_FEATURE_LLM_GATEWAY_ENABLED
+          value: "true"
+
+  - it: unified topology omits gateway deployment
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology omits gateway service
+    template: templates/agent-gateway/service.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology omits gateway hpa
+    template: templates/agent-gateway/hpa.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology omits gateway service-account
+    template: templates/agent-gateway/service-account.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified internal gateway URL uses the correct service
+    template: templates/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+    asserts:
+      - equal:
+          path: data.AGENT_GATEWAY_URL
+          value: http://RELEASE-NAME-langsmith-platform-backend.NAMESPACE.svc.cluster.local:1986/gateway/
+      - equal:
+          path: data.DEFAULT_ORG_FEATURE_LLM_GATEWAY_ENABLED
+          value: "true"
+
+  - it: disabled mode omits gateway deployment
+    template: templates/agent-gateway/deployment.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: disabled mode omits gateway service
+    template: templates/agent-gateway/service.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: disabled mode omits gateway hpa
+    template: templates/agent-gateway/hpa.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: disabled mode omits gateway service-account
+    template: templates/agent-gateway/service-account.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: mounts the gateway in-process with Presidio, no second port
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      presidioAnalyzer.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRESIDIO_ANALYZER_URL
+            value: http://RELEASE-NAME-langsmith-presidio-analyzer.NAMESPACE.svc.cluster.local:3000
+      - lengthEqual:
+          path: spec.template.spec.containers[0].ports
+          count: 1
+
+  - it: does not add a gateway port to the platform backend service
+    template: templates/platform-backend/service.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+
+  - it: does not enable an embedded listener while the gateway is disabled
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.topology: unified
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+
+  - it: routes root gateway traffic to platform backend without stripping the prefix
+    template: templates/frontend/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      config.basePath: ""
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986/gateway/;'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /gateway/ \{\s*rewrite'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'proxy_pass http://RELEASE-NAME-langsmith-agent-gateway'
+
+  - it: routes base-path gateway traffic to platform backend without stripping the prefix
+    template: templates/frontend/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      config.basePath: "smith"
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /smith/gateway/ \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-platform-backend\.NAMESPACE\.svc\.cluster\.local:1986/gateway/;'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /smith/gateway/ \{\s*rewrite'
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'proxy_pass http://RELEASE-NAME-langsmith-agent-gateway'
+
+  - it: cluster topology still strips the gateway prefix before proxying
+    template: templates/frontend/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+      config.basePath: ""
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /gateway/ \{\s*rewrite /gateway/\(\.\*\) /\$1  break;'
+
+  - it: routes custom internal gateway URLs through the namespace override
+    template: templates/config-map.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      namespace: custom
+      clusterDomain: example.local
+    asserts:
+      - equal:
+          path: data.AGENT_GATEWAY_URL
+          value: http://RELEASE-NAME-langsmith-platform-backend.custom.svc.example.local:1986/gateway/
+
   - it: enables the LLM gateway feature when the agent gateway is enabled
     template: templates/config-map.yaml
     set:
@@ -32,3 +302,70 @@ tests:
     asserts:
       - notExists:
           path: data.DEFAULT_ORG_FEATURE_GATEWAY_PII_REDACTION_ENABLED
+
+  - it: defaults to the unified topology
+    template: templates/platform-backend/deployment.yaml
+    set:
+      agentGateway.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EMBEDDED_AGENT_GATEWAY_ENABLED
+            value: "true"
+
+  - it: rejects an unknown topology
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: embedded
+    asserts:
+      - failedTemplate:
+          errorMessage: "agentGateway.topology must be one of: cluster, unified."
+
+  - it: unified topology rejects gateway-only values
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
+      agentGateway.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/gateway
+    asserts:
+      - failedTemplate:
+          errorPattern: "Move them to platform-backend: agentGateway.deployment.extraEnv -> platformBackend.deployment.extraEnv, agentGateway.serviceAccount.annotations -> platformBackend.serviceAccount.annotations\\."
+
+  - it: unified topology rejects an existing gateway ServiceAccount
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: unified
+      agentGateway.serviceAccount.create: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "agentGateway.serviceAccount.create -> platformBackend.serviceAccount.create\\."
+
+  - it: cluster topology accepts gateway-only values
+    template: validate.yaml
+    set:
+      agentGateway.enabled: true
+      agentGateway.topology: cluster
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
+      agentGateway.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/gateway
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: a disabled gateway ignores gateway-only values
+    template: validate.yaml
+    set:
+      agentGateway.enabled: false
+      agentGateway.deployment.extraEnv:
+        - name: GATEWAY_EXTRA
+          value: "1"
+    asserts:
+      - notFailedTemplate: {}

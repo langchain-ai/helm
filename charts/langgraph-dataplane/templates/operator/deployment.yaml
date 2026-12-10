@@ -113,7 +113,7 @@ spec:
         {{- end }}
         env:
           - name: WATCH_NAMESPACE
-            value: {{ default .Values.operator.watchNamespaces .Values.config.watchNamespaces | quote }}
+            value: {{ include "langgraphDataplane.operatorWatchNamespaces" . | quote }}
           - name: KEDA_ENABLED
             value: {{ .Values.operator.kedaEnabled | quote }}
         {{- if .Values.gateway.enabled }}

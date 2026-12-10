@@ -476,6 +476,7 @@ backend:
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
 hostBackend:
+  topology: cluster
   deployment:
     resources:
       requests:

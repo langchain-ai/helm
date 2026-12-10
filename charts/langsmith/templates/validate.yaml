@@ -68,6 +68,31 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- if eq (dig "data" "AUTH_TYPE" "" $existingConfig) "oauth" -}}
 {{- fail "This release runs OAuth with PKCE (AUTH_TYPE=oauth), which this chart version no longer supports. First switch to OAuth with a client secret on your current chart version: set config.authType to 'mixed' and config.oauth.oauthClientSecret, then run helm upgrade without changing the chart version. Then upgrade to this version: https://docs.langchain.com/langsmith/self-host-sso#migrate-from-pkce-to-client-secret" -}}
 {{- end -}}
+{{- if not (has .Values.agentGateway.topology (list "cluster" "unified")) -}}
+{{- fail "agentGateway.topology must be one of: cluster, unified." -}}
+{{- end -}}
+{{- /* A unified gateway has no pod or ServiceAccount of its own, so gateway-only env, volumes and identity would be dropped without notice. */ -}}
+{{- if include "langsmith.agentGatewayUnified" . -}}
+{{- $ignored := list -}}
+{{- with .Values.agentGateway.deployment -}}
+{{- if .extraEnv }}{{ $ignored = append $ignored "agentGateway.deployment.extraEnv -> platformBackend.deployment.extraEnv" }}{{ end -}}
+{{- if .volumes }}{{ $ignored = append $ignored "agentGateway.deployment.volumes -> platformBackend.deployment.volumes" }}{{ end -}}
+{{- if .volumeMounts }}{{ $ignored = append $ignored "agentGateway.deployment.volumeMounts -> platformBackend.deployment.volumeMounts" }}{{ end -}}
+{{- if .labels }}{{ $ignored = append $ignored "agentGateway.deployment.labels -> platformBackend.deployment.labels" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "agentGateway.deployment.annotations -> platformBackend.deployment.annotations" }}{{ end -}}
+{{- if .sidecars }}{{ $ignored = append $ignored "agentGateway.deployment.sidecars -> platformBackend.deployment.sidecars" }}{{ end -}}
+{{- if .initContainers }}{{ $ignored = append $ignored "agentGateway.deployment.initContainers -> platformBackend.deployment.initContainers" }}{{ end -}}
+{{- if .extraContainerConfig }}{{ $ignored = append $ignored "agentGateway.deployment.extraContainerConfig -> platformBackend.deployment.extraContainerConfig" }}{{ end -}}
+{{- end -}}
+{{- with .Values.agentGateway.serviceAccount -}}
+{{- if not .create }}{{ $ignored = append $ignored "agentGateway.serviceAccount.create -> platformBackend.serviceAccount.create" }}{{ end -}}
+{{- if .name }}{{ $ignored = append $ignored "agentGateway.serviceAccount.name -> platformBackend.serviceAccount.name" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "agentGateway.serviceAccount.annotations -> platformBackend.serviceAccount.annotations" }}{{ end -}}
+{{- end -}}
+{{- if $ignored -}}
+{{- fail (printf "agentGateway.topology is unified, so platform-backend serves the gateway and some agentGateway values have no effect. Move them to platform-backend: %s. To keep a separate gateway pod, set agentGateway.topology: cluster." (join ", " $ignored)) -}}
+{{- end -}}
+{{- end -}}
 {{- if not (has .Values.listener.topology (list "cluster" "unified")) -}}
 {{- fail "listener.topology must be one of: cluster, unified." -}}
 {{- end -}}
@@ -96,6 +121,47 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- end -}}
 {{- if $ignored -}}
 {{- fail (printf "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: %s. To keep a separate listener pod, set listener.topology: cluster." (join ", " $ignored)) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (has .Values.hostBackend.topology (list "cluster" "unified")) -}}
+{{- fail "hostBackend.topology must be one of: cluster, unified." -}}
+{{- end -}}
+{{- if and (include "langsmith.hostBackendEmbedded" .) (not .Values.backend.serviceAccount.automountServiceAccountToken) -}}
+{{- fail "A unified host-backend topology requires backend.serviceAccount.automountServiceAccountToken: the host-backend API manages deployments through the Kubernetes API." -}}
+{{- end -}}
+{{- /* Every pod without its own ServiceAccount runs as default, and the Role can read Secrets. */ -}}
+{{- if and (include "langsmith.hostBackendEmbedded" .) (eq (include "backend.serviceAccountName" . | trim) "default") -}}
+{{- fail "A unified host-backend topology gives host-backend's RBAC to the backend ServiceAccount, which here is the namespace's default ServiceAccount. Set backend.serviceAccount.create: true or backend.serviceAccount.name, or set hostBackend.topology: cluster." -}}
+{{- end -}}
+{{- if include "langsmith.hostBackendEmbedded" . -}}
+{{- $backendTag := toString (.Values.images.backendImage.tag | default .Chart.AppVersion) -}}
+{{- $backendVersion := regexFind "^v?[0-9]+\\.[0-9]+\\.[0-9]+" $backendTag -}}
+{{- if and $backendVersion (semverCompare "<0.19.8" $backendVersion) -}}
+{{- fail (printf "A unified host-backend topology needs backend image 0.19.8 or later, but images.backendImage.tag is %s. Upgrade the image or set hostBackend.topology: cluster." $backendTag) -}}
+{{- end -}}
+{{- end -}}
+{{- if include "langsmith.hostBackendEmbedded" . -}}
+{{- $ignored := list -}}
+{{- with .Values.hostBackend.deployment -}}
+{{- if .extraEnv }}{{ $ignored = append $ignored "hostBackend.deployment.extraEnv -> backend.deployment.extraEnv" }}{{ end -}}
+{{- if .volumes }}{{ $ignored = append $ignored "hostBackend.deployment.volumes -> backend.deployment.volumes" }}{{ end -}}
+{{- if .volumeMounts }}{{ $ignored = append $ignored "hostBackend.deployment.volumeMounts -> backend.deployment.volumeMounts" }}{{ end -}}
+{{- if .labels }}{{ $ignored = append $ignored "hostBackend.deployment.labels -> backend.deployment.labels" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "hostBackend.deployment.annotations -> backend.deployment.annotations" }}{{ end -}}
+{{- if .sidecars }}{{ $ignored = append $ignored "hostBackend.deployment.sidecars -> backend.deployment.sidecars" }}{{ end -}}
+{{- if .initContainers }}{{ $ignored = append $ignored "hostBackend.deployment.initContainers -> backend.deployment.initContainers" }}{{ end -}}
+{{- if .extraContainerConfig }}{{ $ignored = append $ignored "hostBackend.deployment.extraContainerConfig -> backend.deployment.extraContainerConfig" }}{{ end -}}
+{{- end -}}
+{{- if not .Values.hostBackend.rbac.create }}{{ $ignored = append $ignored "hostBackend.rbac.create: false -> bind your RBAC to the backend ServiceAccount" }}{{ end -}}
+{{- with .Values.hostBackend.serviceAccount -}}
+{{- if not .create }}{{ $ignored = append $ignored "hostBackend.serviceAccount.create -> backend.serviceAccount.create" }}{{ end -}}
+{{- if .name }}{{ $ignored = append $ignored "hostBackend.serviceAccount.name -> backend.serviceAccount.name" }}{{ end -}}
+{{- if .annotations }}{{ $ignored = append $ignored "hostBackend.serviceAccount.annotations -> backend.serviceAccount.annotations" }}{{ end -}}
+{{- end -}}
+{{- $command := .Values.backend.deployment.command | default list -}}
+{{- if and $command (or (ne (len $command) 1) (not (hasSuffix "entrypoint.sh" (first $command)))) }}{{ $ignored = append $ignored "backend.deployment.command -> remove it; a custom command skips APP_MODULE, so the backend would not serve the host-backend API" }}{{ end -}}
+{{- if $ignored -}}
+{{- fail (printf "hostBackend.topology is unified, so the backend pods serve the host-backend API and some values have no effect. Move them to the backend pod: %s. To keep a separate host-backend pod, set hostBackend.topology: cluster." (join ", " $ignored)) -}}
 {{- end -}}
 {{- end -}}
 {{- /* The proxy URL is stored in a plaintext ConfigMap, so refuse credentials even when optional validation is skipped. */ -}}

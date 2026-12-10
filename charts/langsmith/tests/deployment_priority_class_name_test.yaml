@@ -1,4 +1,6 @@
 suite: Deployment priorityClassName rendering
+set:
+  hostBackend.topology: cluster
 templates:
   - config-map.yaml
   - secrets.yaml
@@ -66,6 +68,7 @@ tests:
     template: agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
+      agentGateway.topology: cluster
       agentGateway.deployment.priorityClassName: workload-priority
     asserts:
       - equal:

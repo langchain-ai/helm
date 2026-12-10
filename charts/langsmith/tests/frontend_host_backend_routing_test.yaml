@@ -1,4 +1,6 @@
 suite: frontend host backend routing
+set:
+  hostBackend.topology: cluster
 templates:
   - frontend/config-map.yaml
 tests:

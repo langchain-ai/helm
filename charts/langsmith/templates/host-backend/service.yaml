@@ -25,9 +25,9 @@ spec:
   ports:
     - name: host-backend
       port: {{ .Values.hostBackend.service.port }}
-      targetPort: host-backend
+      targetPort: {{ ternary "backend" "host-backend" (eq (include "langsmith.hostBackendEmbedded" .) "true") }}
       protocol: TCP
   selector:
     {{- include "langsmith.selectorLabels" . | nindent 4 }}
-    app.kubernetes.io/component: {{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}
+    app.kubernetes.io/component: {{ include "langsmith.fullname" . }}-{{ ternary .Values.backend.name .Values.hostBackend.name (eq (include "langsmith.hostBackendEmbedded" .) "true") }}
 {{- end}}

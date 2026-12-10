@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.29](https://img.shields.io/badge/Version-0.19.0--rc.29-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.9rc1](https://img.shields.io/badge/AppVersion-0.19.9rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.31](https://img.shields.io/badge/Version-0.19.0--rc.31-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.9rc1](https://img.shields.io/badge/AppVersion-0.19.9rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -2442,6 +2442,19 @@ A deployment gets its service account and pod token at its next deploy, so redep
 
 ## Host Backend (Optional)
 
+### Unified Host Backend
+
+By default (`hostBackend.topology: unified`), the backend pods serve the
+deployments API and no host-backend pod runs. Size `backend.deployment.resources`
+for both. The backend's ServiceAccount gets host-backend's RBAC. Set
+`hostBackend.topology: cluster` for a separate host-backend pod.
+
+With `unified`, the chart fails if host-backend-only values are set: move
+`hostBackend.deployment` `extraEnv`, `volumes`, `volumeMounts`, `labels`,
+`annotations`, `sidecars`, `initContainers` and `extraContainerConfig`, and
+`hostBackend.serviceAccount` settings, to the same keys under `backend`. It also
+fails on `hostBackend.rbac.create: false`, a custom `backend.deployment.command` or a backend image older than 0.19.8.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | hostBackend.autoscaling.hpa.enabled | bool | `false` |  |
@@ -2525,6 +2538,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | hostBackend.serviceAccount.create | bool | `true` |  |
 | hostBackend.serviceAccount.labels | object | `{}` |  |
 | hostBackend.serviceAccount.name | string | `""` |  |
+| hostBackend.topology | string | `"unified"` | `unified` serves the host-backend API from the backend pods. `cluster` runs a separate host-backend pod. |
 
 ## Frontend
 
@@ -2741,6 +2755,34 @@ runs on nodes whose IAM role allows builds.
 
 ## Agent Gateway (Optional)
 
+### Unified Agent Gateway
+
+By default (`agentGateway.topology: unified`), platform-backend serves the gateway
+at `/gateway` on its existing port and Service, and no agent-gateway pod runs. This
+requires a backend image with embedded gateway support. Size
+`platformBackend.deployment.resources` and its scaling for the extra load, and attach
+provider IAM permissions to the platform-backend service account. Set
+`agentGateway.topology: cluster` for a separate agent-gateway pod when gateway
+traffic needs its own scaling. Switching modes restarts the affected workloads and
+may interrupt in-flight model streams.
+
+With `unified`, the chart fails if these agentGateway values are set. Move each one
+to platform-backend:
+
+| Agent Gateway value | Platform Backend value |
+|---|---|
+| `agentGateway.deployment.extraEnv` | `platformBackend.deployment.extraEnv` |
+| `agentGateway.deployment.volumes` | `platformBackend.deployment.volumes` |
+| `agentGateway.deployment.volumeMounts` | `platformBackend.deployment.volumeMounts` |
+| `agentGateway.deployment.labels`, `.annotations` | `platformBackend.deployment.labels`, `.annotations` |
+| `agentGateway.deployment.sidecars`, `.initContainers` | `platformBackend.deployment.sidecars`, `.initContainers` |
+| `agentGateway.deployment.extraContainerConfig` | `platformBackend.deployment.extraContainerConfig` |
+| `agentGateway.serviceAccount.create`, `.name`, `.annotations` | `platformBackend.serviceAccount.create`, `.name`, `.annotations` |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: platform-backend's own values apply. Presidio Analyzer remains a
+separate service.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | agentGateway.autoscaling.createHpa | bool | `true` |  |
@@ -2798,6 +2840,7 @@ runs on nodes whose IAM role allows builds.
 | agentGateway.serviceAccount.create | bool | `true` |  |
 | agentGateway.serviceAccount.labels | object | `{}` |  |
 | agentGateway.serviceAccount.name | string | `""` |  |
+| agentGateway.topology | string | `"unified"` | `unified` serves the gateway from platform-backend at /gateway and is good for most installations. `cluster` runs a separate agent-gateway pod; use it when gateway traffic needs its own scaling. |
 
 ## Presidio Analyzer (Optional)
 
