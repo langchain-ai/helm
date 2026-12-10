@@ -8,7 +8,7 @@ set:
   config.langsmithLicenseKey: "lic"
   config.apiKeySalt: "salt"
   config.oauth.enabled: true
-  config.authType: "oauth"
+  config.authType: "mixed"
   config.hostname: "langsmith.example.com"
   config.signingJwks: '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"langsmith","d":"private"},{"kty":"RSA","kid":"agent","d":"private"}]}'
   ingress.enabled: true
