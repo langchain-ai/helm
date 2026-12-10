@@ -3116,6 +3116,8 @@ frontend:
 hostBackend:
   enabled: false
   name: "host-backend"
+  # -- `unified` serves the host-backend API from the backend pods. `cluster` runs a separate host-backend pod.
+  topology: unified
   containerPort: 1985
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/
   rollout:

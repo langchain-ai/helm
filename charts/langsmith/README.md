@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.29](https://img.shields.io/badge/Version-0.19.0--rc.29-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.9rc1](https://img.shields.io/badge/AppVersion-0.19.9rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.30](https://img.shields.io/badge/Version-0.19.0--rc.30-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.9rc1](https://img.shields.io/badge/AppVersion-0.19.9rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -2442,6 +2442,19 @@ A deployment gets its service account and pod token at its next deploy, so redep
 
 ## Host Backend (Optional)
 
+### Unified Host Backend
+
+By default (`hostBackend.topology: unified`), the backend pods serve the
+deployments API and no host-backend pod runs. Size `backend.deployment.resources`
+for both. The backend's ServiceAccount gets host-backend's RBAC. Set
+`hostBackend.topology: cluster` for a separate host-backend pod.
+
+With `unified`, the chart fails if host-backend-only values are set: move
+`hostBackend.deployment` `extraEnv`, `volumes`, `volumeMounts`, `labels`,
+`annotations`, `sidecars`, `initContainers` and `extraContainerConfig`, and
+`hostBackend.serviceAccount` settings, to the same keys under `backend`. It also
+fails on `hostBackend.rbac.create: false`, a custom `backend.deployment.command` or a backend image older than 0.19.8.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | hostBackend.autoscaling.hpa.enabled | bool | `false` |  |
@@ -2525,6 +2538,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | hostBackend.serviceAccount.create | bool | `true` |  |
 | hostBackend.serviceAccount.labels | object | `{}` |  |
 | hostBackend.serviceAccount.name | string | `""` |  |
+| hostBackend.topology | string | `"unified"` | `unified` serves the host-backend API from the backend pods. `cluster` runs a separate host-backend pod. |
 
 ## Frontend
 

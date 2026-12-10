@@ -281,6 +281,19 @@ A deployment gets its service account and pod token at its next deploy, so redep
 
 ## Host Backend (Optional)
 
+### Unified Host Backend
+
+By default (`hostBackend.topology: unified`), the backend pods serve the
+deployments API and no host-backend pod runs. Size `backend.deployment.resources`
+for both. The backend's ServiceAccount gets host-backend's RBAC. Set
+`hostBackend.topology: cluster` for a separate host-backend pod.
+
+With `unified`, the chart fails if host-backend-only values are set: move
+`hostBackend.deployment` `extraEnv`, `volumes`, `volumeMounts`, `labels`,
+`annotations`, `sidecars`, `initContainers` and `extraContainerConfig`, and
+`hostBackend.serviceAccount` settings, to the same keys under `backend`. It also
+fails on `hostBackend.rbac.create: false`, a custom `backend.deployment.command` or a backend image older than 0.19.8.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 {{- range .Values }}

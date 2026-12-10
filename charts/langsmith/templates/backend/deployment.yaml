@@ -27,6 +27,18 @@
 {{- end }}
 {{- end -}}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "backendEnvVars" . | fromYamlArray) .Values.backend.deployment.extraEnv -}}
+{{- if include "langsmith.hostBackendEmbedded" . }}
+{{- /* The backend's value wins on a shared name. */}}
+{{- $names := list -}}
+{{- range $envVars }}{{- $names = append $names .name }}{{- end -}}
+{{- $hostEnv := concat (include "hostBackendEnvVars" . | fromYamlArray) (list (dict "name" "APP_MODULE" "value" "host.combined:app")) -}}
+{{- range $hostEnv }}
+{{- if not (has .name $names) }}
+{{- $envVars = append $envVars . -}}
+{{- $names = append $names .name -}}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.backend.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.backend.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}

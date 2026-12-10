@@ -1,4 +1,4 @@
-# Unified topologies: the queue pods run the listener and platform-backend serves the agent gateway.
+# Unified topologies: the queue pods run the listener, platform-backend serves the agent gateway, and backend serves host-backend.
 
 config:
   langsmithLicenseKey: "YOUR_LICENSE_KEY"
@@ -50,8 +50,8 @@ backend:
     replicas: 1
     resources:
       requests:
-        cpu: 100m
-        memory: 500Mi
+        cpu: 200m
+        memory: 1000Mi
 
 frontend:
   deployment:
@@ -61,11 +61,7 @@ frontend:
         memory: 500Mi
 
 hostBackend:
-  deployment:
-    resources:
-      requests:
-        cpu: 100m
-        memory: 500Mi
+  topology: unified
 
 platformBackend:
   deployment:

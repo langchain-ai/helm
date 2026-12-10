@@ -530,7 +530,7 @@ data:
 
     {{- if or .Values.config.deployment.enabled .Values.hostBackend.enabled }}
         location /{{ .Values.config.basePath }}/api-host {
-            rewrite /{{ .Values.config.basePath }}/api-host/(.*) /$1  break;
+            rewrite /{{ .Values.config.basePath }}/api-host/(.*) {{ if include "langsmith.hostBackendEmbedded" . }}/host{{ end }}/$1  break;
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;
@@ -709,6 +709,9 @@ data:
 
     {{- if or .Values.config.deployment.enabled .Values.hostBackend.enabled }}
         location = /{{ .Values.config.basePath }}/api-host/docs {
+          {{- if include "langsmith.hostBackendEmbedded" . }}
+            rewrite ^ /host$uri break;
+          {{- end }}
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;
@@ -717,6 +720,9 @@ data:
         }
 
         location = /{{ .Values.config.basePath }}/api-host/redoc {
+          {{- if include "langsmith.hostBackendEmbedded" . }}
+            rewrite ^ /host$uri break;
+          {{- end }}
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;
@@ -725,6 +731,9 @@ data:
         }
 
         location = /{{ .Values.config.basePath }}/api-host/openapi.json {
+          {{- if include "langsmith.hostBackendEmbedded" . }}
+            rewrite ^ /host$uri break;
+          {{- end }}
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;
@@ -1297,7 +1306,7 @@ data:
 
     {{- if or .Values.config.deployment.enabled .Values.hostBackend.enabled }}
         location /api-host {
-            rewrite /api-host/(.*) /$1  break;
+            rewrite /api-host/(.*) {{ if include "langsmith.hostBackendEmbedded" . }}/host{{ end }}/$1  break;
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;
@@ -1387,6 +1396,9 @@ data:
 
     {{- if or .Values.config.deployment.enabled .Values.hostBackend.enabled }}
         location = /api-host/docs {
+          {{- if include "langsmith.hostBackendEmbedded" . }}
+            rewrite ^ /host$uri break;
+          {{- end }}
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;
@@ -1395,6 +1407,9 @@ data:
         }
 
         location = /api-host/redoc {
+          {{- if include "langsmith.hostBackendEmbedded" . }}
+            rewrite ^ /host$uri break;
+          {{- end }}
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;
@@ -1403,6 +1418,9 @@ data:
         }
 
         location = /api-host/openapi.json {
+          {{- if include "langsmith.hostBackendEmbedded" . }}
+            rewrite ^ /host$uri break;
+          {{- end }}
             proxy_set_header Connection '';
             proxy_http_version 1.1;
             proxy_buffering off;

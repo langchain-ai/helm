@@ -6,6 +6,7 @@ set:
   config.deployment.enabled: true
   fleet.enabled: true
   hostBackend.enabled: true
+  hostBackend.topology: cluster
 tests:
   - it: gives Trigger Server absolute public API and UI URLs
     template: agent-features/fleet/trigger-server/deployment.yaml

@@ -1,4 +1,6 @@
 suite: Deployment priorityClassName rendering
+set:
+  hostBackend.topology: cluster
 templates:
   - config-map.yaml
   - secrets.yaml
