@@ -48,6 +48,7 @@ spec:
               periodSeconds: {{ .Values.queue.autoscaling.keda.scaleUpPolicy.periodSeconds }}
   triggers:
     - type: metrics-api
+      metricType: AverageValue
       metadata:
         targetValue: "{{ .Values.queue.autoscaling.keda.queueTargetSize }}"
         url: "http://{{ include "langsmith.fullname" . }}-{{ .Values.backend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.backend.service.port }}/metrics/queue/default"
