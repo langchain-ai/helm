@@ -258,6 +258,10 @@ def catalog_cases():
     deployment = 'kube_deployment_%s{namespace="unit",deployment="%s"}'
     writes = 'server_requests_duration_count{namespace="unit",type="grpc",path="/ingestion.IngestionService/Ingest",status="%s"}'
     restarts = 'kube_pod_container_status_restarts_total{namespace="unit",pod="p",container="c"}'
+    waiting = 'kube_pod_container_status_waiting_reason{namespace="unit",pod="p",container="c",reason="%s"}'
+    wait = 'lg_api_run_queue_wait_time_1st_attempt_bucket{namespace="unit",pod="ls-standalone-polly-queue-7c9-x1",le="%s"}'
+    agent_http = 'lg_api_http_requests_total{namespace="unit",pod="ls-standalone-polly-api-server-7c9-x1",status="%s"}'
+    responses = 'langsmith_http_responses_total{namespace="unit",app_name="backend",path="/runs/query",status_code="%s"}'
     return [
         parse,
         # A run's last attempt is 12: earlier attempts are retried, not lost.
@@ -298,6 +302,27 @@ def catalog_cases():
         # The selected namespace only: another installation's backlog is not this one's.
         quiet("backlog-age", [{"series": 'langsmith_asynq_queue_latency_seconds{namespace="other",queue="ingestion"}', "values": "4000 4000"}], "1m"),
         fires("backlog-age", [{"series": 'langsmith_asynq_queue_latency_seconds{namespace="unit",queue="ingestion_2"}', "values": "4000 4000"}], "1m"),
+        # The agent server records run waits in milliseconds: runs waiting 5 to 10 minutes fire, a second does not.
+        fires("agent-run-wait", [{"series": wait % "300000", "values": "0x20"},
+                                 {"series": wait % "600000", "values": "0+5x20"},
+                                 {"series": wait % "+Inf", "values": "0+5x20"}], "15m"),
+        quiet("agent-run-wait", [{"series": wait % "1000", "values": "0+5x20"},
+                                 {"series": wait % "+Inf", "values": "0+5x20"}], "15m"),
+        # As SmithDB's writes: half the requests failing pages, 49 failures in all do not.
+        fires("agent-api-errors", [{"series": agent_http % "500", "values": "0+10x20"},
+                                   {"series": agent_http % "200", "values": "0+10x20"}], "15m"),
+        quiet("agent-api-errors", [{"series": agent_http % "500", "values": "0 49x20"}], "15m"),
+        fires("api-errors", [{"series": responses % "503", "values": "0+10x20"},
+                             {"series": responses % "200", "values": "0+10x20"}], "15m"),
+        quiet("api-errors", [{"series": responses % "503", "values": "0 49x20"}], "15m"),
+        # A crash loop is a failure; a container still being created is not.
+        fires("pods-not-starting", [{"series": waiting % "CrashLoopBackOff", "values": "1x10"}], "5m"),
+        quiet("pods-not-starting", [{"series": waiting % "ContainerCreating", "values": "1x10"}], "5m"),
+        # Expiry alerts below its level: 3 days left fires, 60 does not.
+        fires("certificate-expiry", [{"series": 'certmanager_certificate_expiration_timestamp_seconds{namespace="unit",name="langsmith-tls"}',
+                                      "values": f"{3 * 86400}x10"}], "5m"),
+        quiet("certificate-expiry", [{"series": 'certmanager_certificate_expiration_timestamp_seconds{namespace="unit",name="langsmith-tls"}',
+                                      "values": f"{60 * 86400}x10"}], "5m"),
     ]
 
 

@@ -35,7 +35,7 @@ tests:
           value: kube-prometheus-stack
       - lengthEqual:
           path: spec.podMetricsEndpoints
-          count: 6
+          count: 9
       - equal:
           path: spec.podMetricsEndpoints[0].port
           value: platform
@@ -43,19 +43,43 @@ tests:
           path: spec.podMetricsEndpoints[1].port
           value: ingest-queue
       - equal:
-          path: spec.podMetricsEndpoints[5].port
+          path: spec.podMetricsEndpoints[8].port
           value: http
       - equal:
-          path: spec.podMetricsEndpoints[5].relabelings[0]
+          path: spec.podMetricsEndpoints[8].relabelings[0]
           value:
             sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
             regex: RELEASE-NAME-langsmith-smithdb-query|RELEASE-NAME-langsmith-smithdb-ingestion|RELEASE-NAME-langsmith-smithdb-compaction|RELEASE-NAME-langsmith-smithdb-compaction-worker|RELEASE-NAME-langsmith-smithdb-cluster-manager
             action: keep
 
-  - it: should leave out SmithDB's endpoint when SmithDB is off
+  - it: should scrape the defaults (Chat, Insights, in-chart ClickHouse) and no http port when SmithDB is off
     template: monitoring/podmonitor.yaml
     set:
       monitoring.podMonitor.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.podMetricsEndpoints
+          count: 8
+      - equal:
+          path: spec.podMetricsEndpoints[5].port
+          value: api-server
+      - equal:
+          path: spec.podMetricsEndpoints[6].port
+          value: ch-metrics
+      - equal:
+          path: spec.podMetricsEndpoints[7].port
+          value: queue
+      - equal:
+          path: spec.podMetricsEndpoints[7].relabelings[0].regex
+          value: RELEASE-NAME-langsmith-standalone-insights-queue|RELEASE-NAME-langsmith-standalone-polly-queue
+
+  - it: should scrape only what the release renders
+    template: monitoring/podmonitor.yaml
+    set:
+      monitoring.podMonitor.enabled: true
+      polly.enabled: false
+      insights.enabled: false
+      clickhouse.external.enabled: true
     asserts:
       - lengthEqual:
           path: spec.podMetricsEndpoints
@@ -63,6 +87,21 @@ tests:
       - equal:
           path: spec.podMetricsEndpoints[4].port
           value: host-backend
+
+  - it: should keep Fleet's trigger server and sandbox-host on the http port when they run
+    template: monitoring/podmonitor.yaml
+    set:
+      monitoring.podMonitor.enabled: true
+      fleet.enabled: true
+      fleet.encryptionKey: rQ3qW2rSXP6YZF9N_O0Nga4GkQcW9a9tzFXAtJDVEJo=
+      sandboxes.enabled: true
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[8].port
+          value: http
+      - equal:
+          path: spec.podMetricsEndpoints[8].relabelings[0].regex
+          value: RELEASE-NAME-langsmith-fleet-trigger-server|RELEASE-NAME-langsmith-sandbox-host
 
   - it: should use Azure Monitor's API group when asked
     template: monitoring/podmonitor.yaml
@@ -120,7 +159,7 @@ tests:
             kubernetes.io/metadata.name: openshift-user-workload-monitoring
       - lengthEqual:
           path: spec.ingress[0].ports
-          count: 6
+          count: 9
       - equal:
           path: spec.ingress[0].ports[0]
           value:

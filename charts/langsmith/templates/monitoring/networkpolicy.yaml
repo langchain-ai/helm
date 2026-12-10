@@ -24,7 +24,7 @@ spec:
     - from:
         {{- toYaml .Values.monitoring.networkPolicy.from | nindent 8 }}
       ports:
-        {{- range $port := list "http" "platform" "ingest-queue" "backend" "playground" "host-backend" }}
+        {{- range $port := list "http" "platform" "ingest-queue" "backend" "playground" "host-backend" "api-server" "queue" "ch-metrics" }}
         - port: {{ $port }}
           protocol: TCP
         {{- end }}

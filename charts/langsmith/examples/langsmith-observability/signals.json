@@ -5,6 +5,8 @@
     "Read path",
     "Compaction",
     "Stores",
+    "Agents",
+    "Egress",
     "Resources",
     "Scaling"
   ],
@@ -14,7 +16,10 @@
     "kube-state-metrics": "kube-state-metrics: deployments, pods, restarts, autoscalers",
     "kubelet": "the kubelet's cAdvisor and volume statistics: container memory, CPU, PVC usage",
     "redis-exporter": "redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace",
-    "postgres-exporter": "postgres_exporter pointed at SmithDB's metastore, running in the LangSmith namespace"
+    "postgres-exporter": "postgres_exporter pointed at SmithDB's metastore, running in the LangSmith namespace",
+    "agent-server": "the LangGraph API server's metrics: each product's api-server and queue pods",
+    "cert-manager": "cert-manager's controller metrics, where it issues the installation's certificates",
+    "clickhouse": "ClickHouse's own metrics endpoint (the chart's ch-metrics port), where ClickHouse still runs"
   },
   "signals": [
     {
@@ -234,6 +239,30 @@
       "credit": "Dave Stampfli's Redis sizing (1.9 KB a run for 6 hours on 0.17)"
     },
     {
+      "id": "redis-cpu",
+      "tab": "Write path",
+      "section": "API and Redis",
+      "title": "Redis CPU, of the one core it runs commands on",
+      "expr": "100 * max by (namespace) (rate(redis_cpu_user_seconds_total{namespace=~\"{ns}\"}[5m]) + rate(redis_cpu_sys_seconds_total{namespace=~\"{ns}\"}[5m]))",
+      "unit": "percent",
+      "warn": 80,
+      "crit": null,
+      "below": false,
+      "for": "15m",
+      "severity": "non-urgent",
+      "needs": [
+        "redis-exporter"
+      ],
+      "action": "Redis runs every command on one thread; near a full core, every queue operation and auth lookup waits. Raise its CPU limit to at least 2, or ingest in larger batches.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#redis-cpu",
+      "docs": null,
+      "zero_when_absent": false,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "The bare-metal module's Redis sizing (throttled in 25% of periods at 1 CPU); Mission Control's Redis probe"
+    },
+    {
       "id": "redis-client-errors",
       "tab": "Write path",
       "section": "API and Redis",
@@ -406,7 +435,7 @@
       "tab": "Write path",
       "section": "SmithDB ingestion",
       "title": "Segments waiting: rise of the low point in 30 minutes",
-      "expr": "min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\"{ns}\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\"{ns}\",level=\"L1\"}))[10m:1m] offset 30m))",
+      "expr": "clamp_min(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\"{ns}\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\"{ns}\",level=\"L1\"}))[10m:1m] offset 30m)), 0)",
       "unit": "short",
       "warn": 100,
       "crit": 200,
@@ -424,6 +453,30 @@
       "guard": null,
       "alert": "LangSmithSegmentsNotDraining",
       "credit": "LangSmith Lite"
+    },
+    {
+      "id": "api-errors",
+      "tab": "Read path",
+      "section": "API",
+      "title": "API errors users see (5xx), every service",
+      "expr": "100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\"{ns}\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\"{ns}\"}[5m]))",
+      "unit": "percent",
+      "warn": 1,
+      "crit": 5,
+      "below": false,
+      "for": "10m",
+      "severity": "urgent",
+      "needs": [
+        "langsmith"
+      ],
+      "action": "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#api-errors",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": "sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\"{ns}\",status_code=~\"5..\"}[10m])) >= 50",
+      "alert": "LangSmithApiErrors",
+      "credit": "Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18"
     },
     {
       "id": "query-failures",
@@ -666,6 +719,30 @@
       "credit": "Dave Stampfli's AKS kit"
     },
     {
+      "id": "clickhouse-parts",
+      "tab": "Stores",
+      "section": "ClickHouse",
+      "title": "ClickHouse parts in the busiest partition",
+      "expr": "max by (namespace) (ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace=~\"{ns}\"})",
+      "unit": "short",
+      "warn": 200,
+      "crit": 300,
+      "below": false,
+      "for": "5m",
+      "severity": "urgent",
+      "needs": [
+        "clickhouse"
+      ],
+      "action": "At 300 parts in one partition ClickHouse refuses inserts and ingest stops. Merges are behind: check its disk and CPU. Only installations still writing to ClickHouse.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#clickhouse-parts",
+      "docs": null,
+      "zero_when_absent": false,
+      "no_data": false,
+      "guard": null,
+      "alert": "LangSmithClickhouseParts",
+      "credit": "Mission Control's ClickHouse probe (parts_to_throw_insert at 300)"
+    },
+    {
       "id": "metastore-connections",
       "tab": "Stores",
       "section": "Metastore",
@@ -763,6 +840,174 @@
       "credit": "S&P Global's KMS denial; Dave Stampfli's AKS kit"
     },
     {
+      "id": "agent-run-wait",
+      "tab": "Agents",
+      "section": "Runs",
+      "title": "Agent runs waiting to start, p95",
+      "expr": "histogram_quantile(0.95, sum by (namespace, le) (rate(lg_api_run_queue_wait_time_1st_attempt_bucket{namespace=~\"{ns}\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}[15m]))) / 1000",
+      "unit": "s",
+      "warn": 60,
+      "crit": 300,
+      "below": false,
+      "for": "10m",
+      "severity": "non-urgent",
+      "needs": [
+        "agent-server"
+      ],
+      "action": "A run waits for a free worker before it starts: users wait for a Chat answer or an Insights report. Add queue replicas, or find the runs that hold workers.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-run-wait",
+      "docs": null,
+      "zero_when_absent": false,
+      "no_data": false,
+      "guard": null,
+      "alert": "LangSmithAgentRunWait",
+      "credit": "The LangGraph API server's run queue alert at 300 s (langgraph_api/metrics_otlp.py)"
+    },
+    {
+      "id": "agent-workers-busy",
+      "tab": "Agents",
+      "section": "Runs",
+      "title": "Agent workers busy, fullest product",
+      "expr": "100 * max by (namespace) (sum by (namespace, product) (label_replace(lg_api_workers_active{namespace=~\"{ns}\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}, \"product\", \"$1\", \"pod\", \".*-standalone-([a-z]+)-(api-server|queue)-.*\")) / (sum by (namespace, product) (label_replace(lg_api_workers_max{namespace=~\"{ns}\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}, \"product\", \"$1\", \"pod\", \".*-standalone-([a-z]+)-(api-server|queue)-.*\")) > 0))",
+      "unit": "percent",
+      "warn": 90,
+      "crit": null,
+      "below": false,
+      "for": "15m",
+      "severity": "non-urgent",
+      "needs": [
+        "agent-server"
+      ],
+      "action": "Every worker is running a run; the next one waits. Add queue replicas for that product.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-workers-busy",
+      "docs": null,
+      "zero_when_absent": false,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "The Deployments page's worker metrics"
+    },
+    {
+      "id": "agent-api-errors",
+      "tab": "Agents",
+      "section": "API",
+      "title": "Agent API errors (5xx)",
+      "expr": "100 * sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\"{ns}\",status=~\"5..\"}[5m])) / sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\"{ns}\"}[5m]))",
+      "unit": "percent",
+      "warn": 1,
+      "crit": 5,
+      "below": false,
+      "for": "10m",
+      "severity": "non-urgent",
+      "needs": [
+        "agent-server"
+      ],
+      "action": "Chat, Insights or Fleet answer with errors. The breakdown names the product; its api-server's logs name the cause, often its own Postgres or Redis.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-api-errors",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": "sum by (namespace) (increase(lg_api_http_requests_total{namespace=~\"{ns}\",status=~\"5..\"}[10m])) >= 50",
+      "alert": "LangSmithAgentApiErrors",
+      "credit": "The Deployments page's HTTP metrics"
+    },
+    {
+      "id": "agent-db-errors",
+      "tab": "Agents",
+      "section": "API",
+      "title": "Agent database pool errors in 15 minutes",
+      "expr": "ceil(sum by (namespace) (increase(lg_api_pg_pool_requests_errors_total{namespace=~\"{ns}\"}[15m])))",
+      "unit": "short",
+      "warn": 1,
+      "crit": null,
+      "below": false,
+      "for": "0m",
+      "severity": "non-urgent",
+      "needs": [
+        "agent-server"
+      ],
+      "action": "A product's api-server could not get a Postgres connection. Its own Postgres is down or full.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-db-errors",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "The Deployments page's pool metrics"
+    },
+    {
+      "id": "usage-reports-failing",
+      "tab": "Egress",
+      "section": "LangChain",
+      "title": "Usage reports to LangChain that failed, last hour",
+      "expr": "ceil(sum by (namespace) (increase({__name__=~\"langsmith_(usage_report|sandbox_usage_report|sandbox_usage_upload|issues_agent_usage_report)_batches_failed_total\",namespace=~\"{ns}\"}[1h])))",
+      "unit": "short",
+      "warn": 1,
+      "crit": null,
+      "below": false,
+      "for": "1h",
+      "severity": "non-urgent",
+      "needs": [
+        "langsmith"
+      ],
+      "action": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#usage-reports-failing",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "Klarna's licence outage, 2026-11-20; a TLS-inspecting proxy, #ask-infra 2026-11-13"
+    },
+    {
+      "id": "engine-licence-rejected",
+      "tab": "Egress",
+      "section": "LangChain",
+      "title": "Engine usage refused by the licence, last hour",
+      "expr": "ceil(sum by (namespace) (increase(langsmith_engine_lsi_usage_license_rejected_total{namespace=~\"{ns}\"}[1h])))",
+      "unit": "short",
+      "warn": 1,
+      "crit": null,
+      "below": false,
+      "for": "0m",
+      "severity": "non-urgent",
+      "needs": [
+        "langsmith"
+      ],
+      "action": "LangChain refused Engine's usage for this licence: Engine is not in it, or the key is wrong.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#engine-licence-rejected",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "Engine's usage reporter (smith-go engine/usage)"
+    },
+    {
+      "id": "tool-call-errors",
+      "tab": "Egress",
+      "section": "Tools",
+      "title": "Tool server calls that failed (5xx)",
+      "expr": "100 * sum by (namespace) (rate(langsmith_managed_tools_mcp_calls_total{namespace=~\"{ns}\",status_code=~\"5..\"}[15m])) / sum by (namespace) (rate(langsmith_managed_tools_mcp_calls_total{namespace=~\"{ns}\"}[15m]))",
+      "unit": "percent",
+      "warn": 5,
+      "crit": null,
+      "below": false,
+      "for": "15m",
+      "severity": "non-urgent",
+      "needs": [
+        "langsmith"
+      ],
+      "action": "MCP servers that agents call through LangSmith's tool gateway fail. The breakdown names the server; it is usually the server or its credentials, not LangSmith.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#tool-call-errors",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "The tool gateway's own metrics (smith-go managedtools)"
+    },
+    {
       "id": "no-pods",
       "tab": "Resources",
       "section": "Pods",
@@ -785,6 +1030,30 @@
       "guard": null,
       "alert": "LangSmithNoPods",
       "credit": "Alert 12; LangSmith Lite (every deployment, not SmithDB's alone)"
+    },
+    {
+      "id": "stores-down",
+      "tab": "Resources",
+      "section": "Pods",
+      "title": "StatefulSets with no ready pod",
+      "expr": "count by (namespace) ((kube_statefulset_status_replicas_ready{namespace=~\"{ns}\"} < 1) unless on (namespace, statefulset) (kube_statefulset_replicas{namespace=~\"{ns}\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_statefulset_replicas{namespace=~\"{ns}\"}))",
+      "unit": "short",
+      "warn": null,
+      "crit": 1,
+      "below": false,
+      "for": "5m",
+      "severity": "urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "An in-chart store is down: Redis, Postgres, ClickHouse or RustFS run as StatefulSets, which the deployments signal does not see. Everything that reads it fails next.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#stores-down",
+      "docs": null,
+      "zero_when_absent": false,
+      "no_data": false,
+      "guard": null,
+      "alert": "LangSmithStoresDown",
+      "credit": "Mission Control's workload_unavailable rule"
     },
     {
       "id": "restarts",
@@ -906,6 +1175,174 @@
       "guard": null,
       "alert": null,
       "credit": "Datadog SmithDB tab; Pylon #35121"
+    },
+    {
+      "id": "pods-not-starting",
+      "tab": "Resources",
+      "section": "Startup",
+      "title": "Containers that cannot start",
+      "expr": "count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\"{ns}\",reason=~\"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError\"} == 1)",
+      "unit": "short",
+      "warn": null,
+      "crit": 1,
+      "below": false,
+      "for": "10m",
+      "severity": "urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-not-starting",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": "LangSmithPodsNotStarting",
+      "credit": "Insights and Chat behind a TLS-inspecting proxy, #ask-infra 2026-11-13"
+    },
+    {
+      "id": "pods-unschedulable",
+      "tab": "Resources",
+      "section": "Startup",
+      "title": "Pods waiting for a node",
+      "expr": "count by (namespace) (kube_pod_status_phase{namespace=~\"{ns}\",phase=\"Pending\"} == 1)",
+      "unit": "short",
+      "warn": null,
+      "crit": 1,
+      "below": false,
+      "for": "15m",
+      "severity": "non-urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "No node has the CPU, memory or volume a pod asks for. A rollout or an autoscaler stops there; add nodes or lower the requests.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-unschedulable",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": "LangSmithPodsUnschedulable",
+      "credit": "OpenShift SmithDB and Fleet CPU shortfall (terraform#630 session log); bare-metal datastores Pending for ten minutes (2026-10-30)"
+    },
+    {
+      "id": "pods-evicted",
+      "tab": "Resources",
+      "section": "Startup",
+      "title": "Pods evicted",
+      "expr": "count by (namespace) (kube_pod_status_reason{namespace=~\"{ns}\",reason=\"Evicted\"} == 1)",
+      "unit": "short",
+      "warn": 1,
+      "crit": null,
+      "below": false,
+      "for": "0m",
+      "severity": "non-urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "The node ran short of memory or disk and removed a pod; evictions never show as restarts. Find the node's pressure, then the pod with no memory limit.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-evicted",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "Mission Control's evicted_pods rule"
+    },
+    {
+      "id": "jobs-failed",
+      "tab": "Resources",
+      "section": "Startup",
+      "title": "Jobs that failed (migrations, hooks)",
+      "expr": "count by (namespace) (kube_job_status_failed{namespace=~\"{ns}\"} > 0)",
+      "unit": "short",
+      "warn": 1,
+      "crit": null,
+      "below": false,
+      "for": "0m",
+      "severity": "non-urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "A migration or hook Job gave up. Helm reports only BackoffLimitExceeded; the Job's pod logs say why. An upgrade that continues past a failed migration serves on an old schema.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#jobs-failed",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "The module's deploy script, which reports failed hook Jobs for the same reason"
+    },
+    {
+      "id": "autoscaler-blind",
+      "tab": "Resources",
+      "section": "Startup",
+      "title": "Autoscalers that cannot read their metric",
+      "expr": "count by (namespace) (kube_horizontalpodautoscaler_status_condition{namespace=~\"{ns}\",condition=\"ScalingActive\",status=\"false\"} == 1)",
+      "unit": "short",
+      "warn": 1,
+      "crit": null,
+      "below": false,
+      "for": "15m",
+      "severity": "non-urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#autoscaler-blind",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "KEDA rejecting the queue ScaledObjects, #ask-infra 2026-12-07"
+    },
+    {
+      "id": "claims-unbound",
+      "tab": "Resources",
+      "section": "Startup",
+      "title": "Volume claims not bound",
+      "expr": "count by (namespace) (kube_persistentvolumeclaim_status_phase{namespace=~\"{ns}\",phase!=\"Bound\"} == 1)",
+      "unit": "short",
+      "warn": 1,
+      "crit": null,
+      "below": false,
+      "for": "10m",
+      "severity": "non-urgent",
+      "needs": [
+        "kube-state-metrics"
+      ],
+      "action": "A store's volume was never provisioned: no default StorageClass, or one that cannot place it. Its pod stays Pending.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#claims-unbound",
+      "docs": null,
+      "zero_when_absent": true,
+      "no_data": false,
+      "guard": null,
+      "alert": null,
+      "credit": "OpenShift's existing-cluster install, terraform#630"
+    },
+    {
+      "id": "certificate-expiry",
+      "tab": "Egress",
+      "section": "Certificates",
+      "title": "Days until the nearest certificate expires",
+      "expr": "min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~\"{ns}\"} - time()) / 86400",
+      "unit": "short",
+      "warn": 14,
+      "crit": 7,
+      "below": true,
+      "for": "1h",
+      "severity": "non-urgent",
+      "needs": [
+        "cert-manager"
+      ],
+      "action": "The UI, the API and sandbox callbacks stop at expiry. cert-manager renews 30 days ahead by default, so under 14 days means renewal is failing: read the Certificate's events.",
+      "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#certificate-expiry",
+      "docs": null,
+      "zero_when_absent": false,
+      "no_data": false,
+      "guard": null,
+      "alert": "LangSmithCertificateExpiry",
+      "credit": "cert-manager's renewal window"
     }
   ],
   "gaps": [
@@ -950,6 +1387,41 @@
       "need": "SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install.",
       "ask": "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
       "who": "Tobias Lindaaker, Pylon #37610"
+    },
+    {
+      "id": "model-gateway",
+      "tab": "Egress",
+      "need": "The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible.",
+      "ask": "A /metrics endpoint with calls by provider, model and status.",
+      "who": "This bundle's component survey, 2026-12-10"
+    },
+    {
+      "id": "licence-expiry",
+      "tab": "Egress",
+      "need": "A licence's expiry is only in /api/v1/info (license_expiration_time); Klarna's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
+      "ask": "A langsmith_license_expiry_timestamp_seconds gauge.",
+      "who": "Klarna's ask, 2026-11-20"
+    },
+    {
+      "id": "licence-check",
+      "tab": "Egress",
+      "need": "A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it.",
+      "ask": "A counter of licence checks by result.",
+      "who": "a TLS-inspecting proxy, #ask-infra 2026-11-13"
+    },
+    {
+      "id": "agent-deployments",
+      "tab": "Agents",
+      "need": "Agent deployments the operator creates carry no app.kubernetes.io labels and may run outside the release's namespace, so the chart's PodMonitor cannot select them.",
+      "ask": "The chart's standard labels on operator-made pods.",
+      "who": "This bundle's component survey, 2026-12-10"
+    },
+    {
+      "id": "silent-workers",
+      "tab": "Agents",
+      "need": "LangSmith's own queue workers, ace-backend, the frontend and the operator serve no metrics; only their pods' state is visible.",
+      "ask": "A /metrics endpoint on each, or the queue worker's SAQ_METRICS_PORT set by the chart.",
+      "who": "This bundle's component survey, 2026-12-10"
     },
     {
       "id": "clickhouse-read-share",

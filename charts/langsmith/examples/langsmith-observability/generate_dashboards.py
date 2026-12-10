@@ -11,6 +11,53 @@ ROOT = Path(__file__).resolve().parent
 TITLE = "LangSmith Self-Hosted"
 DESCRIPTION = "Operational dashboards for your own LangSmith deployment. Each component requires its documented telemetry collection. Filters select data, not access rights."
 
+from catalog.signals import OPTIONAL_TABS as CATALOG_OPTIONAL  # noqa: E402
+from components.langsmith.grafana import ALERT_ANNOTATION, DATASOURCE, OPTIONAL  # noqa: E402
+
+# A tab for workloads a release may not run, and its Overview row, show only where the release runs them,
+# so one dashboard fits every installation. A hidden variable lists those Deployments from
+# kube-state-metrics: what runs, not what is scraped, so a product running without metrics still shows,
+# and reads "No data". Grafana 13.4 applies a has-data rule to panels only, not to rows or tabs (tried
+# 2026-12-10), so the rule is on the variable.
+DEPLOYMENTS = 'label_values(kube_deployment_spec_replicas{{namespace=~"$namespace",deployment=~"{}"}}, deployment)'
+OPTIONAL_TABS = {
+    "Agents": ("agents", DEPLOYMENTS.format(".*-standalone-[a-z]+-(api-server|queue)")),
+    "Sandboxes": ("sandboxes", DEPLOYMENTS.format(".*-sandbox-host.*")),
+}
+assert set(CATALOG_OPTIONAL) <= set(OPTIONAL_TABS)
+
+
+def shown_when_running(tab):
+    return {
+        "kind": "ConditionalRenderingGroup",
+        "spec": {
+            "visibility": "show",
+            "condition": "and",
+            "items": [
+                {
+                    "kind": "ConditionalRenderingVariable",
+                    "spec": {"variable": OPTIONAL_TABS[tab][0], "operator": "notEquals", "value": ""},
+                }
+            ],
+        },
+    }
+
+
+def running_variable(tab):
+    name, query = OPTIONAL_TABS[tab]
+    return grafana_variable(
+        {
+            "name": name,
+            "type": "query",
+            "datasource": DATASOURCE,
+            "query": {"query": query, "refId": name},
+            "definition": query,
+            "hide": 2,
+            "refresh": 2,
+            "skipUrlSync": True,
+        }
+    )
+
 
 def local_path(relative):
     path = (ROOT / relative).resolve()
@@ -154,6 +201,27 @@ def data_query(query, datasource):
         "version": "v0",
         "datasource": {"name": datasource.get("uid", "${datasource}")},
         "spec": deepcopy(query),
+    }
+
+
+def grafana_annotation(annotation):
+    """The alert bands as a V2 annotation query: the same Prometheus query and formats as Classic's."""
+    keys = ("expr", "step", "titleFormat", "textFormat", "tagKeys", "useValueForTime")
+    return {
+        "kind": "AnnotationQuery",
+        "spec": {
+            "name": annotation["name"],
+            "enable": annotation["enable"],
+            "hide": False,
+            "iconColor": annotation["iconColor"],
+            "query": {
+                "kind": "DataQuery",
+                "group": "prometheus",
+                "version": "v0",
+                "datasource": {"name": "${datasource}"},
+                "spec": {**{k: annotation[k] for k in keys}, "refId": "Anno"},
+            },
+        },
     }
 
 
@@ -323,6 +391,8 @@ def grafana_rows(source, name, elements, ids):
                     "layout": {"kind": "GridLayout", "spec": {"items": []}},
                 },
             }
+            if panel.get(OPTIONAL):
+                current["spec"]["conditionalRendering"] = shown_when_running(panel[OPTIONAL])
             rows.append(current)
             offset = panel["gridPos"]["y"] + panel["gridPos"]["h"]
             continue
@@ -358,7 +428,7 @@ def grafana_dashboard(components):
     spec = {
         "title": TITLE,
         "description": DESCRIPTION,
-        "annotations": [],
+        "annotations": [grafana_annotation(ALERT_ANNOTATION)],
         "cursorSync": "Crosshair",
         "editable": True,
         "elements": {},
@@ -378,7 +448,9 @@ def grafana_dashboard(components):
         "variables": [],
     }
     for index, (name, source) in enumerate(components):
-        if source.get("annotations", {}).get("list") or source.get("links"):
+        if source.get("links") or any(
+            a != ALERT_ANNOTATION for a in source.get("annotations", {}).get("list", [])
+        ):
             raise ValueError(
                 "Annotations and dashboard links require an explicit migration"
             )
@@ -389,9 +461,11 @@ def grafana_dashboard(components):
         layout = grafana_rows(
             source, name, spec["elements"], itertools.count((index + 1) * 10000)
         )
-        spec["layout"]["spec"]["tabs"].append(
-            {"kind": "TabsLayoutTab", "spec": {"title": name, "layout": layout}}
-        )
+        tab = {"kind": "TabsLayoutTab", "spec": {"title": name, "layout": layout}}
+        if name in OPTIONAL_TABS:
+            tab["spec"]["conditionalRendering"] = shown_when_running(name)
+        spec["layout"]["spec"]["tabs"].append(tab)
+    spec["variables"] += [running_variable(tab) for tab in OPTIONAL_TABS]
     return {
         "apiVersion": "dashboard.grafana.app/v2beta1",
         "kind": "Dashboard",

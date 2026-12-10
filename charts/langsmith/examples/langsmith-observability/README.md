@@ -34,12 +34,26 @@ Read it left to right, the order an operator asks the questions in:
 |:--|:--|
 | Overview | Can we see the installation at all (collection), is anything wrong (one tile per signal, green, orange for the early level, red where the alert fires), and how much work arrives |
 | Write path | Where a trace goes after the SDK sends it: the API and Redis, the ingest queues, SmithDB ingestion and the object store |
-| Read path | What users wait for: SmithDB's query pools, admission queues and scan fanout |
+| Read path | What users wait for: every service's errors and latency, then SmithDB's query pools, admission queues and scan fanout |
 | Compaction | Whether SmithDB keeps up merging segments: pending jobs, their age, and the workers' room |
 | Stores | The metastore, the object store and in-cluster volumes |
+| Agents | Chat, Insights and Engine, and Fleet on the LangGraph API server: runs waiting, workers busy, errors and connection pools, by product |
+| Egress | What LangSmith calls outside the cluster: usage reports to LangChain's beacon (the licence check's route) and tool servers through the tool gateway |
 | Resources | Memory against limits, OOM kills, restarts, throttling and autoscalers |
 | Scaling | Where to add capacity: each saturation beside its symptom |
 | Sandboxes | Sandbox hosts, pools and JuiceFS; see the [Sandbox collection guide](components/sandboxes/README.md) |
+
+Colour means a problem and nothing else. A tile at its normal level is dark; peach is the early level and
+deep red is where the alert fires, so the eye lands on what needs action. **Firing now**, at the top of the
+Overview, lists every alert of this bundle's rules that fires, with its installation, how long, and what
+to do, and every timeline marks the same alerts as red bands, so when each began reads off any graph. Both
+need the rules loaded in Prometheus (the chart's `monitoring.prometheusRule`, or a file under
+[`rules/`](rules/)); without them the table stays empty and the bands do not draw.
+
+The dashboard fits the installation it watches: the Agents and Sandboxes tabs, and their rows on the
+Overview, appear only where the selected namespaces run those Deployments (read from kube-state-metrics,
+so a product that runs without its metrics collected still appears, and reads "No data"). This needs
+Grafana 13's dashboard layouts; the Classic dashboard shows every row.
 
 A tab that cannot measure something because LangSmith does not export it says so at its end. The same
 gaps are listed in [SIGNALS.md](SIGNALS.md#not-measurable-yet), each with the metric it needs.

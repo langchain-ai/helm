@@ -315,7 +315,8 @@ class DashboardTests(unittest.TestCase):
             grafana_dashboard([("SmithDB", source)])
         source = deepcopy(source)
         source["panels"][0].pop("repeat")
-        source["panels"][1]["panels"] = [{}]
+        row = next(i for i, panel in enumerate(source["panels"]) if panel["type"] == "row")
+        source["panels"][row]["panels"] = [{}]
         with self.assertRaisesRegex(ValueError, "Nested Classic"):
             grafana_dashboard([("SmithDB", source)])
 

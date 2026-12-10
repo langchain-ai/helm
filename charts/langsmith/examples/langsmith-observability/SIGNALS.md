@@ -22,6 +22,9 @@ rule files, the release's namespace in the chart's PrometheusRule.
 | `kubelet` | the kubelet's cAdvisor and volume statistics: container memory, CPU, PVC usage |
 | `redis-exporter` | redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace |
 | `postgres-exporter` | postgres_exporter pointed at SmithDB's metastore, running in the LangSmith namespace |
+| `agent-server` | the LangGraph API server's metrics: each product's api-server and queue pods |
+| `cert-manager` | cert-manager's controller metrics, where it issues the installation's certificates |
+| `clickhouse` | ClickHouse's own metrics endpoint (the chart's ch-metrics port), where ClickHouse still runs |
 
 ## Overview
 
@@ -41,6 +44,7 @@ rule files, the release's namespace in the chart's PrometheusRule.
 | <a id="ingest-api-latency"></a>**Ingest API latency, p99**<br>`ingest-api-latency`, Ben Nagengast's instance-health API latency (langchainplus#63910's routes) | 5 |  |  | shown only | `langsmith` | Accepting a trace should take well under a second; slow accepts hold SDK clients. Read Redis's latency and platform-backend's CPU. |
 | <a id="redis-memory"></a>**Redis memory of maxmemory**<br>`redis-memory`, Alert 4; Klarna, Abridge, Dave Stampfli's load test | 80 | 90 | 10m | urgent | `redis-exporter` | Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory. |
 | <a id="redis-hours-to-full"></a>**Redis hours to full at the last hour's growth**<br>`redis-hours-to-full`, Dave Stampfli's Redis sizing (1.9 KB a run for 6 hours on 0.17) | 12 (below) | 3 (below) | 30m | non-urgent | `redis-exporter` | At the current growth Redis fills in this many hours. Growth flattens once the run expiry window is full; growth that does not flatten is a backlog. |
+| <a id="redis-cpu"></a>**Redis CPU, of the one core it runs commands on**<br>`redis-cpu`, The bare-metal module's Redis sizing (throttled in 25% of periods at 1 CPU); Mission Control's Redis probe | 80 |  |  | shown only | `redis-exporter` | Redis runs every command on one thread; near a full core, every queue operation and auth lookup waits. Raise its CPU limit to at least 2, or ingest in larger batches. |
 | <a id="redis-client-errors"></a>**LangSmith's Redis errors per second**<br>`redis-client-errors`, Datadog SmithDB tab, Redis section |  |  |  | shown only | `langsmith` | LangSmith's own view of Redis, with no exporter: timeouts and refused commands. |
 | <a id="backlog-age"></a>**Oldest waiting ingestion task**<br>`backlog-age`, Alert 3; S&P Global's KMS denial, Abridge | 600 | 1800 | 5m | urgent | `langsmith` | Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency. |
 | <a id="backlog-retries"></a>**Ingestion tasks waiting for a retry**<br>`backlog-retries`, Alert 3; S&P Global, 2026-12-08 | 100 | 1000 | 30m | urgent | `langsmith` | Writes fail and are retried. Read ingest-queue's and smithdb's logs; S&P Global's grew from 6,112 to 16,304 behind one missing KMS permission. |
@@ -54,6 +58,7 @@ rule files, the release's namespace in the chart's PrometheusRule.
 
 | Signal | Early | Alert | Wait | Severity | Needs | What to do |
 |:--|--:|--:|:--|:--|:--|:--|
+| <a id="api-errors"></a>**API errors users see (5xx), every service**<br>`api-errors`, Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18 | 1 | 5 | 10m | urgent | `langsmith` | The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path. |
 | <a id="query-failures"></a>**SmithDB queries that failed**<br>`query-failures`, Alert 6 | 5 | 10 | 15m | urgent | `smithdb` | Users see errors or empty pages. Usually slow queries first: check compaction and the query pods' memory. |
 | <a id="slow-queries"></a>**SmithDB query latency, p95**<br>`slow-queries`, Alert 9 | 10 | 20 | 15m | non-urgent | `smithdb` | Pages load slowly. Usually compaction is behind; cheaper to fix early. |
 | <a id="reads-refused"></a>**Reads refused for scan fanout**<br>`reads-refused`, LangSmith Lite | 1 | 50 | 10m | non-urgent | `smithdb` | A query would scan more than the partition limit: segments waiting for their merge, or one query across many projects. Ask per project; raising the limit trades refusals for memory. |
@@ -74,21 +79,47 @@ rule files, the release's namespace in the chart's PrometheusRule.
 
 | Signal | Early | Alert | Wait | Severity | Needs | What to do |
 |:--|--:|--:|:--|:--|:--|:--|
+| <a id="clickhouse-parts"></a>**ClickHouse parts in the busiest partition**<br>`clickhouse-parts`, Mission Control's ClickHouse probe (parts_to_throw_insert at 300) | 200 | 300 | 5m | urgent | `clickhouse` | At 300 parts in one partition ClickHouse refuses inserts and ingest stops. Merges are behind: check its disk and CPU. Only installations still writing to ClickHouse. |
 | <a id="metastore-connections"></a>**Metastore connections of max_connections**<br>`metastore-connections`, Alert 7 | 80 | 90 | 5m | urgent | `postgres-exporter` | At the limit, writes fail. Raise max_connections, or run fewer SmithDB pods. |
 | <a id="metastore-cpu"></a>**In-cluster Postgres CPU of its limit**<br>`metastore-cpu`, Alert 7; LangSmith Lite | 60 | 80 | 15m | urgent | `kubelet`, `kube-state-metrics` | A slow metastore slows ingestion, queries and compaction at once. A managed database reports this in its cloud's metrics instead. |
 | <a id="volume-used"></a>**Fullest persistent volume**<br>`volume-used`, Alert 7 (storage); LangSmith Lite's data disk | 80 | 90 | 10m | urgent | `kubelet` | An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. |
 | <a id="object-store-errors"></a>**Object store operations that failed**<br>`object-store-errors`, S&P Global's KMS denial; Dave Stampfli's AKS kit | 1 | 5 | 15m | non-urgent | `smithdb` | SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling. |
+
+## Agents
+
+| Signal | Early | Alert | Wait | Severity | Needs | What to do |
+|:--|--:|--:|:--|:--|:--|:--|
+| <a id="agent-run-wait"></a>**Agent runs waiting to start, p95**<br>`agent-run-wait`, The LangGraph API server's run queue alert at 300 s (langgraph_api/metrics_otlp.py) | 60 | 300 | 10m | non-urgent | `agent-server` | A run waits for a free worker before it starts: users wait for a Chat answer or an Insights report. Add queue replicas, or find the runs that hold workers. |
+| <a id="agent-workers-busy"></a>**Agent workers busy, fullest product**<br>`agent-workers-busy`, The Deployments page's worker metrics | 90 |  |  | shown only | `agent-server` | Every worker is running a run; the next one waits. Add queue replicas for that product. |
+| <a id="agent-api-errors"></a>**Agent API errors (5xx)**<br>`agent-api-errors`, The Deployments page's HTTP metrics | 1 | 5 | 10m | non-urgent | `agent-server` | Chat, Insights or Fleet answer with errors. The breakdown names the product; its api-server's logs name the cause, often its own Postgres or Redis. |
+| <a id="agent-db-errors"></a>**Agent database pool errors in 15 minutes**<br>`agent-db-errors`, The Deployments page's pool metrics | 1 |  |  | shown only | `agent-server` | A product's api-server could not get a Postgres connection. Its own Postgres is down or full. |
+
+## Egress
+
+| Signal | Early | Alert | Wait | Severity | Needs | What to do |
+|:--|--:|--:|:--|:--|:--|:--|
+| <a id="usage-reports-failing"></a>**Usage reports to LangChain that failed, last hour**<br>`usage-reports-failing`, Klarna's licence outage, 2026-11-20; a TLS-inspecting proxy, #ask-infra 2026-11-13 | 1 |  |  | shown only | `langsmith` | The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate. |
+| <a id="engine-licence-rejected"></a>**Engine usage refused by the licence, last hour**<br>`engine-licence-rejected`, Engine's usage reporter (smith-go engine/usage) | 1 |  |  | shown only | `langsmith` | LangChain refused Engine's usage for this licence: Engine is not in it, or the key is wrong. |
+| <a id="tool-call-errors"></a>**Tool server calls that failed (5xx)**<br>`tool-call-errors`, The tool gateway's own metrics (smith-go managedtools) | 5 |  |  | shown only | `langsmith` | MCP servers that agents call through LangSmith's tool gateway fail. The breakdown names the server; it is usually the server or its credentials, not LangSmith. |
+| <a id="certificate-expiry"></a>**Days until the nearest certificate expires**<br>`certificate-expiry`, cert-manager's renewal window | 14 (below) | 7 (below) | 1h | non-urgent | `cert-manager` | The UI, the API and sandbox callbacks stop at expiry. cert-manager renews 30 days ahead by default, so under 14 days means renewal is failing: read the Certificate's events. |
 
 ## Resources
 
 | Signal | Early | Alert | Wait | Severity | Needs | What to do |
 |:--|--:|--:|:--|:--|:--|:--|
 | <a id="no-pods"></a>**Deployments with no available pod**<br>`no-pods`, Alert 12; LangSmith Lite (every deployment, not SmithDB's alone) |  | 1 | 10m | urgent | `kube-state-metrics` | A component is down, and its own signals go quiet with it. kubectl get deploy shows which. |
+| <a id="stores-down"></a>**StatefulSets with no ready pod**<br>`stores-down`, Mission Control's workload_unavailable rule |  | 1 | 5m | urgent | `kube-state-metrics` | An in-chart store is down: Redis, Postgres, ClickHouse or RustFS run as StatefulSets, which the deployments signal does not see. Everything that reads it fails next. |
 | <a id="restarts"></a>**Most restarts of one container in 30 minutes**<br>`restarts`, Alert 13 | 1 | 3 | 0m | non-urgent | `kube-state-metrics` | Usually a container over its memory limit. The first sign a component is too small. |
 | <a id="oom-killed"></a>**Containers OOM-killed in 30 minutes**<br>`oom-killed`, Klarna, 2026-11-17 |  | 1 | 0m | non-urgent | `kube-state-metrics` | A container ran out of memory. CPU autoscalers never react to this: Klarna's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory. |
 | <a id="pod-memory"></a>**Memory of its limit, fullest container**<br>`pod-memory`, LangSmith Lite; Dave Stampfli's AKS kit | 80 | 95 | 10m | non-urgent | `kubelet`, `kube-state-metrics` | A container near its limit is OOM-killed next. Raise its limit, or add replicas. |
 | <a id="cpu-throttled"></a>**CPU throttled, most throttled pod**<br>`cpu-throttled`, LangSmith Lite; Abridge |  |  |  | shown only | `kubelet` | A throttled Go pod stalls for the rest of its window. Abridge's ingest-queue ran at a 1-CPU limit; raise the CPU limit of the pod that tops this. |
 | <a id="autoscaler-at-max"></a>**Autoscalers at their maximum**<br>`autoscaler-at-max`, Datadog SmithDB tab; Pylon #35121 | 1 |  |  | shown only | `kube-state-metrics` | An autoscaler cannot add pods. Raise its maximum, or the nodes behind it. |
+| <a id="pods-not-starting"></a>**Containers that cannot start**<br>`pods-not-starting`, Insights and Chat behind a TLS-inspecting proxy, #ask-infra 2026-11-13 |  | 1 | 10m | urgent | `kube-state-metrics` | A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy. |
+| <a id="pods-unschedulable"></a>**Pods waiting for a node**<br>`pods-unschedulable`, OpenShift SmithDB and Fleet CPU shortfall (terraform#630 session log); bare-metal datastores Pending for ten minutes (2026-10-30) |  | 1 | 15m | non-urgent | `kube-state-metrics` | No node has the CPU, memory or volume a pod asks for. A rollout or an autoscaler stops there; add nodes or lower the requests. |
+| <a id="pods-evicted"></a>**Pods evicted**<br>`pods-evicted`, Mission Control's evicted_pods rule | 1 |  |  | shown only | `kube-state-metrics` | The node ran short of memory or disk and removed a pod; evictions never show as restarts. Find the node's pressure, then the pod with no memory limit. |
+| <a id="jobs-failed"></a>**Jobs that failed (migrations, hooks)**<br>`jobs-failed`, The module's deploy script, which reports failed hook Jobs for the same reason | 1 |  |  | shown only | `kube-state-metrics` | A migration or hook Job gave up. Helm reports only BackoffLimitExceeded; the Job's pod logs say why. An upgrade that continues past a failed migration serves on an old schema. |
+| <a id="autoscaler-blind"></a>**Autoscalers that cannot read their metric**<br>`autoscaler-blind`, KEDA rejecting the queue ScaledObjects, #ask-infra 2026-12-07 | 1 |  |  | shown only | `kube-state-metrics` | An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error. |
+| <a id="claims-unbound"></a>**Volume claims not bound**<br>`claims-unbound`, OpenShift's existing-cluster install, terraform#630 | 1 |  |  | shown only | `kube-state-metrics` | A store's volume was never provisioned: no default StorageClass, or one that cannot place it. Its pod stays Pending. |
 
 ## Scaling
 
@@ -108,4 +139,9 @@ signal would be.
 | <a id="worker-semaphores-off"></a>`worker-semaphores-off` | langsmith_asynq_worker_semaphore_* exist but are off by default (ASYNC_WORKER_SEMAPHORE_METRICS_ENABLED=false). | Enable them by default, or in the chart. | smith-go config |
 | <a id="redis-runs-held"></a>`redis-runs-held` | Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds. | A gauge of runs and bytes held in Redis, by key family. | Dave Stampfli; Abridge's Redis cost |
 | <a id="smithdb-memory-detail"></a>`smithdb-memory-detail` | SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install. | Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set. | Tobias Lindaaker, Pylon #37610 |
+| <a id="model-gateway"></a>`model-gateway` | The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible. | A /metrics endpoint with calls by provider, model and status. | This bundle's component survey, 2026-12-10 |
+| <a id="licence-expiry"></a>`licence-expiry` | A licence's expiry is only in /api/v1/info (license_expiration_time); Klarna's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read. | A langsmith_license_expiry_timestamp_seconds gauge. | Klarna's ask, 2026-11-20 |
+| <a id="licence-check"></a>`licence-check` | A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it. | A counter of licence checks by result. | a TLS-inspecting proxy, #ask-infra 2026-11-13 |
+| <a id="agent-deployments"></a>`agent-deployments` | Agent deployments the operator creates carry no app.kubernetes.io labels and may run outside the release's namespace, so the chart's PodMonitor cannot select them. | The chart's standard labels on operator-made pods. | This bundle's component survey, 2026-12-10 |
+| <a id="silent-workers"></a>`silent-workers` | LangSmith's own queue workers, ace-backend, the frontend and the operator serve no metrics; only their pods' state is visible. | A /metrics endpoint on each, or the queue worker's SAQ_METRICS_PORT set by the chart. | This bundle's component survey, 2026-12-10 |
 | <a id="clickhouse-read-share"></a>`clickhouse-read-share` | Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric. | A counter of reads served by each store. | Quentin Brosse, Klarna |

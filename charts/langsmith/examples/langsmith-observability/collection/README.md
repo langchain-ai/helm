@@ -7,7 +7,9 @@ Three things must hold wherever LangSmith runs:
 
 1. **Every workload with metrics is scraped:** platform-backend (port 1986) and ingest-queue (1989), every
    SmithDB workload (its port named `http`), and optionally backend (1984), playground (1988) and
-   host-backend (1985).
+   host-backend (1985). Where they run: each LangGraph product's api-server and queue (Chat, Insights and
+   Engine, Fleet; ports `api-server` and `queue`), Fleet's trigger server and sandbox-host (`http`), and the
+   in-chart ClickHouse (`ch-metrics`). The chart's PodMonitor selects exactly what the release renders.
 2. **Every series carries `namespace`.** Each signal groups by it, so one alert and one graph line is one
    installation.
 3. **The supporting metrics are collected:** kube-state-metrics and the kubelet for pods and volumes, and

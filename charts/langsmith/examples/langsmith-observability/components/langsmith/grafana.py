@@ -9,10 +9,19 @@ import base64
 from pathlib import Path
 
 from catalog.panels import INTROS, PANELS, REPEATS
-from catalog.signals import DOCS, GAPS, NEEDS, REFERENCE, SIGNALS, TABS
+from catalog.signals import DOCS, GAPS, NEEDS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS
 
-# LangChain brand: the status pair for levels, the one accent for series (shaded when several).
+# LangChain brand: the status colours for levels, the one accent for series (shaded when several).
 PASS, WARN, FAIL, ACCENT, NEUTRAL = "#8CDB9B", "#FBB0A5", "#DB8C8C", "#7FC8FF", "#40668D"
+# As a solid tile, incident rose and warning peach read as one colour (local Grafana 13.4, 2026-12-10), so
+# a tile that fires takes the incident token's deep pair; a graph's dashed level line keeps the rose.
+FAIL_TILE = "#8C3D3D"
+# Healthy is quiet: a tile at its normal level takes the brand's dark ground, so only peach and deep red
+# carry colour and a problem is the one thing that stands out (Reed's review, 2026-12-10). Green for
+# healthy beside red for failing also read alike to the red-green colourblind.
+QUIET = "#161F34"
+# A graph shades only above its levels; below them it draws on the panel's own ground.
+CLEAR = "transparent"
 DATASOURCE = {"type": "prometheus", "uid": "${datasource}"}
 NAMESPACE = "${namespace:regex}"
 WIDTH = 24
@@ -41,13 +50,13 @@ def concrete(expr):
     return expr.replace("{ns}", NAMESPACE)
 
 
-def steps(signal):
+def steps(signal, fail=FAIL, ok=PASS):
     """Grafana colours a value by the highest step at or below it."""
     if signal.below:
-        levels = [(signal.crit, WARN if signal.warn is not None else PASS), (signal.warn, PASS)]
-        return [{"color": FAIL, "value": None}] + [{"color": c, "value": v} for v, c in levels if v is not None]
-    levels = [(signal.warn, WARN), (signal.crit, FAIL)]
-    return [{"color": PASS, "value": None}] + [{"color": c, "value": v} for v, c in levels if v is not None]
+        levels = [(signal.crit, WARN if signal.warn is not None else ok), (signal.warn, ok)]
+        return [{"color": fail, "value": None}] + [{"color": c, "value": v} for v, c in levels if v is not None]
+    levels = [(signal.warn, WARN), (signal.crit, fail)]
+    return [{"color": ok, "value": None}] + [{"color": c, "value": v} for v, c in levels if v is not None]
 
 
 def levels_text(signal):
@@ -63,6 +72,11 @@ def levels_text(signal):
 def description(signal):
     needs = ", ".join(NEEDS[n].split(":")[0] for n in signal.needs)
     return f"{signal.action}\n\nLevels: {levels_text(signal)}. Needs: {needs}. Source: {signal.credit}."
+
+
+# Marks a Classic row with the optional tab it summarises; the V2 conversion shows the row only where the
+# release runs that tab's workloads. Classic has no such rule, so build_classic drops the mark.
+OPTIONAL = "langsmithOptional"
 
 
 class Grid:
@@ -84,9 +98,12 @@ class Grid:
         self.y += self.row_h
         self.x = self.row_h = 0
 
-    def row(self, title):
+    def row(self, title, optional=None):
         self.newline()
-        self.add({"type": "row", "title": title, "collapsed": False, "panels": []}, WIDTH, 1)
+        row = {"type": "row", "title": title, "collapsed": False, "panels": []}
+        if optional:
+            row[OPTIONAL] = optional
+        self.add(row, WIDTH, 1)
         self.newline()
 
     def text(self, content, h):
@@ -103,18 +120,24 @@ def tile(signal):
     return {
         "type": "stat", "title": signal.title, "description": description(signal), "datasource": DATASOURCE,
         "links": [{"title": "What to do", "url": signal.runbook, "targetBlank": True}],
-        "targets": [target(signal.expr, "{{namespace}}", "A", instant=True)],
+        # A range query, so the tile carries its sparkline: a number without its trend says nothing of
+        # whether it is getting worse (Reed's review of the Overview, 2026-12-10).
+        "targets": [target(signal.expr, "{{namespace}}", "A")],
         "fieldConfig": {"defaults": {
             "unit": signal.unit, **DECIMALS.get(signal.unit, {}),
             "noValue": "0" if signal.zero_when_absent else "No data",
-            "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": steps(signal)},
+            "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": steps(signal, FAIL_TILE, QUIET)},
             # An empty result is healthy where the signal says so, and otherwise not collected: neither is
             # failing, and a below-level signal would otherwise colour it red.
             "mappings": [{"type": "special", "options": {"match": "null+nan", "result": {
-                "color": PASS if signal.zero_when_absent else NEUTRAL, "index": 0}}}]},
+                # Not collected is worth knowing but not worth shouting over a real problem: in solid blue it
+                # outranked the red tiles beside it (2026-12-10). The text says which it is.
+                "color": QUIET, "index": 0}}}]},
             "overrides": []},
         "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
-                    "colorMode": "background_solid", "graphMode": "none", "textMode": "value_and_name",
+                    "colorMode": "background_solid", "graphMode": "area",
+                    # The namespace only when several are selected: with one it repeated on every tile.
+                    "textMode": "auto",
                     "justifyMode": "center", "orientation": "auto", "wideLayout": True},
     }
 
@@ -126,7 +149,7 @@ def graph(title, desc, targets, unit, thresholds=None, links=(), stack=False, ex
         "color": {"mode": "shades", "fixedColor": ACCENT},
         "custom": {**extra.get("custom", {}), "drawStyle": "line", "lineWidth": 2, "fillOpacity": 20 if stack else 0,
                    "stacking": {"mode": "normal" if stack else "none"}, "showPoints": "never",
-                   "spanNulls": False, "thresholdsStyle": {"mode": "dashed" if thresholds else "off"}},
+                   "spanNulls": False, "thresholdsStyle": {"mode": "dashed+area" if thresholds else "off"}},
         "thresholds": {"mode": "absolute", "steps": thresholds or [{"color": NEUTRAL, "value": None}]},
     }
     return {
@@ -146,14 +169,11 @@ def signal_graph(signal):
     if levelled and not signal.below:
         # An all-zero count otherwise gets a 0 to 100 axis; keep the levels in view instead.
         extra["custom"] = {"axisSoftMax": max(v for v in (signal.warn, signal.crit) if v is not None) * 1.2}
-    if levelled and not signal.below:
-        # An all-zero count otherwise gets a 0 to 100 axis; keep the levels in view instead.
-        extra["custom"] = {"axisSoftMax": max(v for v in (signal.warn, signal.crit) if v is not None) * 1.2}
     if signal.below:
         # Near-zero growth sends hours-to-full toward infinity and flattens the range that matters.
         extra["max"] = signal.warn * 4
     return graph(signal.title, description(signal), [target(signal.expr, "{{namespace}}", "A")], signal.unit,
-                 thresholds=steps(signal) if levelled else None,
+                 thresholds=steps(signal, ok=CLEAR) if levelled else None,
                  links=[{"title": "What to do", "url": signal.runbook, "targetBlank": True}], extra=extra)
 
 
@@ -187,25 +207,77 @@ def sections(tab):
     return order
 
 
+# Every alert of these rules that fires, as Prometheus records it (the ALERTS series): red bands on every
+# timeline, so when a problem started is read off any graph. Needs the rules loaded (the chart's
+# monitoring.prometheusRule or a file under rules/); without them it draws nothing.
+ALERT_ANNOTATION = {
+    "name": "Alerts firing", "enable": True, "iconColor": FAIL, "datasource": DATASOURCE,
+    "expr": f'ALERTS{{alertstate="firing",namespace=~"{NAMESPACE}"}}', "step": "60s",
+    "titleFormat": "{{alertname}}", "textFormat": "{{namespace}}: {{signal}}", "tagKeys": "severity,namespace",
+    "useValueForTime": False,
+}
+
+
+def firing_now():
+    """Where, at the top: each firing alert, its installation, how long, and a link to what to do."""
+    since = (f'time() - max by (alertname, namespace, signal, severity) (ALERTS_FOR_STATE{{namespace=~"{NAMESPACE}"}})'
+             f' and on (alertname, namespace) ALERTS{{alertstate="firing",namespace=~"{NAMESPACE}"}}')
+    return {
+        "type": "table", "title": "Firing now", "datasource": DATASOURCE,
+        "description": "Every alert of this bundle's rules that fires in the selected namespaces, the longest "
+                       "first. Empty means nothing fires, once the rules are loaded (monitoring.prometheusRule, "
+                       "or a file under rules/); without them this table is always empty.",
+        "targets": [{"refId": "A", "expr": since, "instant": True, "range": False, "format": "table",
+                     "datasource": DATASOURCE}],
+        "transformations": [{"id": "organize", "options": {
+            "excludeByName": {"Time": True},
+            "indexByName": {"severity": 0, "alertname": 1, "namespace": 2, "Value": 3, "signal": 4},
+            "renameByName": {"alertname": "Alert", "namespace": "Installation", "Value": "Firing for",
+                             "severity": "Severity", "signal": "What to do"}}},
+            {"id": "sortBy", "options": {"sort": [{"field": "Firing for", "desc": True}]}}],
+        "fieldConfig": {"defaults": {"noValue": "Nothing firing", "custom": {"align": "left"}}, "overrides": [
+            {"matcher": {"id": "byName", "options": "Firing for"}, "properties": [{"id": "unit", "value": "s"}]},
+            {"matcher": {"id": "byName", "options": "Severity"}, "properties": [
+                {"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}},
+                {"id": "mappings", "value": [{"type": "value", "options": {
+                    "critical": {"color": FAIL_TILE, "index": 0, "text": "critical"},
+                    "warning": {"color": WARN, "index": 1, "text": "warning"}}}]}]},
+            {"matcher": {"id": "byName", "options": "What to do"}, "properties": [
+                {"id": "links", "value": [{"title": "What to do", "targetBlank": True,
+                                           "url": REFERENCE.split("#")[0] + "#${__value.raw}"}]}]}]},
+        "options": {"showHeader": True, "cellHeight": "sm"},
+    }
+
+
+# The timelines an operator reads first, after collection: is work getting through, do users see errors,
+# are reads slow, and is the buffer in front of the write path filling.
+TRENDS = ("backlog-age", "api-errors", "slow-queries", "redis-memory")
+
+
 def overview():
     grid = Grid()
-    grid.text(intro("Overview"), 4)
-    for section in sections("Overview"):
-        grid.row(section)
-        for signal in SIGNALS:
-            if signal.tab == "Overview" and signal.section == section:
-                grid.add(tile(signal), 6, 5)
-        for panel in PANELS:
-            if panel.tab == "Overview" and panel.section == section:
-                grid.add(panel_graph(panel), 12, 8)
-        if section == "Collection":
-            # Health of every path sits between collection and load, the order an operator reads.
-            for tab in TABS[1:]:
-                levelled = [s for s in SIGNALS if s.tab == tab and (s.warn is not None or s.crit is not None)]
-                if levelled:
-                    grid.row(f"Health: {tab.lower()}")
-                    for signal in levelled:
-                        grid.add(tile(signal), 6, 5)
+    grid.text(intro("Overview"), 3)
+    grid.add(firing_now(), WIDTH, 6)
+    grid.row("Collection")
+    for signal in SIGNALS:
+        if signal.tab == "Overview":
+            grid.add(tile(signal), 6, 4)
+    for panel in PANELS:
+        if panel.tab == "Overview" and panel.section == "Collection":
+            grid.add(panel_graph(panel), 12, 8)
+    grid.row("Trends")
+    for panel in PANELS:
+        if panel.tab == "Overview" and panel.section == "Trends":
+            grid.add(panel_graph(panel), 8, 8)
+    by_id = {s.id: s for s in SIGNALS}
+    for signal_id in TRENDS:
+        grid.add(signal_graph(by_id[signal_id]), 8, 8)
+    for tab in TABS[1:]:
+        levelled = [s for s in SIGNALS if s.tab == tab and (s.warn is not None or s.crit is not None)]
+        if levelled:
+            grid.row(f"Health: {tab.lower()}", optional=tab if tab in OPTIONAL_TABS else None)
+            for signal in levelled:
+                grid.add(tile(signal), 6, 4)
     return grid.panels
 
 
@@ -233,7 +305,7 @@ def path_tab(tab):
 def tab_dashboard(tab):
     panels = overview() if tab == "Overview" else path_tab(tab)
     return {"title": tab, "panels": panels, "templating": {"list": VARIABLES},
-            "annotations": {"list": []}, "links": []}
+            "annotations": {"list": [ALERT_ANNOTATION]}, "links": []}
 
 
 def build_tabs():
@@ -252,12 +324,13 @@ def build_classic():
             panel = dict(panel, id=len(panels) + 1, gridPos=dict(panel["gridPos"], y=panel["gridPos"]["y"] + y))
             if panel["type"] == "row":
                 panel["title"] = f"{tab}: {panel['title']}"
+                panel.pop(OPTIONAL, None)
             panels.append(panel)
             height = max(height, panel["gridPos"]["y"] + panel["gridPos"]["h"] - y)
         y += height
     return {
         "title": "LangSmith Self-Hosted", "uid": "smithdb-vitals", "schemaVersion": 39, "editable": True,
         "tags": ["langsmith"], "time": {"from": "now-6h", "to": "now"}, "refresh": "1m",
-        "graphTooltip": 1, "templating": {"list": VARIABLES}, "annotations": {"list": []}, "links": [],
+        "graphTooltip": 1, "templating": {"list": VARIABLES}, "annotations": {"list": [ALERT_ANNOTATION]}, "links": [],
         "panels": panels,
     }

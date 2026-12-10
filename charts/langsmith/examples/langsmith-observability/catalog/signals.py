@@ -28,15 +28,34 @@ NEEDS = {
     "kubelet": "the kubelet's cAdvisor and volume statistics: container memory, CPU, PVC usage",
     "redis-exporter": "redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace",
     "postgres-exporter": "postgres_exporter pointed at SmithDB's metastore, running in the LangSmith namespace",
+    "agent-server": "the LangGraph API server's metrics: each product's api-server and queue pods",
+    "cert-manager": "cert-manager's controller metrics, where it issues the installation's certificates",
+    "clickhouse": "ClickHouse's own metrics endpoint (the chart's ch-metrics port), where ClickHouse still runs",
 }
 
-TABS = ("Overview", "Write path", "Read path", "Compaction", "Stores", "Resources", "Scaling")
+TABS = ("Overview", "Write path", "Read path", "Compaction", "Stores", "Agents", "Egress", "Resources", "Scaling")
+# Tabs whose workloads a release may not run (Chat, Insights and Engine, Fleet are switched in the chart):
+# Grafana hides them, and their Overview row, where the release does not run them.
+OPTIONAL_TABS = ("Agents",)
 
 RUN_TASKS = "persist_run_or_parent|persist_batched_runs|upgrade_batched_runs|otel_rootless_topology"
 # chi route patterns of the trace ingest endpoints, with or without the /api/v1 prefix.
 INGEST_PATHS = "(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?"
 SMITHDB_WRITES = 'type="grpc",path=~"(?i)/ingestion\\\\.ingestionservice/.*"'
 SMITHDB_READS = 'path=~"(?i)/query\\\\.queryservice/.*"'
+# Chat (polly), Insights and Engine (insights) and Fleet run the LangGraph API server as
+# <release>-standalone-<product>-{api-server,queue} pods; the product is read off the pod name, which
+# every scrape method keeps.
+AGENT_PODS = 'pod=~".*-standalone-[a-z]+-(api-server|queue)-.*"'
+
+
+def by_product(expr):
+    return f'label_replace({expr}, "product", "$1", "pod", ".*-standalone-([a-z]+)-(api-server|queue)-.*")'
+
+
+# What LangSmith reports to LangChain (beacon): usage for billing, from platform-backend, sandboxes and
+# Engine. A failed batch means the cluster cannot reach beacon, the same route the licence check takes.
+USAGE_FAILURES = "langsmith_(usage_report|sandbox_usage_report|sandbox_usage_upload|issues_agent_usage_report)_batches_failed_total"
 
 
 @dataclass(frozen=True)
@@ -146,6 +165,13 @@ SIGNALS = (
       "window is full; growth that does not flatten is a backlog.",
       "Dave Stampfli's Redis sizing (1.9 KB a run for 6 hours on 0.17)", ("redis-exporter",),
       warn=12, crit=3, below=True, for_="30m"),
+    Signal("redis-cpu", "Write path", "API and Redis", "Redis CPU, of the one core it runs commands on",
+      '100 * max by (namespace) (rate(redis_cpu_user_seconds_total{namespace=~"{ns}"}[5m])'
+      ' + rate(redis_cpu_sys_seconds_total{namespace=~"{ns}"}[5m]))',
+      "percent", "Redis runs every command on one thread; near a full core, every queue operation and auth "
+      "lookup waits. Raise its CPU limit to at least 2, or ingest in larger batches.",
+      "The bare-metal module's Redis sizing (throttled in 25% of periods at 1 CPU); Mission Control's Redis "
+      "probe", ("redis-exporter",), warn=80, for_="15m"),
     Signal("redis-client-errors", "Write path", "API and Redis", "LangSmith's Redis errors per second",
       'sum by (namespace) (rate(langsmith_redis_errors_total{namespace=~"{ns}",error_type=~"timeout|network|err"}[5m]))',
       "short", "LangSmith's own view of Redis, with no exporter: timeouts and refused commands.",
@@ -189,12 +215,22 @@ SIGNALS = (
       "takes 3 to 5 ms; a cloud object store tens of milliseconds. Compare with your store's own baseline.",
       "LangSmith Lite (SIZING.md, The disk)", ("smithdb",)),
     Signal("segments-not-draining", "Write path", "SmithDB ingestion", "Segments waiting: rise of the low point in 30 minutes",
-      'min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~"{ns}",level="L1"}))[10m:1m]))'
-      ' - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~"{ns}",level="L1"}))[10m:1m] offset 30m))',
+      # A falling pile read as a negative rise on the tile (local Grafana, 2026-12-10); it is healthy.
+      'clamp_min(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~"{ns}",level="L1"}))[10m:1m]))'
+      ' - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~"{ns}",level="L1"}))[10m:1m] offset 30m)), 0)',
       "short", "Merges are not keeping up with ingest, and every read scans the pile. Check the object store "
       "and SmithDB ingestion's CPU.", "LangSmith Lite", ("smithdb",), warn=100, crit=200, for_="30m"),
 
     # Read path
+    Signal("api-errors", "Read path", "API", "API errors users see (5xx), every service",
+      '100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~"{ns}",status_code=~"5.."}[5m]))'
+      ' / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~"{ns}"}[5m]))',
+      "percent", "The UI and API answer with errors. The breakdown names the service; its logs name the cause. "
+      "Ingest's own errors are on the write path.",
+      "Romain Priour's guidance: alert on every service's HTTP errors, #ask-infra 2026-03-18", ("langsmith",),
+      warn=1, crit=5, for_="10m", severity="urgent",
+      guard='sum by (namespace) (increase(langsmith_http_responses_total{namespace=~"{ns}",status_code=~"5.."}[10m])) >= 50',
+      zero_when_absent=True),
     Signal("query-failures", "Read path", "Queries", "SmithDB queries that failed",
       f'100 * sum by (namespace) (increase(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS},status=~"2|4|8|13|14|15|error|timeout"}}[15m]))'
       f' / sum by (namespace) (increase(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS}}}[15m]))',
@@ -248,6 +284,12 @@ SIGNALS = (
       "their memory, not their count.", "Dave Stampfli's AKS kit", ("smithdb",), warn=1, zero_when_absent=True),
 
     # Stores
+    Signal("clickhouse-parts", "Stores", "ClickHouse", "ClickHouse parts in the busiest partition",
+      'max by (namespace) (ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace=~"{ns}"})',
+      "short", "At 300 parts in one partition ClickHouse refuses inserts and ingest stops. Merges are behind: "
+      "check its disk and CPU. Only installations still writing to ClickHouse.",
+      "Mission Control's ClickHouse probe (parts_to_throw_insert at 300)", ("clickhouse",),
+      warn=200, crit=300, for_="5m", severity="urgent"),
     Signal("metastore-connections", "Stores", "Metastore", "Metastore connections of max_connections",
       '100 * sum by (namespace) (pg_stat_activity_count{namespace=~"{ns}"})'
       ' / max by (namespace) (pg_settings_max_connections{namespace=~"{ns}"})',
@@ -273,6 +315,52 @@ SIGNALS = (
       "percent", "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling.",
       "S&P Global's KMS denial; Dave Stampfli's AKS kit", ("smithdb",), warn=1, crit=5, for_="15m", zero_when_absent=True),
 
+    # Agents: Chat, Insights and Engine, Fleet on the LangGraph API server
+    Signal("agent-run-wait", "Agents", "Runs", "Agent runs waiting to start, p95",
+      'histogram_quantile(0.95, sum by (namespace, le) (rate(lg_api_run_queue_wait_time_1st_attempt_bucket{'
+      f'namespace=~"{{ns}}",{AGENT_PODS}}}[15m]))) / 1000',
+      "s", "A run waits for a free worker before it starts: users wait for a Chat answer or an Insights report. "
+      "Add queue replicas, or find the runs that hold workers.",
+      "The LangGraph API server's run queue alert at 300 s (langgraph_api/metrics_otlp.py)", ("agent-server",),
+      warn=60, crit=300, for_="10m"),
+    Signal("agent-workers-busy", "Agents", "Runs", "Agent workers busy, fullest product",
+      '100 * max by (namespace) (sum by (namespace, product) (' + by_product(f'lg_api_workers_active{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')'
+      ' / (sum by (namespace, product) (' + by_product(f'lg_api_workers_max{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ') > 0))',
+      "percent", "Every worker is running a run; the next one waits. Add queue replicas for that product.",
+      "The Deployments page's worker metrics", ("agent-server",), warn=90, for_="15m"),
+    Signal("agent-api-errors", "Agents", "API", "Agent API errors (5xx)",
+      '100 * sum by (namespace) (rate(lg_api_http_requests_total{namespace=~"{ns}",status=~"5.."}[5m]))'
+      ' / sum by (namespace) (rate(lg_api_http_requests_total{namespace=~"{ns}"}[5m]))',
+      "percent", "Chat, Insights or Fleet answer with errors. The breakdown names the product; its api-server's "
+      "logs name the cause, often its own Postgres or Redis.",
+      "The Deployments page's HTTP metrics", ("agent-server",), warn=1, crit=5, for_="10m",
+      guard='sum by (namespace) (increase(lg_api_http_requests_total{namespace=~"{ns}",status=~"5.."}[10m])) >= 50',
+      zero_when_absent=True),
+    Signal("agent-db-errors", "Agents", "API", "Agent database pool errors in 15 minutes",
+      'ceil(sum by (namespace) (increase(lg_api_pg_pool_requests_errors_total{namespace=~"{ns}"}[15m])))',
+      "short", "A product's api-server could not get a Postgres connection. Its own Postgres is down or full.",
+      "The Deployments page's pool metrics", ("agent-server",), warn=1, zero_when_absent=True),
+
+    # Egress: what LangSmith calls outside the cluster
+    Signal("usage-reports-failing", "Egress", "LangChain", "Usage reports to LangChain that failed, last hour",
+      f'ceil(sum by (namespace) (increase({{__name__=~"{USAGE_FAILURES}",namespace=~"{{ns}}"}}[1h])))',
+      "short", "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when "
+      "it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, "
+      "which broke the licence check at two customers whose proxy re-signed beacon's certificate.",
+      "Klarna's licence outage, 2026-11-20; a TLS-inspecting proxy, #ask-infra 2026-11-13", ("langsmith",),
+      warn=1, for_="1h", zero_when_absent=True),
+    Signal("engine-licence-rejected", "Egress", "LangChain", "Engine usage refused by the licence, last hour",
+      'ceil(sum by (namespace) (increase(langsmith_engine_lsi_usage_license_rejected_total{namespace=~"{ns}"}[1h])))',
+      "short", "LangChain refused Engine's usage for this licence: Engine is not in it, or the key is wrong.",
+      "Engine's usage reporter (smith-go engine/usage)", ("langsmith",), warn=1, zero_when_absent=True),
+    Signal("tool-call-errors", "Egress", "Tools", "Tool server calls that failed (5xx)",
+      '100 * sum by (namespace) (rate(langsmith_managed_tools_mcp_calls_total{namespace=~"{ns}",status_code=~"5.."}[15m]))'
+      ' / sum by (namespace) (rate(langsmith_managed_tools_mcp_calls_total{namespace=~"{ns}"}[15m]))',
+      "percent", "MCP servers that agents call through LangSmith's tool gateway fail. The breakdown names the "
+      "server; it is usually the server or its credentials, not LangSmith.",
+      "The tool gateway's own metrics (smith-go managedtools)", ("langsmith",), warn=5, for_="15m",
+      zero_when_absent=True),
+
     # Resources
     Signal("no-pods", "Resources", "Pods", "Deployments with no available pod",
       'count by (namespace) ((kube_deployment_status_replicas_available{namespace=~"{ns}"} < 1)'
@@ -281,6 +369,14 @@ SIGNALS = (
       "short", "A component is down, and its own signals go quiet with it. kubectl get deploy shows which.",
       "Alert 12; LangSmith Lite (every deployment, not SmithDB's alone)", ("kube-state-metrics",),
       crit=1, for_="10m", severity="urgent", docs="12-a-component-has-no-pods", no_data=True),
+    Signal("stores-down", "Resources", "Pods", "StatefulSets with no ready pod",
+      'count by (namespace) ((kube_statefulset_status_replicas_ready{namespace=~"{ns}"} < 1)'
+      ' unless on (namespace, statefulset) (kube_statefulset_replicas{namespace=~"{ns}"} == 0))'
+      ' or on (namespace) (0 * count by (namespace) (kube_statefulset_replicas{namespace=~"{ns}"}))',
+      "short", "An in-chart store is down: Redis, Postgres, ClickHouse or RustFS run as StatefulSets, which "
+      "the deployments signal does not see. Everything that reads it fails next.",
+      "Mission Control's workload_unavailable rule", ("kube-state-metrics",),
+      crit=1, for_="5m", severity="urgent"),
     Signal("restarts", "Resources", "Pods", "Most restarts of one container in 30 minutes",
       'max by (namespace) (round(increase(kube_pod_container_status_restarts_total{namespace=~"{ns}"}[30m])))',
       "short", "Usually a container over its memory limit. The first sign a component is too small.",
@@ -308,6 +404,50 @@ SIGNALS = (
       ' >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"})',
       "short", "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.",
       "Datadog SmithDB tab; Pylon #35121", ("kube-state-metrics",), warn=1, for_="15m", zero_when_absent=True),
+
+    # Resources: what stops a component before any of its own metrics can move
+    Signal("pods-not-starting", "Resources", "Startup", "Containers that cannot start",
+      'count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~"{ns}",'
+      'reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError"} == 1)',
+      "short", "A container crashes on start or never gets its image or its Secret. kubectl describe names "
+      "the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check "
+      "fails behind a TLS-inspecting proxy.",
+      "Insights and Chat behind a TLS-inspecting proxy, #ask-infra 2026-11-13", ("kube-state-metrics",),
+      crit=1, for_="10m", severity="urgent", zero_when_absent=True),
+    Signal("pods-unschedulable", "Resources", "Startup", "Pods waiting for a node",
+      'count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",phase="Pending"} == 1)',
+      "short", "No node has the CPU, memory or volume a pod asks for. A rollout or an autoscaler stops "
+      "there; add nodes or lower the requests.",
+      "OpenShift SmithDB and Fleet CPU shortfall (terraform#630 session log); bare-metal datastores Pending for "
+      "ten minutes (2026-10-30)", ("kube-state-metrics",), crit=1, for_="15m", zero_when_absent=True),
+    Signal("pods-evicted", "Resources", "Startup", "Pods evicted",
+      'count by (namespace) (kube_pod_status_reason{namespace=~"{ns}",reason="Evicted"} == 1)',
+      "short", "The node ran short of memory or disk and removed a pod; evictions never show as restarts. "
+      "Find the node's pressure, then the pod with no memory limit.",
+      "Mission Control's evicted_pods rule", ("kube-state-metrics",), warn=1, zero_when_absent=True),
+    Signal("jobs-failed", "Resources", "Startup", "Jobs that failed (migrations, hooks)",
+      'count by (namespace) (kube_job_status_failed{namespace=~"{ns}"} > 0)',
+      "short", "A migration or hook Job gave up. Helm reports only BackoffLimitExceeded; the Job's pod logs "
+      "say why. An upgrade that continues past a failed migration serves on an old schema.",
+      "The module's deploy script, which reports failed hook Jobs for the same reason", ("kube-state-metrics",),
+      warn=1, zero_when_absent=True),
+    Signal("autoscaler-blind", "Resources", "Startup", "Autoscalers that cannot read their metric",
+      'count by (namespace) (kube_horizontalpodautoscaler_status_condition{namespace=~"{ns}",'
+      'condition="ScalingActive",status="false"} == 1)',
+      "short", "An autoscaler is stuck at its current size: its metric is missing (metrics-server, or a KEDA "
+      "scaler that fails to query Redis or SmithDB). Queue-depth scaling stops working without an error.",
+      "KEDA rejecting the queue ScaledObjects, #ask-infra 2026-12-07", ("kube-state-metrics",),
+      warn=1, for_="15m", zero_when_absent=True),
+    Signal("claims-unbound", "Resources", "Startup", "Volume claims not bound",
+      'count by (namespace) (kube_persistentvolumeclaim_status_phase{namespace=~"{ns}",phase!="Bound"} == 1)',
+      "short", "A store's volume was never provisioned: no default StorageClass, or one that cannot place it. "
+      "Its pod stays Pending.", "OpenShift's existing-cluster install, terraform#630", ("kube-state-metrics",),
+      warn=1, for_="10m", zero_when_absent=True),
+    Signal("certificate-expiry", "Egress", "Certificates", "Days until the nearest certificate expires",
+      'min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~"{ns}"} - time()) / 86400',
+      "short", "The UI, the API and sandbox callbacks stop at expiry. cert-manager renews 30 days ahead by "
+      "default, so under 14 days means renewal is failing: read the Certificate's events.",
+      "cert-manager's renewal window", ("cert-manager",), warn=14, crit=7, below=True, for_="1h"),
 )
 
 
@@ -339,6 +479,20 @@ GAPS = (
         "are outside the critical export set, so memory growth has no cause on a default install.",
         "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
         "Tobias Lindaaker, Pylon #37610"),
+    Gap("model-gateway", "Egress", "The model gateway (agent-gateway) serves no metrics, only /health: model provider "
+        "errors, latency and spend through it are invisible.", "A /metrics endpoint with calls by provider, model and status.",
+        "This bundle's component survey, 2026-12-10"),
+    Gap("licence-expiry", "Egress", "A licence's expiry is only in /api/v1/info (license_expiration_time); Klarna's "
+        "expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
+        "A langsmith_license_expiry_timestamp_seconds gauge.", "Klarna's ask, 2026-11-20"),
+    Gap("licence-check", "Egress", "A failed licence check makes platform-backend and ingest-queue exit; only their "
+        "restarts show it.", "A counter of licence checks by result.", "a TLS-inspecting proxy, #ask-infra 2026-11-13"),
+    Gap("agent-deployments", "Agents", "Agent deployments the operator creates carry no app.kubernetes.io labels and "
+        "may run outside the release's namespace, so the chart's PodMonitor cannot select them.",
+        "The chart's standard labels on operator-made pods.", "This bundle's component survey, 2026-12-10"),
+    Gap("silent-workers", "Agents", "LangSmith's own queue workers, ace-backend, the frontend and the operator serve "
+        "no metrics; only their pods' state is visible.", "A /metrics endpoint on each, or the queue worker's "
+        "SAQ_METRICS_PORT set by the chart.", "This bundle's component survey, 2026-12-10"),
     Gap("clickhouse-read-share", "Read path", "Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric.",
         "A counter of reads served by each store.", "Quentin Brosse, Klarna"),
 )

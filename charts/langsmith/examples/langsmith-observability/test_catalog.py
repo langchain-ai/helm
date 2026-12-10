@@ -5,7 +5,7 @@ import unittest
 from catalog import render
 from catalog.panels import INTROS, PANELS, REPEATS
 from catalog.signals import GAPS, NEEDS, SIGNALS, TABS
-from components.langsmith.grafana import NEUTRAL, PASS, build_tabs, steps
+from components.langsmith.grafana import PASS, QUIET, build_tabs, steps
 from generate_dashboards import CHART_RULES, local_path
 
 BY_ID = {signal.id: signal for signal in SIGNALS}
@@ -47,7 +47,8 @@ def datadog_widgets():
 
 
 def metric_names(expr):
-    return set(re.findall(r"([a-z_][a-z0-9_]*)\{", expr))
+    # Prometheus names are [a-zA-Z_:][a-zA-Z0-9_:]*; ClickHouse exports mixed case.
+    return set(re.findall(r"([a-zA-Z_][a-zA-Z0-9_]*)\{", expr))
 
 
 class CatalogTests(unittest.TestCase):
@@ -71,7 +72,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_every_queried_metric_exists_upstream(self):
         names = json.loads(local_path("catalog/metric_names.json").read_text())
-        known = set(names["smithdb"]) | set(names["langsmith"])
+        known = set(names["smithdb"]) | set(names["langsmith"]) | set(names["agent-server"])
         known |= {name for group in names["external"].values() for name in group}
         exprs = [s.expr for s in SIGNALS] + [s.guard for s in SIGNALS if s.guard]
         exprs += [expr for panel in PANELS for expr, _ in panel.queries]
@@ -79,6 +80,11 @@ class CatalogTests(unittest.TestCase):
             for name in metric_names(expr):
                 base = re.sub(r"_(bucket|count|sum)$", "", name)
                 self.assertTrue(name in known or base in known, f"{name} is not exported: {expr}")
+            # A selector by name pattern must name only exported metrics, and each of its alternatives.
+            for pattern in re.findall(r'__name__=~"([^"]+)"', expr):
+                group = re.search(r"\(([^()]+)\)", pattern).group(1).split("|")
+                matched = {n for n in known if re.fullmatch(pattern, n)}
+                self.assertEqual(len(matched), len(group), f"{pattern} matches {sorted(matched)}")
 
     def test_imported_datadog_links_keep_their_anchors(self):
         text = local_path("components/smithdb/datadog.json").read_text()
@@ -133,7 +139,7 @@ class CatalogTests(unittest.TestCase):
         for s in SIGNALS:
             if s.title in tiles:
                 result = tiles[s.title]["fieldConfig"]["defaults"]["mappings"][0]["options"]["result"]
-                self.assertEqual(result["color"], PASS if s.zero_when_absent else NEUTRAL, s.id)
+                self.assertEqual(result["color"], QUIET, s.id)
 
     def test_every_tab_has_an_introduction_and_every_gap_a_home(self):
         self.assertEqual(set(INTROS), set(TABS))

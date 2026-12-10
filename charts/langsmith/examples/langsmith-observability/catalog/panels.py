@@ -5,7 +5,7 @@ namespace selector, `$__rate_interval` Grafana's rate window.
 """
 from dataclasses import dataclass
 
-from catalog.signals import INGEST_PATHS, SMITHDB_READS
+from catalog.signals import AGENT_PODS, INGEST_PATHS, SMITHDB_READS, by_product
 
 R = "[$__rate_interval]"
 
@@ -25,17 +25,26 @@ class Panel:
 
 INTROS = {
     "Overview": "**Is anything wrong, and can we see it?** Collection first: an empty panel means nothing "
-    "until the targets are up. Then one tile per alert, grouped by path; orange is the early level, red "
-    "fires the alert. Each tile's link opens what to do.",
+    "until the targets are up. Then the trends: work arriving against work written, and the four lines "
+    "that move first when something breaks. Then one tile per alert, grouped by path, each with its trend: "
+    "peach is the early level, deep red fires the alert. Each tile's link opens what to do.",
     "Write path": "**Where a trace goes after the SDK sends it.** The API accepts it into Redis, ingest-queue "
     "moves it to SmithDB, SmithDB flushes it to the object store. Read left to right: a backlog shows where "
     "the path is slow, the next section says why.",
-    "Read path": "**What users wait for.** SmithDB's query pools, their admission queues and the partitions "
-    "each query scans. Slow reads usually trace back to compaction.",
+    "Read path": "**What users wait for.** First the errors and latency every service answers with, then "
+    "SmithDB's query pools, their admission queues and the partitions each query scans. Slow reads usually "
+    "trace back to compaction.",
     "Compaction": "**SmithDB merging small segments into large ones.** Behind compaction, every read scans "
     "more. Pending jobs, their age, and whether the workers have room.",
     "Stores": "**What SmithDB and LangSmith keep their state in:** the metastore, the object store, and "
     "the volumes of any in-cluster store. Managed databases report CPU and storage in their cloud's metrics.",
+    "Agents": "**Chat, Insights and Engine, and Fleet.** Each runs the LangGraph API server: an api-server "
+    "that takes requests and a queue whose workers run them, with its own Postgres and Redis. A run that "
+    "waits is a worker shortage; errors usually come from the product's own stores. This tab is hidden where "
+    "none of them runs.",
+    "Egress": "**What LangSmith calls outside the cluster.** LangChain's beacon for the licence and usage "
+    "reports, which every installation needs to reach, and the MCP and OpenAPI servers agents call through "
+    "LangSmith's tool gateway.",
     "Resources": "**The pods themselves.** Memory against limits, OOM kills, restarts, throttling and "
     "autoscalers. Memory runs out long before CPU: a CPU autoscaler never sees it.",
     "Scaling": "**Where to add capacity.** Each graph pairs a saturation with its symptom. "
@@ -51,7 +60,7 @@ PANELS = (
         ('count by (namespace) (up{namespace=~"{ns}"} == 1)', "{{namespace}} up"),
         ('count by (namespace) (up{namespace=~"{ns}"} == 0)', "{{namespace}} down"),
     ), "short", "Scrape targets in the selected namespaces. Down targets read as empty panels everywhere else."),
-    Panel("Overview", "Load", "Work arriving and work written", (
+    Panel("Overview", "Trends", "Work arriving and work written", (
         ('sum by (namespace) (rate(langsmith_http_responses_total{namespace=~"{ns}",method=~"POST|PATCH",'
          f'path=~"{INGEST_PATHS}"}}{R}))', "{{namespace}} ingest API requests"),
         (f'sum by (namespace) (rate(langsmith_ingestion_e2e_latency_seconds_count{{namespace=~"{{ns}}"}}{R}))',
@@ -60,7 +69,7 @@ PANELS = (
          "{{namespace}} rows flushed by SmithDB"),
     ), "short", "Per second. Runs written falling behind what arrives is a backlog building (Dave "
        "Stampfli's load test: a flat 109 runs/s against 208 sent)."),
-    Panel("Overview", "Load", "Queries per second", (
+    Panel("Overview", "Trends", "Queries per second", (
         (f'sum by (namespace) (rate(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS}}}{R}))',
          "{{namespace}}"),
     ), "reqps", "SmithDB reads from the UI, the API and automations."),
@@ -74,6 +83,13 @@ PANELS = (
         ('max by (namespace) (redis_memory_used_bytes{namespace=~"{ns}"})', "{{namespace}} used"),
         ('max by (namespace) (redis_memory_max_bytes{namespace=~"{ns}"})', "{{namespace}} maxmemory"),
     ), "bytes", "A maxmemory of 0 is unlimited: Redis then grows until its container's limit kills it."),
+    Panel("Write path", "API and Redis", "Auth cache hit rate", (
+        (f'100 * sum by (namespace) (rate(langsmith_auth_cache_hits_total{{namespace=~"{{ns}}"}}{R})) / (sum by (namespace) '
+         f'(rate(langsmith_auth_cache_hits_total{{namespace=~"{{ns}}"}}{R})) + sum by (namespace) (rate(langsmith_auth_cache_misses_total{{namespace=~"{{ns}}"}}{R})))',
+         "{{namespace}}"),
+    ), "percent", "Every request's API key is checked through this cache. A falling hit rate sends each check "
+       "to Redis and Postgres, and comes before the API errors when Redis struggles (Dzmitry Dubarau's "
+       "OpenShift dashboard)."),
     Panel("Write path", "API and Redis", "LangSmith's Redis errors by type", (
         (f'sum by (error_type) (rate(langsmith_redis_errors_total{{namespace=~"{{ns}}"}}{R}))', "{{error_type}}"),
     ), "short", "Per second, as LangSmith's own clients see Redis."),
@@ -82,6 +98,16 @@ PANELS = (
         ('max by (namespace) (langsmith_asynq_ingestion_queue_active{namespace=~"{ns}"})', "{{namespace}} running"),
         ('max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~"{ns}"})', "{{namespace}} retry"),
     ), "short", "Every platform-backend pod reports the same queue, so the maximum is the queue."),
+    Panel("Write path", "Ingest queues", "Priority lane against the standard queue, pending", (
+        ('max by (namespace) (langsmith_asynq_ingestion_vip_queue_pending{namespace=~"{ns}"})', "{{namespace}} priority"),
+        ('max by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~"{ns}"})', "{{namespace}} standard"),
+    ), "short", "Workspaces on the priority lane are served first; a priority backlog means ingest-queue "
+       "is short of slots for everyone (Dzmitry Dubarau's OpenShift dashboard)."),
+    Panel("Write path", "Ingest queues", "Feedback tasks: pending and waiting for a retry", (
+        ('max by (namespace) (langsmith_asynq_feedback_queue_pending{namespace=~"{ns}"})', "{{namespace}} pending"),
+        ('max by (namespace) (langsmith_asynq_feedback_queue_retry{namespace=~"{ns}"})', "{{namespace}} waiting for a retry"),
+    ), "short", "Retries are usually feedback that arrived before its run; they hold the worker slots runs "
+       "need (Klarna, 2026-11-09; the Datadog SmithDB tab)."),
     Panel("Write path", "Ingest queues", "Oldest waiting task by queue", (
         ('max by (queue) (langsmith_asynq_queue_latency_seconds{namespace=~"{ns}"})', "{{queue}}"),
     ), "s", "Every asynq queue: ingestion and its partitions, feedback, upgrades, webhooks."),
@@ -139,6 +165,15 @@ PANELS = (
          "{{query_source_name}}"),
     ), "bytes", "One heavy query can OOM a query pod at low CPU (Klarna); route heavy reads to stats-query."),
 
+    # Read path: API
+    Panel("Read path", "API", "API errors by service", (
+        (f'sum by (app_name) (rate(langsmith_http_responses_total{{namespace=~"{{ns}}",status_code=~"5.."}}{R}))', "{{app_name}}"),
+    ), "reqps", "5xx responses per second from backend, platform-backend, playground and host-backend.", empty_is_zero=True),
+    Panel("Read path", "API", "API latency, p95, by service", (
+        (f'histogram_quantile(0.95, sum by (app_name, le) (rate(langsmith_http_requests_latency_seconds_bucket{{namespace=~"{{ns}}"}}{R})))',
+         "{{app_name}}"),
+    ), "s", "Across every route of each service; the write path breaks ingest out by route."),
+
     # Compaction
     Panel("Compaction", "Queue", "Pending jobs by kind", (
         ('sum by (job_kind) (compaction_queue_job_count{namespace=~"{ns}",status="pending"})', "{{job_kind}}"),
@@ -167,6 +202,13 @@ PANELS = (
         ('sum by (namespace) (pg_stat_activity_count{namespace=~"{ns}"})', "{{namespace}} used"),
         ('max by (namespace) (pg_settings_max_connections{namespace=~"{ns}"})', "{{namespace}} max"),
     ), "short", "Every SmithDB pod holds a pool of metastore connections."),
+    Panel("Stores", "Metastore", "LangSmith's Postgres connections, used and idle, mean", (
+        (f'sum by (namespace) (rate(langsmith_pg_pool_used_sum{{namespace=~"{{ns}}"}}{R})) / sum by (namespace) (rate(langsmith_pg_pool_used_count{{namespace=~"{{ns}}"}}{R}))',
+         "{{namespace}} used"),
+        (f'sum by (namespace) (rate(langsmith_pg_pool_idle_sum{{namespace=~"{{ns}}"}}{R})) / sum by (namespace) (rate(langsmith_pg_pool_idle_count{{namespace=~"{{ns}}"}}{R}))',
+         "{{namespace}} idle"),
+    ), "short", "The Python services' pool, sampled as histograms: used near used plus idle is a pool at its size. "
+       "A query on the bare name finds nothing; only its _sum and _count exist."),
     Panel("Stores", "Object store", "Object store latency, p99, by operation", (
         (f'histogram_quantile(0.99, sum by (le, op) (rate(object_store_op_duration_bucket{{namespace=~"{{ns}}"}}{R})))', "{{op}}"),
     ), "s", "SmithDB's view of the bucket."),
@@ -177,6 +219,51 @@ PANELS = (
         ('100 * max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=~"{ns}"}'
          ' / kubelet_volume_stats_capacity_bytes{namespace=~"{ns}"})', "{{persistentvolumeclaim}}"),
     ), "percent", "In-cluster stores' volumes."),
+
+    # Agents
+    Panel("Agents", "Runs", "Runs waiting and running, by product", (
+        ('max by (product) (' + by_product(f'lg_api_num_pending_runs{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')', "{{product}} waiting"),
+        ('max by (product) (' + by_product(f'lg_api_num_running_runs{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')', "{{product}} running"),
+    ), "short", "polly is Chat, insights is Insights and Engine. Runs waiting that grow while running stays flat is a "
+       "worker shortage."),
+    Panel("Agents", "Runs", "Workers busy and available, by product", (
+        ('sum by (product) (' + by_product(f'lg_api_workers_active{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')', "{{product}} busy"),
+        ('sum by (product) (' + by_product(f'lg_api_workers_max{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')', "{{product}} maximum"),
+    ), "short", "Workers across every queue pod of the product."),
+    Panel("Agents", "Runs", "Run wait before start, p95, by product", (
+        ('histogram_quantile(0.95, sum by (product, le) (' + by_product(f'rate(lg_api_run_queue_wait_time_1st_attempt_bucket{{namespace=~"{{ns}}",{AGENT_PODS}}}{R})') + ')) / 1000',
+         "{{product}}"),
+    ), "s", "From a run's creation to its first attempt starting."),
+    Panel("Agents", "API", "Agent API requests by product and status", (
+        ('sum by (product, status) (' + by_product(f'rate(lg_api_http_requests_total{{namespace=~"{{ns}}",{AGENT_PODS}}}{R})') + ')',
+         "{{product}} {{status}}"),
+    ), "reqps", "Requests each product's api-server answered."),
+    Panel("Agents", "API", "Database and Redis connections in use, by product", (
+        ('sum by (product) (' + by_product(f'lg_api_pg_pool_size{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ') - sum by (product) ('
+         + by_product(f'lg_api_pg_pool_available{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')', "{{product}} Postgres"),
+        ('sum by (product) (' + by_product(f'lg_api_redis_pool_size{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ') - sum by (product) ('
+         + by_product(f'lg_api_redis_pool_available{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')', "{{product}} Redis"),
+    ), "short", "Connections checked out of each product's pools; at the pool's maximum, requests queue for one."),
+
+    # Egress
+    Panel("Egress", "LangChain", "Usage report batches that failed, by reporter", (
+        (f'sum(increase(langsmith_usage_report_batches_failed_total{{namespace=~"{{ns}}"}}{R}))', "LangSmith usage"),
+        (f'sum(increase(langsmith_sandbox_usage_report_batches_failed_total{{namespace=~"{{ns}}"}}{R}))', "sandbox usage"),
+        (f'sum(increase(langsmith_sandbox_usage_upload_batches_failed_total{{namespace=~"{{ns}}"}}{R}))', "sandbox upload"),
+        (f'sum(increase(langsmith_issues_agent_usage_report_batches_failed_total{{namespace=~"{{ns}}"}}{R}))', "Engine usage"),
+    ), "short", "Each failure is a batch that did not reach beacon; it is retried.", empty_is_zero=True),
+    Panel("Egress", "LangChain", "Usage report rows sent", (
+        (f'sum(rate(langsmith_usage_report_rows_sent_total{{namespace=~"{{ns}}"}}{R}))', "LangSmith usage"),
+        (f'sum(rate(langsmith_sandbox_usage_report_rows_sent_total{{namespace=~"{{ns}}"}}{R}))', "sandbox usage"),
+        (f'sum(rate(langsmith_issues_agent_usage_report_rows_sent_total{{namespace=~"{{ns}}"}}{R}))', "Engine usage"),
+    ), "short", "Rows per second reaching beacon: the proof the route works."),
+    Panel("Egress", "Tools", "Tool server calls by server and status", (
+        (f'topk(8, sum by (server, status_code) (rate(langsmith_managed_tools_mcp_calls_total{{namespace=~"{{ns}}"}}{R})))',
+         "{{server}} {{status_code}}"),
+    ), "reqps", "MCP calls through the tool gateway in platform-backend."),
+    Panel("Egress", "Tools", "OpenAPI tool calls by status class", (
+        (f'sum by (status_class) (rate(langsmith_managed_tools_openapi_calls_total{{namespace=~"{{ns}}"}}{R}))', "{{status_class}}"),
+    ), "reqps", "Calls to OpenAPI tool servers, by the upstream's answer."),
 
     # Resources
     Panel("Resources", "Pods", "Memory of limit by container (top 10)", (

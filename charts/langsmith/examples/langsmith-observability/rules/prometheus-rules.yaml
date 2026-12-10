@@ -135,7 +135,7 @@ groups:
           description: "A write waits for its flush: healthy is the flush interval plus about 0.2 s. Slow writes come before a backlog; check the object store's latency and the metastore."
           runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#8-writes-are-slow"
       - alert: "LangSmithSegmentsNotDraining"
-        expr: "(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m] offset 30m))) >= 200"
+        expr: "(clamp_min(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m] offset 30m)), 0)) >= 200"
         for: "30m"
         labels:
           severity: "warning"
@@ -146,6 +146,16 @@ groups:
           runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#segments-not-draining"
   - name: "langsmith-read-path"
     rules:
+      - alert: "LangSmithApiErrors"
+        expr: "(100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[10m])) >= 50)"
+        for: "10m"
+        labels:
+          severity: "critical"
+          signal: "api-errors"
+        annotations:
+          summary: "API errors users see (5xx), every service: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#api-errors"
       - alert: "LangSmithQueryFailures"
         expr: "(100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]))) >= 10"
         for: "15m"
@@ -230,6 +240,16 @@ groups:
           runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#compaction-workers-saturated"
   - name: "langsmith-stores"
     rules:
+      - alert: "LangSmithClickhouseParts"
+        expr: "(max by (namespace) (ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace=~\".+\"})) >= 300"
+        for: "5m"
+        labels:
+          severity: "critical"
+          signal: "clickhouse-parts"
+        annotations:
+          summary: "ClickHouse parts in the busiest partition: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "At 300 parts in one partition ClickHouse refuses inserts and ingest stops. Merges are behind: check its disk and CPU. Only installations still writing to ClickHouse."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#clickhouse-parts"
       - alert: "LangSmithMetastoreConnections"
         expr: "(100 * sum by (namespace) (pg_stat_activity_count{namespace=~\".+\"}) / max by (namespace) (pg_settings_max_connections{namespace=~\".+\"})) >= 90"
         for: "5m"
@@ -270,6 +290,40 @@ groups:
           summary: "Object store operations that failed: {{ $value | humanize }} in {{ $labels.namespace }}"
           description: "SmithDB's reads or writes to the bucket fail: credentials, a KMS key policy, or throttling."
           runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#object-store-errors"
+  - name: "langsmith-agents"
+    rules:
+      - alert: "LangSmithAgentRunWait"
+        expr: "(histogram_quantile(0.95, sum by (namespace, le) (rate(lg_api_run_queue_wait_time_1st_attempt_bucket{namespace=~\".+\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}[15m]))) / 1000) >= 300"
+        for: "10m"
+        labels:
+          severity: "warning"
+          signal: "agent-run-wait"
+        annotations:
+          summary: "Agent runs waiting to start, p95: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "A run waits for a free worker before it starts: users wait for a Chat answer or an Insights report. Add queue replicas, or find the runs that hold workers."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-run-wait"
+      - alert: "LangSmithAgentApiErrors"
+        expr: "(100 * sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[5m])) / sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[10m])) >= 50)"
+        for: "10m"
+        labels:
+          severity: "warning"
+          signal: "agent-api-errors"
+        annotations:
+          summary: "Agent API errors (5xx): {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "Chat, Insights or Fleet answer with errors. The breakdown names the product; its api-server's logs name the cause, often its own Postgres or Redis."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-api-errors"
+  - name: "langsmith-egress"
+    rules:
+      - alert: "LangSmithCertificateExpiry"
+        expr: "(min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~\".+\"} - time()) / 86400) <= 7"
+        for: "1h"
+        labels:
+          severity: "warning"
+          signal: "certificate-expiry"
+        annotations:
+          summary: "Days until the nearest certificate expires: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "The UI, the API and sandbox callbacks stop at expiry. cert-manager renews 30 days ahead by default, so under 14 days means renewal is failing: read the Certificate's events."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#certificate-expiry"
   - name: "langsmith-resources"
     rules:
       - alert: "LangSmithNoPods"
@@ -282,6 +336,16 @@ groups:
           summary: "Deployments with no available pod: {{ $value | humanize }} in {{ $labels.namespace }}"
           description: "A component is down, and its own signals go quiet with it. kubectl get deploy shows which."
           runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#12-a-component-has-no-pods"
+      - alert: "LangSmithStoresDown"
+        expr: "(count by (namespace) ((kube_statefulset_status_replicas_ready{namespace=~\".+\"} < 1) unless on (namespace, statefulset) (kube_statefulset_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_statefulset_replicas{namespace=~\".+\"}))) >= 1"
+        for: "5m"
+        labels:
+          severity: "critical"
+          signal: "stores-down"
+        annotations:
+          summary: "StatefulSets with no ready pod: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "An in-chart store is down: Redis, Postgres, ClickHouse or RustFS run as StatefulSets, which the deployments signal does not see. Everything that reads it fails next."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#stores-down"
       - alert: "LangSmithRestarts"
         expr: "(max by (namespace) (round(increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m])))) >= 3"
         for: "0m"
@@ -312,3 +376,23 @@ groups:
           summary: "Memory of its limit, fullest container: {{ $value | humanize }} in {{ $labels.namespace }}"
           description: "A container near its limit is OOM-killed next. Raise its limit, or add replicas."
           runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pod-memory"
+      - alert: "LangSmithPodsNotStarting"
+        expr: "(count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",reason=~\"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError\"} == 1)) >= 1"
+        for: "10m"
+        labels:
+          severity: "critical"
+          signal: "pods-not-starting"
+        annotations:
+          summary: "Containers that cannot start: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-not-starting"
+      - alert: "LangSmithPodsUnschedulable"
+        expr: "(count by (namespace) (kube_pod_status_phase{namespace=~\".+\",phase=\"Pending\"} == 1)) >= 1"
+        for: "15m"
+        labels:
+          severity: "warning"
+          signal: "pods-unschedulable"
+        annotations:
+          summary: "Pods waiting for a node: {{ $value | humanize }} in {{ $labels.namespace }}"
+          description: "No node has the CPU, memory or volume a pod asks for. A rollout or an autoscaler stops there; add nodes or lower the requests."
+          runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-unschedulable"
