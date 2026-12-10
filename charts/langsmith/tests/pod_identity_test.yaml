@@ -1,0 +1,328 @@
+suite: pod identity for LangSmith Deployments
+release:
+  name: ls
+  namespace: langsmith
+set:
+  insights.enabled: false
+  polly.enabled: false
+  config.langsmithLicenseKey: "lic"
+  config.apiKeySalt: "salt"
+  config.oauth.enabled: true
+  config.authType: "oauth"
+  config.hostname: "langsmith.example.com"
+  config.signingJwks: '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"langsmith","d":"private"},{"kty":"RSA","kid":"agent","d":"private"}]}'
+  ingress.enabled: true
+  config.deployment.enabled: true
+  config.deployment.extraManifestsEnabled: true
+  config.deployment.podIdentityEnabled: true
+tests:
+  - it: tells host-backend to give deployments pod identity
+    template: templates/config-map.yaml
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "true"
+
+  - it: sends deployments to platform-backend for LangSmith auth
+    template: templates/config-map.yaml
+    asserts:
+      - equal:
+          path: data.HOST_LANGSMITH_AUTH_ENDPOINT
+          value: "http://ls-langsmith-platform-backend.langsmith.svc.cluster.local:1986"
+
+  - it: sends deployments to platform-backend for LangSmith auth with the frontend off
+    template: templates/config-map.yaml
+    set:
+      frontend.enabled: false
+      ingress.enabled: false
+    asserts:
+      - equal:
+          path: data.HOST_LANGSMITH_AUTH_ENDPOINT
+          value: "http://ls-langsmith-platform-backend.langsmith.svc.cluster.local:1986"
+
+  - it: stays off when LangSmith Deployments are off
+    template: templates/config-map.yaml
+    set:
+      config.deployment.enabled: false
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "false"
+
+  - it: stays off without the operator
+    template: templates/config-map.yaml
+    set:
+      operator.enabled: false
+    asserts:
+      - equal:
+          path: data.LSD_POD_IDENTITY_ENABLED
+          value: "false"
+
+  - it: turns on agent tokens and pod token review without Fleet
+    template: templates/platform-backend/deployment.yaml
+    set:
+      fleet.agentAccessToken.egressAudience: "https://egress.example.com"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_POD_TOKEN_REVIEW_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGED_TOOLS_ENDPOINT
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_FLEET_DEPLOYMENT_IDS
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_FLEET_SERVICE_ACCOUNTS
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_FLEET_WORKLOADS
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_EGRESS_AUDIENCES
+          any: true
+
+  - it: renders the pod token review RBAC
+    template: templates/platform-backend/rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - pods
+              verbs:
+                - get
+            - apiGroups:
+                - apps
+              resources:
+                - replicasets
+                - deployments
+              verbs:
+                - get
+        documentIndex: 2
+
+  - it: renders no RBAC when platformBackend.rbac.create is false
+    template: templates/platform-backend/rbac.yaml
+    set:
+      platformBackend.rbac.create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps the token settings when platformBackend.rbac.create is false
+    template: templates/platform-backend/deployment.yaml
+    set:
+      platformBackend.rbac.create: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_POD_TOKEN_REVIEW_ENABLED
+            value: "true"
+
+  - it: renders each shared variable once with Fleet on too
+    template: templates/platform-backend/deployment.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AGENT_ACCESS_TOKEN_POD_TOKEN_REVIEW_ENABLED
+            value: "true"
+          count: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGED_TOOLS_ENDPOINT
+          any: true
+          count: 1
+
+  - it: renders the RBAC once with Fleet on too
+    template: templates/platform-backend/rbac.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 4
+
+  - it: requires extra manifests
+    template: templates/validate.yaml
+    set:
+      config.deployment.extraManifestsEnabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs config.deployment.extraManifestsEnabled: host-backend gives each deployment its service account as an extra manifest."
+
+  - it: requires config.hostname
+    template: templates/validate.yaml
+    set:
+      config.hostname: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.hostname is required when LangSmith Deployments is enabled."
+
+  - it: requires config.signingJwks
+    template: templates/validate.yaml
+    set:
+      config.signingJwks: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs config.signingJwks: a JSON Web Key Set with an Ed25519 key 0 and an RSA key after it. With config.existingSecretName or config.disableSecretCreation, put it in your Secret under langsmith_signing_jwks instead."
+
+  - it: requires an RSA key after key 0
+    template: templates/validate.yaml
+    set:
+      config.signingJwks: '{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"langsmith","d":"private"}]}'
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs an RSA key after key 0 in config.signingJwks: the first one signs agent access tokens."
+
+  - it: requires platform-backend's own service account
+    template: templates/validate.yaml
+    set:
+      platformBackend.serviceAccount.create: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs a service account of its own for platform-backend, because the chart grants it cluster access to review pod tokens. Set platformBackend.serviceAccount.create to true, set platformBackend.serviceAccount.name, or set platformBackend.rbac.create to false and grant that access yourself."
+
+  - it: requires the token automount
+    template: templates/validate.yaml
+    set:
+      platformBackend.serviceAccount.automountServiceAccountToken: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled requires platformBackend.serviceAccount.automountServiceAccountToken to be true: platform-backend calls the Kubernetes API to check deployments' pod tokens."
+
+  - it: accepts the base settings
+    template: templates/validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts pod identity with an existing Secret
+    template: templates/validate.yaml
+    set:
+      config.existingSecretName: s
+      config.signingJwks: ""
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts pod identity with the frontend off
+    template: templates/validate.yaml
+    set:
+      frontend.enabled: false
+      ingress.enabled: false
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: skips the service account check when platformBackend.rbac.create is false
+    template: templates/validate.yaml
+    set:
+      platformBackend.rbac.create: false
+      platformBackend.serviceAccount.create: false
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: checks nothing when LangSmith Deployments are off
+    template: templates/validate.yaml
+    set:
+      config.deployment.enabled: false
+      config.deployment.extraManifestsEnabled: false
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not check Fleet's service accounts
+    template: templates/validate.yaml
+    set:
+      fleet.apiServer.serviceAccount.create: false
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses deployment namespaces outside the release namespace
+    template: templates/validate.yaml
+    set:
+      ingress.enabled: false
+      gateway.enabled: true
+      config.deployment.namespaces:
+        00000000-0000-0000-0000-000000000001:
+          - agents-production
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled needs LangSmith Deployments in the release namespace \"langsmith\", but config.deployment.namespaces lists \"agents-production\". The platform backend gives no agent tokens to pods in other namespaces."
+
+  - it: accepts deployment namespaces that list only the release namespace
+    template: templates/validate.yaml
+    set:
+      ingress.enabled: false
+      gateway.enabled: true
+      config.deployment.namespaces:
+        00000000-0000-0000-0000-000000000001:
+          - langsmith
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses a quoted podIdentityEnabled
+    template: templates/validate.yaml
+    set:
+      config.deployment.podIdentityEnabled: "true"
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.deployment.podIdentityEnabled must be a boolean. Do not quote true or false."
+
+  - it: keeps Fleet's signing key message with Fleet tokens on too
+    template: templates/validate.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+      config.signingJwks: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "fleet.agentAccessToken.enabled needs config.signingJwks: a JSON Web Key Set with an Ed25519 key 0 and an RSA key after it. With config.existingSecretName or config.disableSecretCreation, put it in your Secret under langsmith_signing_jwks instead."
+
+  - it: keeps Fleet's automount message with Fleet tokens on too
+    template: templates/validate.yaml
+    set:
+      fleet.enabled: true
+      fleet.encryptionKey: "fleet-key"
+      fleet.agentAccessToken.enabled: true
+      platformBackend.serviceAccount.automountServiceAccountToken: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "fleet.agentAccessToken.enabled requires platformBackend.serviceAccount.automountServiceAccountToken to be true: platform-backend calls the Kubernetes API to check Fleet's pod tokens."
