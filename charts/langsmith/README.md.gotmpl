@@ -338,6 +338,34 @@ runs on nodes whose IAM role allows builds.
 
 ## Agent Gateway (Optional)
 
+### Unified Agent Gateway
+
+By default (`agentGateway.topology: unified`), platform-backend serves the gateway
+at `/gateway` on its existing port and Service, and no agent-gateway pod runs. This
+requires a backend image with embedded gateway support. Size
+`platformBackend.deployment.resources` and its scaling for the extra load, and attach
+provider IAM permissions to the platform-backend service account. Set
+`agentGateway.topology: cluster` for a separate agent-gateway pod when gateway
+traffic needs its own scaling. Switching modes restarts the affected workloads and
+may interrupt in-flight model streams.
+
+With `unified`, the chart fails if these agentGateway values are set. Move each one
+to platform-backend:
+
+| Agent Gateway value | Platform Backend value |
+|---|---|
+| `agentGateway.deployment.extraEnv` | `platformBackend.deployment.extraEnv` |
+| `agentGateway.deployment.volumes` | `platformBackend.deployment.volumes` |
+| `agentGateway.deployment.volumeMounts` | `platformBackend.deployment.volumeMounts` |
+| `agentGateway.deployment.labels`, `.annotations` | `platformBackend.deployment.labels`, `.annotations` |
+| `agentGateway.deployment.sidecars`, `.initContainers` | `platformBackend.deployment.sidecars`, `.initContainers` |
+| `agentGateway.deployment.extraContainerConfig` | `platformBackend.deployment.extraContainerConfig` |
+| `agentGateway.serviceAccount.create`, `.name`, `.annotations` | `platformBackend.serviceAccount.create`, `.name`, `.annotations` |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: platform-backend's own values apply. Presidio Analyzer remains a
+separate service.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 {{- range .Values }}

@@ -91,6 +91,7 @@ tests:
     template: templates/agent-gateway/deployment.yaml
     set:
       agentGateway.enabled: true
+      agentGateway.topology: cluster
     asserts:
       - contains:
           path: spec.template.spec.containers[0].envFrom

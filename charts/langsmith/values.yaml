@@ -4513,6 +4513,8 @@ fleetTriggerServer:
 # Optional, disabled by default. Not required for core LangSmith functionality. Private beta.
 agentGateway:
   enabled: false
+  # -- `unified` serves the gateway from platform-backend at /gateway and is good for most installations. `cluster` runs a separate agent-gateway pod; use it when gateway traffic needs its own scaling.
+  topology: unified
   name: "agent-gateway"
   containerPort: 8083
   deployment:
