@@ -39,7 +39,7 @@ EXTERNAL = {
     ],
     "redis-exporter": ["redis_evicted_keys_total", "redis_memory_max_bytes", "redis_memory_used_bytes",
                        "redis_cpu_user_seconds_total", "redis_cpu_sys_seconds_total"],
-    "postgres-exporter": ["pg_settings_max_connections", "pg_stat_activity_count"],
+    "postgres-exporter": ["pg_settings_max_connections", "pg_stat_activity_count", "pg_database_size_bytes"],
 }
 
 

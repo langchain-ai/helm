@@ -3,10 +3,10 @@ import re
 import unittest
 
 from catalog import render
-from catalog.panels import INTROS, PANELS, REPEATS
+from catalog.panels import COMPONENT_PODS, INTROS, PANELS, REPEATS, SECTION_ORDER
 from catalog.signals import NEEDS, SIGNALS, TABS
 from components.langsmith.grafana import PASS, QUIET, build_tabs, steps
-from generate_dashboards import CHART_RULES, local_path
+from generate_dashboards import CHART_RULES, RUNNING, local_path
 
 BY_ID = {signal.id: signal for signal in SIGNALS}
 
@@ -145,6 +145,15 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(set(REPEATS) <= set(TABS))
         for tab in TABS:
             self.assertTrue(any(s.tab == tab for s in SIGNALS) or any(p.tab == tab for p in PANELS), tab)
+
+    def test_each_component_s_pods_follow_its_step_and_show_only_where_they_run(self):
+        # A section left out of SECTION_ORDER would raise inside sort; one named there but gone would sit unseen.
+        for tab, order in SECTION_ORDER.items():
+            named = {s.section for s in SIGNALS if s.tab == tab} | {p.section for p in PANELS if p.tab == tab}
+            self.assertEqual(set(order), named, tab)
+        for tab, section, _, always in COMPONENT_PODS:
+            self.assertEqual(len([p for p in PANELS if (p.tab, p.section) == (tab, section)]), 4, section)
+            self.assertEqual(section in RUNNING, not always, section)
 
     def test_azure_waits_at_least_a_minute(self):
         for rule in json.loads(local_path("rules/azure-rules.json").read_text()):

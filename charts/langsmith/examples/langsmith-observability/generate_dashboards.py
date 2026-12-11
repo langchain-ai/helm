@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent
 TITLE = "LangSmith Self-Hosted"
 DESCRIPTION = "Operational dashboards for your own LangSmith deployment. Each component requires its documented telemetry collection. Filters select data, not access rights."
 
+from catalog.panels import OPTIONAL_PODS  # noqa: E402
 from catalog.signals import OPTIONAL_SECTIONS, OPTIONAL_TABS as CATALOG_OPTIONAL  # noqa: E402
 from components.langsmith.grafana import ALERT_ANNOTATION, DATASOURCE, OPTIONAL  # noqa: E402
 
@@ -28,6 +29,9 @@ OPTIONAL_TABS = {
 RUNNING = OPTIONAL_TABS | {
     "ClickHouse": ("clickhouse", 'label_values(kube_pod_info{namespace=~"$namespace",pod=~".+-clickhouse-[0-9]+"}, pod)'),
 }
+# Each SmithDB component's pod section, from its Deployment: the unified topology runs none of them.
+RUNNING |= {section: (section.lower().replace(" ", "_"), DEPLOYMENTS.format(deployment))
+            for section, deployment in OPTIONAL_PODS.items()}
 assert set(CATALOG_OPTIONAL) <= set(OPTIONAL_TABS) and set(OPTIONAL_SECTIONS) <= set(RUNNING)
 
 

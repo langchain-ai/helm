@@ -9,7 +9,7 @@ import base64
 import re
 from pathlib import Path
 
-from catalog.panels import INTROS, PANELS, REPEATS
+from catalog.panels import INTROS, OPTIONAL_PODS, PANELS, REPEATS, SECTION_ORDER
 from catalog.signals import LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_SECTIONS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS, guides
 
 # LangChain brand: the status colours for levels, the one accent for series (shaded when several).
@@ -90,11 +90,13 @@ def anchor(title, url):
 
 
 def description(signal):
-    """The hover text: what it means and what to do, its levels, what it needs, and where to read more.
-    Who found a signal is in SIGNALS.md, not on a dashboard (Dzmitry Dubarau's review, 2026-12-11)."""
+    """The hover text in labelled parts, as the Datadog dashboard's tooltips read: what to do, the levels,
+    what has to be collected, and where to read more. Who found a signal is in SIGNALS.md, not on a dashboard
+    (Dzmitry Dubarau's review, 2026-12-11)."""
     needs = ", ".join(NEEDS[n].split(":")[0] for n in signal.needs)
     more = read_more(signal.tab, signal.section, [("What to do", signal.runbook)])
-    return f"{signal.action}\n\nLevels: {levels_text(signal)}. Needs: {needs}.\n\n{more}"
+    return (f"**What to do:** {signal.action}\n\n**Levels:** {levels_text(signal)}.\n\n"
+            f"**Requires:** {needs}.\n\n{more}")
 
 
 # Marks a Classic row with the optional tab it summarises; the V2 conversion shows the row only where the
@@ -161,6 +163,23 @@ def tile(signal):
                     "colorMode": "background_solid", "graphMode": "area",
                     # The namespace only when several are selected: with one it repeated on every tile.
                     "textMode": "auto",
+                    "justifyMode": "center", "orientation": "auto", "wideLayout": True},
+    }
+
+
+def figure(panel):
+    """A panel as a tile: a number with its trend and no levels, on the ground a healthy tile has."""
+    more = read_more(panel.tab, panel.section)
+    return {
+        "type": "stat", "title": panel.title, "description": f"{panel.description}\n\n{more}" if more else panel.description,
+        "datasource": DATASOURCE,
+        "targets": [target(expr, legend, chr(65 + i)) for i, (expr, legend) in enumerate(panel.queries)],
+        "fieldConfig": {"defaults": {
+            "unit": panel.unit, **DECIMALS.get(panel.unit, {}), "noValue": "No data",
+            "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": QUIET, "value": None}]}},
+            "overrides": []},
+        "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+                    "colorMode": "background_solid", "graphMode": "area", "textMode": "auto",
                     "justifyMode": "center", "orientation": "auto", "wideLayout": True},
     }
 
@@ -244,6 +263,8 @@ def sections(tab):
     for name in [s.section for s in SIGNALS if s.tab == tab] + [p.section for p in PANELS if p.tab == tab]:
         if name not in order:
             order.append(name)
+    if tab in SECTION_ORDER:
+        order.sort(key=SECTION_ORDER[tab].index)
     return order
 
 
@@ -307,6 +328,10 @@ def overview():
     for panel in PANELS:
         if panel.tab == "Overview" and panel.section == "Collection":
             grid.add(panel_graph(panel), 12, 8)
+    grid.row("Workload and availability")
+    for panel in PANELS:
+        if panel.tab == "Overview" and panel.section == "Workload and availability":
+            grid.add(figure(panel), 6, 4)
     grid.row("Trends")
     for panel in PANELS:
         if panel.tab == "Overview" and panel.section == "Trends":
@@ -327,13 +352,13 @@ def path_tab(tab):
     grid = Grid()
     grid.text(intro(tab), 4)
     for section in sections(tab):
-        grid.row(section, optional=section if section in OPTIONAL_SECTIONS else None)
+        grid.row(section, optional=section if section in OPTIONAL_SECTIONS or section in OPTIONAL_PODS else None)
         for signal in SIGNALS:
             if signal.tab == tab and signal.section == section:
                 grid.add(signal_graph(signal), 8, 9)
         for panel in PANELS:
             if panel.tab == tab and panel.section == section:
-                grid.add(panel_graph(panel), 8, 9)
+                grid.add(panel_graph(panel), panel.width, 9)
     by_id = {s.id: s for s in SIGNALS}
     for signal_id in REPEATS.get(tab, ()):
         grid.add(signal_graph(by_id[signal_id]), 8, 9)

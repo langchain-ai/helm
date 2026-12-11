@@ -5,9 +5,12 @@ namespace selector, `$__rate_interval` Grafana's rate window.
 """
 from dataclasses import dataclass
 
-from catalog.signals import AGENT_PODS, INGEST_PATHS, SMITHDB_READS, by_product
+from catalog.signals import AGENT_PODS, INGEST_PATHS, SMITHDB_READS, by_pool, by_product
 
 R = "[$__rate_interval]"
+# SmithDB reads users wait for: feedback writes and run deletes travel the query service too.
+USER_READS = f'{SMITHDB_READS},path!~"(?i).*/(ingestfeedback|deleteruns)"'
+FEEDBACK_WRITES = 'path=~"(?i)/query\\\\.queryservice/ingestfeedback"'
 
 
 @dataclass(frozen=True)
@@ -21,18 +24,88 @@ class Panel:
     stack: bool = False
     # The query keeps only problems (`> 0`), so healthy is an empty result: show 0.
     empty_is_zero: bool = False
+    # Of the 24-column grid. A component's four pod graphs take a quarter each, to sit on one line.
+    width: int = 8
+
+
+# Each component's pods beside the path it serves, as Steffen Hausmann's Datadog dashboard (#1410) groups
+# them, so the same component reads the same in either tool on a screenshare (Ben Nagengast, 2026-12-11).
+# The Resources tab keeps the view across the install. A component is a regex group matched after the
+# release name; its pods add the ReplicaSet hash and suffix. Sections whose Deployments a release may not
+# run (SmithDB's in the unified topology) show only where they run.
+COMPONENT_PODS = (
+    # tab, section, component, runs in every installation
+    ("Write path", "Ingest pods", "(platform-backend|ingest-queue)", True),
+    ("Write path", "SmithDB ingestion pods", "smithdb-(ingestion)", False),
+    # The chart names it cluster-manager; older releases, clustermanager.
+    ("Write path", "SmithDB cluster manager", "smithdb-(cluster-?manager)", False),
+    ("Read path", "SmithDB query pods", "smithdb-(query|stats-query|export|mutations|run-rules)", False),
+    ("Compaction", "Compaction pods", "smithdb-(compaction|compaction-worker)", False),
+)
+# Section -> the Deployments whose running shows it.
+OPTIONAL_PODS = {section: f".*-{component}" for _, section, component, always in COMPONENT_PODS if not always}
+
+
+def component_pods(tab, section, component):
+    pod, deployment = f".*-{component}-[a-z0-9]+-[a-z0-9]+", f".*-{component}"
+    sel = f'namespace=~"{{ns}}",pod=~"{pod}"'
+
+    def by(expr, label="pod", regex=pod):
+        return f'label_replace({expr}, "component", "$1", "{label}", "{regex}")'
+
+    def replicas(metric, label):
+        return 'sum by (namespace, component) (' + by(
+            f'{metric}{{namespace=~"{{ns}}",{label}=~"{deployment}"}}', label, deployment) + ')'
+
+    return (
+        Panel(tab, section, "CPU of limit and throttled, busiest pod", (
+            ('max by (namespace, component) (' + by(
+                f'sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{{{sel},container!=""}}{R}))'
+                f' / sum by (namespace, pod) (kube_pod_container_resource_limits{{{sel},resource="cpu"}})') + ')',
+             "{{namespace}} {{component}} CPU"),
+            ('max by (namespace, component) (' + by(
+                f'sum by (namespace, pod) (rate(container_cpu_cfs_throttled_periods_total{{{sel}}}{R}))'
+                f' / sum by (namespace, pod) (rate(container_cpu_cfs_periods_total{{{sel}}}{R}))') + ')',
+             "{{namespace}} {{component}} throttled"),
+        ), "percentunit", "CPU used of the limit, and the share of periods the kernel held the pod back. "
+           "Throttling with CPU below the limit is a burst the limit cuts off.", width=6),
+        Panel(tab, section, "Memory of limit, fullest container", (
+            ('max by (namespace, component) (' + by(
+                f'max by (namespace, pod, container) (container_memory_working_set_bytes{{{sel},container!=""}})'
+                f' / max by (namespace, pod, container) (kube_pod_container_resource_limits{{{sel},resource="memory"}})') + ')',
+             "{{namespace}} {{component}}"),
+        ), "percentunit", "At 100% the container is OOM-killed, whatever its CPU.", width=6),
+        Panel(tab, section, "Restarts and OOM kills", (
+            ('ceil(sum by (namespace, component) (' + by(
+                f'increase(kube_pod_container_status_restarts_total{{{sel}}}{R})') + '))', "{{namespace}} {{component}} restarts"),
+            ('ceil(sum by (namespace, component) (' + by(
+                f'increase(kube_pod_container_status_restarts_total{{{sel}}}{R}) * on (namespace, pod, container)'
+                ' group_left max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason'
+                f'{{{sel},reason="OOMKilled"}})') + '))', "{{namespace}} {{component}} OOM kills"),
+        ), "short", "Restarts in each interval, and those whose container ran out of memory.",
+            empty_is_zero=True, width=6),
+        Panel(tab, section, "Replicas and autoscaler maximum", (
+            (replicas("kube_deployment_spec_replicas", "deployment"), "{{namespace}} {{component}} desired"),
+            (replicas("kube_deployment_status_replicas_available", "deployment"), "{{namespace}} {{component}} available"),
+            (replicas("kube_horizontalpodautoscaler_spec_max_replicas", "horizontalpodautoscaler"),
+             "{{namespace}} {{component}} autoscaler maximum"),
+        ), "short", "Available below desired is pods that cannot start or stay ready. Desired at the "
+           "autoscaler's maximum can add nothing more.", width=6),
+    )
 
 
 INTROS = {
-    "Overview": "Alerts firing now, then whether the scraper can see every component, then the trends that "
-    "move first when ingestion or reads degrade, then one tile per alert by path. A tile turns peach at its "
-    "early level and dark red when its alert fires; hover a tile for what it means and its docs.",
+    "Overview": "Alerts firing now, then whether the scraper can see every component, then how much work the "
+    "install is doing, then the trends that move first when ingestion or reads degrade, then one tile per alert "
+    "by path. A tile turns peach at its early level and dark red when its alert fires; hover a tile for what it "
+    "means and its docs.",
     "Write path": "Traces from the SDK to storage: the API writes them to Redis, ingest-queue moves them to "
-    "SmithDB, and SmithDB flushes them to the object store. A backlog in one section points to the slow step.",
+    "SmithDB, and SmithDB flushes them to the object store. A backlog in one section points to the slow step; "
+    "each step's pods follow it.",
     "Read path": "What users wait for: each service's errors and latency, then SmithDB's query pools, their "
-    "admission queues and the partitions each query scans.",
+    "admission queues and the partitions each query scans, then the query pods.",
     "Compaction": "SmithDB merging small segments into larger ones. When compaction falls behind, every read "
-    "scans more segments.",
+    "scans more segments. The scheduler's and workers' pods follow.",
     "Stores": "Where SmithDB and LangSmith keep state: the metastore, the object store, ClickHouse where it "
     "still runs, and the volumes of in-cluster stores. Managed databases report through their cloud's metrics.",
     "Agents": "Chat, Insights and Engine, and Fleet. Each runs an Agent Server: an api-server for requests and "
@@ -49,6 +122,22 @@ PANELS = (
         ('count by (namespace) (up{namespace=~"{ns}"} == 1)', "{{namespace}} up"),
         ('count by (namespace) (up{namespace=~"{ns}"} == 0)', "{{namespace}} down"),
     ), "short", "Scrape targets in the selected namespaces. Down targets read as empty panels everywhere else."),
+    # Rendered as tiles: how much work the install does, read before whether it is healthy.
+    Panel("Overview", "Workload and availability", "Runs stored per second", (
+        (f'max by (namespace) (sum by (namespace, store) (rate(langsmith_ingestion_e2e_latency_seconds_count{{namespace=~"{{ns}}"}}{R})))',
+         "{{namespace}}"),
+    ), "short", "Runs ingest-queue wrote, into the busiest store: with SmithDB and ClickHouse both "
+       "written, each run counts once."),
+    Panel("Overview", "Workload and availability", "Query requests per second", (
+        (f'sum by (namespace) (rate(server_requests_duration_count{{namespace=~"{{ns}}",{USER_READS}}}{R}))', "{{namespace}}"),
+    ), "reqps", "SmithDB reads from the UI, the API and automations; feedback writes and run deletes excluded."),
+    Panel("Overview", "Workload and availability", "Feedback writes per second", (
+        (f'sum by (namespace) (rate(server_requests_duration_count{{namespace=~"{{ns}}",{FEEDBACK_WRITES}}}{R}))', "{{namespace}}"),
+    ), "reqps", "Feedback SmithDB stored."),
+    Panel("Overview", "Workload and availability", "SmithDB: fewest pods available", (
+        ('min by (namespace) (kube_deployment_status_replicas_available{namespace=~"{ns}",deployment=~".*-smithdb(-[a-z-]+)?"})',
+         "{{namespace}}"),
+    ), "short", "0 is a SmithDB component with nothing serving; the Resources tab names it."),
     Panel("Overview", "Trends", "Work arriving and work written", (
         ('sum by (namespace) (rate(langsmith_http_responses_total{namespace=~"{ns}",method=~"POST|PATCH",'
          f'path=~"{INGEST_PATHS}"}}{R}))', "{{namespace}} ingest API requests"),
@@ -130,11 +219,26 @@ PANELS = (
     Panel("Write path", "SmithDB ingestion", "Pending segment entries by level", (
         ('sum by (level) (ingest_pending_segment_entry_count{namespace=~"{ns}"})', "{{level}}"),
     ), "short", "Rises with the write rate and the projects written at once, and falls at each merge."),
+    Panel("Write path", "SmithDB ingestion", "Feedback writes per second", (
+        (f'sum by (namespace) (rate(server_requests_duration_count{{namespace=~"{{ns}}",{FEEDBACK_WRITES}}}{R}))', "{{namespace}}"),
+    ), "reqps", "Feedback reaches SmithDB through its query service, not its ingestion service."),
     Panel("Write path", "SmithDB ingestion", "Flushes that failed", (
         (f'sum by (level) (increase(ingest_flush_count{{namespace=~"{{ns}}",status="failure"}}{R}))', "{{level}}"),
     ), "short", "A failed flush is retried; repeated failures surface as SmithDB write failures."),
 
     # Read path
+    Panel("Read path", "Queries", "Query requests by pool", (
+        (f'sum by (pool) (' + by_pool(f'rate(server_requests_duration_count{{namespace=~"{{ns}}",{USER_READS}}}{R})') + ')', "{{pool}}"),
+    ), "reqps", "Reads each query pool serves: query for the UI, stats-query for charts and counts, export, "
+       "mutations and run-rules for automations."),
+    Panel("Read path", "Queries", "Query requests by type (top 10)", (
+        (f'topk(10, sum by (path) (rate(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS}}}{R})))', "{{path}}"),
+    ), "reqps", "The busiest query endpoints."),
+    Panel("Read path", "Queries", "Queries refused, by cause", (
+        (f'sum (increase(query_admission_queue_rejections_total{{namespace=~"{{ns}}"}}{R}))', "admission queue full"),
+        (f'sum (increase(query_fanout_limit_exceeded_total{{namespace=~"{{ns}}"}}{R}))', "scan fanout limit"),
+    ), "short", "Reads SmithDB refused before running them. A full admission queue is too few query pods; the "
+       "fanout limit, too many segments waiting for compaction.", empty_is_zero=True),
     Panel("Read path", "Queries", "Query latency, p95, by endpoint (top 8)", (
         (f'topk(8, histogram_quantile(0.95, sum by (le, path) (rate(server_requests_duration_bucket{{namespace=~"{{ns}}",{SMITHDB_READS}}}{R}))))',
          "{{path}}"),
@@ -198,6 +302,20 @@ PANELS = (
          "{{namespace}} idle"),
     ), "short", "The Python services' pool, sampled as histograms: used near used plus idle is a pool at its size. "
        "A query on the bare name finds nothing; only its _sum and _count exist."),
+    Panel("Stores", "Metastore", "In-cluster Postgres memory of its limit", (
+        ('max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~"{ns}",pod=~".*postgres.*",container!=""})'
+         ' / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~"{ns}",pod=~".*postgres.*",resource="memory"}))',
+         "{{namespace}}"),
+    ), "percentunit", "A managed database reports its memory in its cloud's metrics instead."),
+    Panel("Stores", "Metastore", "Database size", (
+        ('max by (datname) (pg_database_size_bytes{namespace=~"{ns}",datname!~"template.*"})', "{{datname}}"),
+    ), "bytes", "Each database's size, from postgres_exporter: in-cluster or managed alike. Compare with "
+       "the volume or the instance's storage."),
+    Panel("Stores", "Object store", "Object store errors by operation", (
+        (f'100 * sum by (op) (rate(object_store_op_duration_count{{namespace=~"{{ns}}",result!~"success|canceled"}}{R}))'
+         f' / (sum by (op) (rate(object_store_op_duration_count{{namespace=~"{{ns}}"}}{R})) > 0)', "{{op}}"),
+    ), "percent", "Which operation fails: puts point at write permissions or the KMS key, gets at reads.",
+       empty_is_zero=True),
     Panel("Stores", "Object store", "Object store latency, p99, by operation", (
         (f'histogram_quantile(0.99, sum by (le, op) (rate(object_store_op_duration_bucket{{namespace=~"{{ns}}"}}{R})))', "{{op}}"),
     ), "s", "SmithDB's view of the bucket."),
@@ -307,6 +425,16 @@ PANELS = (
          "{{namespace}} CPU of limit"),
     ), "percentunit", "Batch latency (Write path) rising with CPU near the limit: more ingestion CPU."),
 )
+
+PANELS += tuple(panel for tab, section, component, _ in COMPONENT_PODS
+                for panel in component_pods(tab, section, component))
+
+# Where a tab's sections are not in the order their signals and panels first name them: each component's
+# pods after the step they serve.
+SECTION_ORDER = {
+    "Write path": ("Data loss", "API and Redis", "Ingest queues", "Ingest pods", "SmithDB ingestion",
+                   "SmithDB ingestion pods", "SmithDB cluster manager"),
+}
 
 # Signals whose graphs a tab repeats, with their levels, after its own panels.
 REPEATS = {"Scaling": ("redis-hours-to-full", "compaction-workers-saturated", "autoscaler-at-max")}
