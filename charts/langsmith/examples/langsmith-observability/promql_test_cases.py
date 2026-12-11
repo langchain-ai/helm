@@ -254,7 +254,7 @@ def catalog_cases():
         "promql_expr_test": [{"expr": expr, "eval_time": "5m", "exp_samples": []} for expr in sorted(queries)],
     }
     run_failure = f'langsmith_ingest_task_failures_total{{{NS},task="persist_batched_runs",attempt="%s"}}'
-    smithdb_pod = f'kube_pod_status_phase{{{NS},pod="ls-smithdb-query-7c9-x1",phase="Running"}}'
+    smithdb_pod = f'kube_pod_status_phase{{{NS},pod="ls-smithdb-query-7c9d8f-x1b2c",phase="Running"}}'
     deployment = 'kube_deployment_%s{namespace="unit",deployment="%s"}'
     writes = 'server_requests_duration_count{namespace="unit",type="grpc",path="/ingestion.IngestionService/Ingest",status="%s"}'
     restarts = 'kube_pod_container_status_restarts_total{namespace="unit",pod="p",container="c"}'
@@ -275,8 +275,10 @@ def catalog_cases():
                                  "values": "0 0 2 2 2"}], "4m"),
         # SmithDB pods run but none of their metrics arrive: the collection was never applied.
         fires("metrics-missing", [{"series": smithdb_pod, "values": "1 1 1"}], "2m"),
+        # SmithDB's metastore runs as postgres-smithdb-0 beside it and exports no SmithDB metric.
+        quiet("metrics-missing", [{"series": 'kube_pod_status_phase{namespace="unit",pod="postgres-smithdb-0",phase="Running"}', "values": "1 1 1"}], "2m"),
         quiet("metrics-missing", [{"series": smithdb_pod, "values": "1 1 1"},
-                                  {"series": f'sys_jemalloc_resident_bytes{{{NS},pod="ls-smithdb-query-7c9-x1"}}', "values": "5 5 5"}], "2m"),
+                                  {"series": f'sys_jemalloc_resident_bytes{{{NS},pod="ls-smithdb-query-7c9d8f-x1b2c"}}', "values": "5 5 5"}], "2m"),
         # A deployment scaled to zero on purpose is not down.
         fires("no-pods", [{"series": deployment % ("status_replicas_available", "ingest-queue"), "values": "0 0 0"},
                           {"series": deployment % ("spec_replicas", "ingest-queue"), "values": "3 3 3"}], "2m"),
@@ -319,7 +321,7 @@ def catalog_cases():
         # One pool failing half its reads fires, though the busy healthy pool beside it keeps the average under 5%.
         fires("query-failures", [{"series": reads % ("ls-smithdb-stats-query-7c9-x1", "14"), "values": "0+10x20"},
                                  {"series": reads % ("ls-smithdb-stats-query-7c9-x1", "0"), "values": "0+10x20"},
-                                 {"series": reads % ("ls-smithdb-query-7c9-x1", "0"), "values": "0+400x20"}], "15m"),
+                                 {"series": reads % ("ls-smithdb-query-7c9d8f-x1b2c", "0"), "values": "0+400x20"}], "15m"),
         # The licence check: platform-backend's crash loop, not another component's.
         fires("licence-check-failing", [{"series": 'kube_pod_container_status_waiting_reason{namespace="unit",pod="ls-platform-backend-7c9-x1",container="platform-backend",reason="CrashLoopBackOff"}', "values": "1x10"}], "6m"),
         quiet("licence-check-failing", [{"series": 'kube_pod_container_status_waiting_reason{namespace="unit",pod="ls-ingest-queue-7c9-x1",container="ingest-queue",reason="CrashLoopBackOff"}', "values": "1x10"}], "6m"),

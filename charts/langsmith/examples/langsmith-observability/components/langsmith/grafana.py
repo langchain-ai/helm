@@ -333,7 +333,7 @@ def build_classic():
             height = max(height, panel["gridPos"]["y"] + panel["gridPos"]["h"] - y)
         y += height
     return {
-        "title": "LangSmith Self-Hosted", "uid": "smithdb-vitals", "schemaVersion": 39, "editable": True,
+        "title": "LangSmith Self-Hosted (Classic)", "uid": "smithdb-vitals", "schemaVersion": 39, "editable": True,
         "tags": ["langsmith"], "time": {"from": "now-6h", "to": "now"}, "refresh": "1m",
         "graphTooltip": 1, "templating": {"list": VARIABLES}, "annotations": {"list": [ALERT_ANNOTATION]}, "links": [],
         "panels": panels,

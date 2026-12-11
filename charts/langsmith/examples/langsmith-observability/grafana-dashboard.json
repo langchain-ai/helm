@@ -372,7 +372,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".*-smithdb-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\"${namespace:regex}\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\"${namespace:regex}\"})",
+                        "expr": "count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".+-smithdb-[a-z-]+-[a-z0-9]+-[a-z0-9]{5}\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\"${namespace:regex}\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\"${namespace:regex}\"})",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true

@@ -118,7 +118,9 @@ SIGNALS = (
       "or a pod that restarts. Every other signal of that pod goes quiet with it.",
       "Dave Stampfli's AKS kit", ("langsmith",), crit=1, for_="5m", severity="urgent"),
     Signal("metrics-missing", "Overview", "Collection", "Components running without metrics",
-      'count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",pod=~".*-smithdb-.*",phase="Running"} == 1)'
+      # A Deployment's pod (its ReplicaSet hash and suffix): the bare-metal module's metastore is the
+      # StatefulSet pod postgres-smithdb-0, which exports no SmithDB metric and read as one missing.
+      'count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",pod=~".+-smithdb-[a-z-]+-[a-z0-9]+-[a-z0-9]{5}",phase="Running"} == 1)'
       ' unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~"{ns}"})'
       ' or count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",pod=~".*-platform-backend-.*",phase="Running"} == 1)'
       ' unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~"{ns}"})',
