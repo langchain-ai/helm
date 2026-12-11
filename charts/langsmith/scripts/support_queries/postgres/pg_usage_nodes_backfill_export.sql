@@ -1,9 +1,10 @@
--- This query exports all pending remote metrics.
+-- This query exports all pending remote metrics with node or run usage,
+-- plus the earliest tagged idle row per Agent Server instance per UTC day.
 -- It also sets backfill_id to a common random UUID for tracking
 -- and sets backfilled_at to the current timestamp.
--- Every pending row is stamped, so the update script closes them all out, but rows
--- with no nodes and no runs bill nothing and are left out of the export.
--- Numeric strings count; other non-numeric node or run values count as no usage.
+-- Every pending row is stamped, so the update script closes them all out, while
+-- idle rows are capped at one per tagged Agent Server per UTC day in the export.
+-- Numeric strings count as usage; malformed or non-numeric values count as neither usage nor idle.
 
 WITH backfill_info AS (
     SELECT
@@ -30,13 +31,38 @@ backfill_txns AS (
       self_hosted_customer_id,
       rm.backfill_id,
       rm.backfilled_at
+),
+idle_ids AS (
+    SELECT DISTINCT ON (
+        bt.tags->>'langgraph.platform.instance_id',
+        date_trunc('day', bt.from_timestamp AT TIME ZONE 'UTC')
+    ) bt.id
+    FROM backfill_txns bt
+    WHERE NULLIF(bt.tags->>'langgraph.platform.instance_id', '') IS NOT NULL
+      AND jsonb_typeof(bt.measures) = 'object'
+      AND bt.measures @? '$ ? ((!exists(@."langgraph.platform.nodes") || (@."langgraph.platform.nodes".type() == "number" && @."langgraph.platform.nodes" == 0)) && (!exists(@."langgraph.platform.runs") || (@."langgraph.platform.runs".type() == "number" && @."langgraph.platform.runs" == 0)))'
+    ORDER BY
+        bt.tags->>'langgraph.platform.instance_id',
+        date_trunc('day', bt.from_timestamp AT TIME ZONE 'UTC'),
+        bt.from_timestamp,
+        bt.id
+),
+export_rows AS (
+    SELECT bt.*
+    FROM backfill_txns bt
+    WHERE bt.measures @? '$ ? (@."langgraph.platform.nodes".double() > 0 || @."langgraph.platform.runs".double() > 0)'
+
+    UNION ALL
+
+    SELECT bt.*
+    FROM idle_ids
+    JOIN backfill_txns bt ON bt.id = idle_ids.id
 )
 SELECT
     bt.*,
     t.organization_id,
     :'customer_id' AS customer_id,
     :'customer_name' AS customer_name
-FROM backfill_txns bt
+FROM export_rows bt
 LEFT JOIN tenants t ON bt.tenant_id = t.id
-WHERE bt.measures @? '$ ? (@."langgraph.platform.nodes".double() > 0 || @."langgraph.platform.runs".double() > 0)'
 ORDER BY bt.received_at DESC;
