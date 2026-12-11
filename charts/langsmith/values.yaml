@@ -86,7 +86,9 @@ monitoring:
     # -- Signal ids (examples/langsmith-observability/SIGNALS.md) whose alerts to leave out.
     disabled: []
   networkPolicy:
-    # -- Allow the scraper to reach the metrics ports when a default-deny policy is in place.
+    # -- Admit the scraper to the metrics ports, for a namespace with a default-deny NetworkPolicy only. A NetworkPolicy
+    # isolates every pod it selects and this one selects every pod of the release, so in a namespace without a
+    # default-deny it blocks all other traffic to LangSmith: the ingress to the frontend, the backends to their stores.
     enabled: false
     # -- NetworkPolicy peers the scraper runs as. Required when enabled; for OpenShift, the namespace `openshift-user-workload-monitoring`.
     from: []

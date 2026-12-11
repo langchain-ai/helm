@@ -158,9 +158,10 @@ SIGNALS = (
       "or a pod that restarts. Every other signal of that pod goes quiet with it.",
       "Dave Stampfli's AKS kit", ("langsmith",), crit=1, for_="5m", severity="urgent"),
     Signal("metrics-missing", "Overview", "Collection", "Components running without metrics",
-      # A Deployment's pod (its ReplicaSet hash and suffix): the bare-metal module's metastore is the
-      # StatefulSet pod postgres-smithdb-0, which exports no SmithDB metric and read as one missing.
-      'count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",pod=~".+-smithdb-[a-z-]+-[a-z0-9]+-[a-z0-9]{5}",phase="Running"} == 1)'
+      # A Deployment's pod (its ReplicaSet hash and suffix), with a component (cluster topology) or without
+      # (unified, <release>-smithdb): the bare-metal module's metastore is the StatefulSet pod
+      # postgres-smithdb-0, which exports no SmithDB metric and read as one missing.
+      'count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",pod=~".+-smithdb(-[a-z-]+)?-[a-z0-9]+-[a-z0-9]{5}",phase="Running"} == 1)'
       ' unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~"{ns}"})'
       ' or count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",pod=~".*-platform-backend-.*",phase="Running"} == 1)'
       ' unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~"{ns}"})',
@@ -400,15 +401,6 @@ SIGNALS = (
       "The Deployments page's pool metrics", ("agent-server",), warn=1, zero_when_absent=True),
 
     # Egress: what LangSmith calls outside the cluster
-    Signal("licence-check-failing", "Egress", "LangChain", "LangSmith cannot start: platform-backend exits on its licence check",
-      'count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~"{ns}",'
-      'pod=~".*-platform-backend-.*",reason="CrashLoopBackOff"} == 1)',
-      "short", "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; "
-      "backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the "
-      "cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable "
-      "beacon needs the proxy, the firewall, or TLS inspection fixed.",
-      "A lab install whose key expired, 2026-12-10; a licence that expired in production, 2026-11",
-      ("kube-state-metrics",), crit=1, for_="5m", severity="urgent", zero_when_absent=True),
     Signal("usage-reports-failing", "Egress", "LangChain", "Usage reports to LangChain that failed, last hour",
       f'ceil(sum by (namespace) (increase({{__name__=~"{USAGE_FAILURES}",namespace=~"{{ns}}"}}[1h])))',
       "short", "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when "
@@ -480,9 +472,11 @@ SIGNALS = (
       'count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~"{ns}",'
       'reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError"} == 1)',
       "short", "A container crashes on start or never gets its image or its Secret. kubectl describe names "
-      "the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check "
-      "fails behind a TLS-inspecting proxy.",
-      "Insights and Chat behind a TLS-inspecting proxy, 2026-11", ("kube-state-metrics",),
+      "the reason; a crash loop's logs (kubectl logs --previous) name the cause. platform-backend in a crash "
+      "loop stops everything behind it; it, Insights and Chat exit on start when the licence check fails: an "
+      "expired key (HTTP 403 from beacon) needs a new one in the config Secret, an unreachable beacon needs "
+      "the proxy, the firewall or TLS inspection fixed.",
+      "Insights and Chat behind a TLS-inspecting proxy, 2026-11; a licence that expired, 2026-11 and 2026-12", ("kube-state-metrics",),
       crit=1, for_="10m", severity="urgent", zero_when_absent=True),
     Signal("pods-unschedulable", "Resources", "Startup", "Pods waiting for a node",
       'count by (namespace) (kube_pod_status_phase{namespace=~"{ns}",phase="Pending"} == 1)',

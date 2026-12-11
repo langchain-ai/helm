@@ -78,7 +78,7 @@ monitoring:
     labels:
       release: kube-prometheus-stack
   networkPolicy:
-    enabled: true                      # only with a default-deny policy in the namespace
+    enabled: true                      # only with a default-deny policy in the namespace; without one it blocks all other traffic to LangSmith
     from:
       - namespaceSelector:
           matchLabels:
@@ -923,7 +923,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | istioGateway.name | string | `"istio-gateway"` |  |
 | istioGateway.namespace | string | `"istio-system"` |  |
 | istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
-| monitoring.networkPolicy.enabled | bool | `false` | Allow the scraper to reach the metrics ports when a default-deny policy is in place. |
+| monitoring.networkPolicy.enabled | bool | `false` | Admit the scraper to the metrics ports, for a namespace with a default-deny NetworkPolicy only. A NetworkPolicy isolates every pod it selects and this one selects every pod of the release, so in a namespace without a default-deny it blocks all other traffic to LangSmith: the ingress to the frontend, the backends to their stores. |
 | monitoring.networkPolicy.from | list | `[]` | NetworkPolicy peers the scraper runs as. Required when enabled; for OpenShift, the namespace `openshift-user-workload-monitoring`. |
 | monitoring.podMonitor.apiVersion | string | `"monitoring.coreos.com/v1"` | monitoring.coreos.com/v1 for the Prometheus Operator and OpenShift; azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus. |
 | monitoring.podMonitor.enabled | bool | `false` | Render a PodMonitor for every LangSmith and SmithDB workload that serves /metrics. |

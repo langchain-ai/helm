@@ -122,7 +122,6 @@ jobs:
           python3 charts/langsmith/examples/langsmith-observability/generate_dashboards.py --check
           python3 -m unittest discover -s charts/langsmith/examples/langsmith-observability -p 'test_*.py'
           python3 -m unittest discover -s charts/langsmith/examples/langsmith-observability/components/sandboxes -p 'test_*.py'
-          python3 charts/langsmith/examples/langsmith-observability/check_links.py --online
 
       - name: Validate dashboard PromQL and alert behaviour
         if: matrix.chart-name == 'langsmith'

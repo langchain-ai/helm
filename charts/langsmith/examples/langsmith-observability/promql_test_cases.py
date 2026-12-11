@@ -286,6 +286,8 @@ def catalog_cases():
                                  "values": "0 0 2 2 2"}], "4m"),
         # SmithDB pods run but none of their metrics arrive: the collection was never applied.
         fires("metrics-missing", [{"series": smithdb_pod, "values": "1 1 1"}], "2m"),
+        # A unified SmithDB is one Deployment, <release>-smithdb, with no component in its pods' names.
+        fires("metrics-missing", [{"series": 'kube_pod_status_phase{namespace="unit",pod="ls-smithdb-7c9d8f6b5-x1b2c",phase="Running"}', "values": "1 1 1"}], "2m"),
         # SmithDB's metastore runs as postgres-smithdb-0 beside it and exports no SmithDB metric.
         quiet("metrics-missing", [{"series": 'kube_pod_status_phase{namespace="unit",pod="postgres-smithdb-0",phase="Running"}', "values": "1 1 1"}], "2m"),
         quiet("metrics-missing", [{"series": smithdb_pod, "values": "1 1 1"},
@@ -333,9 +335,6 @@ def catalog_cases():
         fires("query-failures", [{"series": reads % ("ls-smithdb-stats-query-7c9-x1", "14"), "values": "0+10x20"},
                                  {"series": reads % ("ls-smithdb-stats-query-7c9-x1", "0"), "values": "0+10x20"},
                                  {"series": reads % ("ls-smithdb-query-7c9d8f-x1b2c", "0"), "values": "0+400x20"}], "15m"),
-        # The licence check: platform-backend's crash loop, not another component's.
-        fires("licence-check-failing", [{"series": 'kube_pod_container_status_waiting_reason{namespace="unit",pod="ls-platform-backend-7c9-x1",container="platform-backend",reason="CrashLoopBackOff"}', "values": "1x10"}], "6m"),
-        quiet("licence-check-failing", [{"series": 'kube_pod_container_status_waiting_reason{namespace="unit",pod="ls-ingest-queue-7c9-x1",container="ingest-queue",reason="CrashLoopBackOff"}', "values": "1x10"}], "6m"),
         # A crash loop is a failure; a container still being created is not.
         fires("pods-not-starting", [{"series": waiting % "CrashLoopBackOff", "values": "1x10"}], "5m"),
         quiet("pods-not-starting", [{"series": waiting % "ContainerCreating", "values": "1x10"}], "5m"),

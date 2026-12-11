@@ -359,7 +359,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".+-smithdb-[a-z-]+-[a-z0-9]+-[a-z0-9]{5}\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\"${namespace:regex}\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\"${namespace:regex}\"})",
+          "expr": "count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".+-smithdb(-[a-z-]+)?-[a-z0-9]+-[a-z0-9]{5}\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\"${namespace:regex}\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\"${namespace:regex}\"})",
           "legendFormat": "{{namespace}}",
           "instant": false,
           "range": true,
@@ -4274,93 +4274,6 @@
     },
     {
       "type": "stat",
-      "title": "LangSmith cannot start: platform-backend exits on its licence check",
-      "description": "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable beacon needs the proxy, the firewall, or TLS inspection fixed.\n\nLevels: alert at or above 1 for 5m (urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-egress\" target=\"_blank\" rel=\"noopener noreferrer\">What LangSmith sends out</a>",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "links": [
-        {
-          "title": "What to do",
-          "url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing",
-          "targetBlank": true
-        }
-      ],
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)",
-          "legendFormat": "{{namespace}}",
-          "instant": false,
-          "range": true,
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "noValue": "0",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "#161F34",
-                "value": null
-              },
-              {
-                "color": "#8C3D3D",
-                "value": 1
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "null+nan",
-                "result": {
-                  "color": "#161F34",
-                  "index": 0
-                }
-              }
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background_solid",
-        "graphMode": "area",
-        "textMode": "auto",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "wideLayout": true
-      },
-      "id": 55,
-      "gridPos": {
-        "x": 0,
-        "y": 87,
-        "w": 6,
-        "h": 4
-      }
-    },
-    {
-      "type": "stat",
       "title": "Usage reports to LangChain that failed, last hour",
       "description": "The cluster cannot reach beacon.langchain.com. The licence check takes the same route, and when it fails platform-backend and ingest-queue exit. Check the proxy, the firewall, and TLS inspection, which broke the licence check at two customers whose proxy re-signed beacon's certificate.\n\nLevels: early level at or above 1. Needs: LangSmith service metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#usage-reports-failing\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-egress\" target=\"_blank\" rel=\"noopener noreferrer\">What LangSmith sends out</a>",
       "datasource": {
@@ -4438,9 +4351,9 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 56,
+      "id": 55,
       "gridPos": {
-        "x": 6,
+        "x": 0,
         "y": 87,
         "w": 6,
         "h": 4
@@ -4525,9 +4438,9 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 57,
+      "id": 56,
       "gridPos": {
-        "x": 12,
+        "x": 6,
         "y": 87,
         "w": 6,
         "h": 4
@@ -4612,9 +4525,9 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 58,
+      "id": 57,
       "gridPos": {
-        "x": 18,
+        "x": 12,
         "y": 87,
         "w": 6,
         "h": 4
@@ -4703,10 +4616,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 59,
+      "id": 58,
       "gridPos": {
-        "x": 0,
-        "y": 91,
+        "x": 18,
+        "y": 87,
         "w": 6,
         "h": 4
       }
@@ -4716,10 +4629,10 @@
       "title": "Overview: Health: resources",
       "collapsed": false,
       "panels": [],
-      "id": 60,
+      "id": 59,
       "gridPos": {
         "x": 0,
-        "y": 95,
+        "y": 91,
         "w": 24,
         "h": 1
       }
@@ -4803,10 +4716,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 61,
+      "id": 60,
       "gridPos": {
         "x": 0,
-        "y": 96,
+        "y": 92,
         "w": 6,
         "h": 4
       }
@@ -4890,10 +4803,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 62,
+      "id": 61,
       "gridPos": {
         "x": 6,
-        "y": 96,
+        "y": 92,
         "w": 6,
         "h": 4
       }
@@ -4981,10 +4894,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 63,
+      "id": 62,
       "gridPos": {
         "x": 12,
-        "y": 96,
+        "y": 92,
         "w": 6,
         "h": 4
       }
@@ -5068,10 +4981,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 64,
+      "id": 63,
       "gridPos": {
         "x": 18,
-        "y": 96,
+        "y": 92,
         "w": 6,
         "h": 4
       }
@@ -5159,10 +5072,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 65,
+      "id": 64,
       "gridPos": {
         "x": 0,
-        "y": 100,
+        "y": 96,
         "w": 6,
         "h": 4
       }
@@ -5246,10 +5159,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 66,
+      "id": 65,
       "gridPos": {
         "x": 6,
-        "y": 100,
+        "y": 96,
         "w": 6,
         "h": 4
       }
@@ -5257,7 +5170,7 @@
     {
       "type": "stat",
       "title": "Containers that cannot start",
-      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-not-starting\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
+      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs (kubectl logs --previous) name the cause. platform-backend in a crash loop stops everything behind it; it, Insights and Chat exit on start when the licence check fails: an expired key (HTTP 403 from beacon) needs a new one in the config Secret, an unreachable beacon needs the proxy, the firewall or TLS inspection fixed.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-not-starting\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -5333,10 +5246,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 67,
+      "id": 66,
       "gridPos": {
         "x": 12,
-        "y": 100,
+        "y": 96,
         "w": 6,
         "h": 4
       }
@@ -5420,10 +5333,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 68,
+      "id": 67,
       "gridPos": {
         "x": 18,
-        "y": 100,
+        "y": 96,
         "w": 6,
         "h": 4
       }
@@ -5507,10 +5420,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 69,
+      "id": 68,
       "gridPos": {
         "x": 0,
-        "y": 104,
+        "y": 100,
         "w": 6,
         "h": 4
       }
@@ -5594,10 +5507,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 70,
+      "id": 69,
       "gridPos": {
         "x": 6,
-        "y": 104,
+        "y": 100,
         "w": 6,
         "h": 4
       }
@@ -5681,10 +5594,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 71,
+      "id": 70,
       "gridPos": {
         "x": 12,
-        "y": 104,
+        "y": 100,
         "w": 6,
         "h": 4
       }
@@ -5768,10 +5681,10 @@
         "orientation": "auto",
         "wideLayout": true
       },
-      "id": 72,
+      "id": 71,
       "gridPos": {
         "x": 18,
-        "y": 104,
+        "y": 100,
         "w": 6,
         "h": 4
       }
@@ -5781,10 +5694,10 @@
       "title": "Write path",
       "collapsed": false,
       "panels": [],
-      "id": 73,
+      "id": 72,
       "gridPos": {
         "x": 0,
-        "y": 108,
+        "y": 104,
         "w": 24,
         "h": 1
       }
@@ -5796,10 +5709,10 @@
         "mode": "markdown",
         "content": "Traces from the SDK to storage: the API writes them to Redis, ingest-queue moves them to SmithDB, and SmithDB flushes them to the object store. A backlog in one section points to the slow step.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 74,
+      "id": 73,
       "gridPos": {
         "x": 0,
-        "y": 109,
+        "y": 105,
         "w": 24,
         "h": 4
       }
@@ -5809,10 +5722,10 @@
       "title": "Write path: Data loss",
       "collapsed": false,
       "panels": [],
-      "id": 75,
+      "id": 74,
       "gridPos": {
         "x": 0,
-        "y": 113,
+        "y": 109,
         "w": 24,
         "h": 1
       }
@@ -5898,10 +5811,10 @@
           "sort": "desc"
         }
       },
-      "id": 76,
+      "id": 75,
       "gridPos": {
         "x": 0,
-        "y": 114,
+        "y": 110,
         "w": 8,
         "h": 9
       }
@@ -5987,10 +5900,10 @@
           "sort": "desc"
         }
       },
-      "id": 77,
+      "id": 76,
       "gridPos": {
         "x": 8,
-        "y": 114,
+        "y": 110,
         "w": 8,
         "h": 9
       }
@@ -6076,10 +5989,10 @@
           "sort": "desc"
         }
       },
-      "id": 78,
+      "id": 77,
       "gridPos": {
         "x": 16,
-        "y": 114,
+        "y": 110,
         "w": 8,
         "h": 9
       }
@@ -6089,10 +6002,10 @@
       "title": "Write path: API and Redis",
       "collapsed": false,
       "panels": [],
-      "id": 79,
+      "id": 78,
       "gridPos": {
         "x": 0,
-        "y": 123,
+        "y": 119,
         "w": 24,
         "h": 1
       }
@@ -6182,10 +6095,10 @@
           "sort": "desc"
         }
       },
-      "id": 80,
+      "id": 79,
       "gridPos": {
         "x": 0,
-        "y": 124,
+        "y": 120,
         "w": 8,
         "h": 9
       }
@@ -6270,10 +6183,10 @@
           "sort": "desc"
         }
       },
-      "id": 81,
+      "id": 80,
       "gridPos": {
         "x": 8,
-        "y": 124,
+        "y": 120,
         "w": 8,
         "h": 9
       }
@@ -6362,10 +6275,10 @@
           "sort": "desc"
         }
       },
-      "id": 82,
+      "id": 81,
       "gridPos": {
         "x": 16,
-        "y": 124,
+        "y": 120,
         "w": 8,
         "h": 9
       }
@@ -6454,10 +6367,10 @@
           "sort": "desc"
         }
       },
-      "id": 83,
+      "id": 82,
       "gridPos": {
         "x": 0,
-        "y": 133,
+        "y": 129,
         "w": 8,
         "h": 9
       }
@@ -6542,10 +6455,10 @@
           "sort": "desc"
         }
       },
-      "id": 84,
+      "id": 83,
       "gridPos": {
         "x": 8,
-        "y": 133,
+        "y": 129,
         "w": 8,
         "h": 9
       }
@@ -6626,10 +6539,10 @@
           "sort": "desc"
         }
       },
-      "id": 85,
+      "id": 84,
       "gridPos": {
         "x": 16,
-        "y": 133,
+        "y": 129,
         "w": 8,
         "h": 9
       }
@@ -6702,10 +6615,10 @@
           "sort": "desc"
         }
       },
-      "id": 86,
+      "id": 85,
       "gridPos": {
         "x": 0,
-        "y": 142,
+        "y": 138,
         "w": 8,
         "h": 9
       }
@@ -6821,10 +6734,10 @@
           "sort": "desc"
         }
       },
-      "id": 87,
+      "id": 86,
       "gridPos": {
         "x": 8,
-        "y": 142,
+        "y": 138,
         "w": 8,
         "h": 9
       }
@@ -6898,10 +6811,10 @@
           "sort": "desc"
         }
       },
-      "id": 88,
+      "id": 87,
       "gridPos": {
         "x": 16,
-        "y": 142,
+        "y": 138,
         "w": 8,
         "h": 9
       }
@@ -6974,10 +6887,10 @@
           "sort": "desc"
         }
       },
-      "id": 89,
+      "id": 88,
       "gridPos": {
         "x": 0,
-        "y": 151,
+        "y": 147,
         "w": 8,
         "h": 9
       }
@@ -6987,10 +6900,10 @@
       "title": "Write path: Ingest queues",
       "collapsed": false,
       "panels": [],
-      "id": 90,
+      "id": 89,
       "gridPos": {
         "x": 0,
-        "y": 160,
+        "y": 156,
         "w": 24,
         "h": 1
       }
@@ -7079,10 +6992,10 @@
           "sort": "desc"
         }
       },
-      "id": 91,
+      "id": 90,
       "gridPos": {
         "x": 0,
-        "y": 161,
+        "y": 157,
         "w": 8,
         "h": 9
       }
@@ -7171,10 +7084,10 @@
           "sort": "desc"
         }
       },
-      "id": 92,
+      "id": 91,
       "gridPos": {
         "x": 8,
-        "y": 161,
+        "y": 157,
         "w": 8,
         "h": 9
       }
@@ -7264,10 +7177,10 @@
           "sort": "desc"
         }
       },
-      "id": 93,
+      "id": 92,
       "gridPos": {
         "x": 16,
-        "y": 161,
+        "y": 157,
         "w": 8,
         "h": 9
       }
@@ -7409,10 +7322,10 @@
           "sort": "desc"
         }
       },
-      "id": 94,
+      "id": 93,
       "gridPos": {
         "x": 0,
-        "y": 170,
+        "y": 166,
         "w": 8,
         "h": 9
       }
@@ -7528,10 +7441,10 @@
           "sort": "desc"
         }
       },
-      "id": 95,
+      "id": 94,
       "gridPos": {
         "x": 8,
-        "y": 170,
+        "y": 166,
         "w": 8,
         "h": 9
       }
@@ -7647,10 +7560,10 @@
           "sort": "desc"
         }
       },
-      "id": 96,
+      "id": 95,
       "gridPos": {
         "x": 16,
-        "y": 170,
+        "y": 166,
         "w": 8,
         "h": 9
       }
@@ -7723,10 +7636,10 @@
           "sort": "desc"
         }
       },
-      "id": 97,
+      "id": 96,
       "gridPos": {
         "x": 0,
-        "y": 179,
+        "y": 175,
         "w": 8,
         "h": 9
       }
@@ -7810,10 +7723,10 @@
           "sort": "desc"
         }
       },
-      "id": 98,
+      "id": 97,
       "gridPos": {
         "x": 8,
-        "y": 179,
+        "y": 175,
         "w": 8,
         "h": 9
       }
@@ -7886,10 +7799,10 @@
           "sort": "desc"
         }
       },
-      "id": 99,
+      "id": 98,
       "gridPos": {
         "x": 16,
-        "y": 179,
+        "y": 175,
         "w": 8,
         "h": 9
       }
@@ -7962,10 +7875,10 @@
           "sort": "desc"
         }
       },
-      "id": 100,
+      "id": 99,
       "gridPos": {
         "x": 0,
-        "y": 188,
+        "y": 184,
         "w": 8,
         "h": 9
       }
@@ -8038,10 +7951,10 @@
           "sort": "desc"
         }
       },
-      "id": 101,
+      "id": 100,
       "gridPos": {
         "x": 8,
-        "y": 188,
+        "y": 184,
         "w": 8,
         "h": 9
       }
@@ -8051,10 +7964,10 @@
       "title": "Write path: SmithDB ingestion",
       "collapsed": false,
       "panels": [],
-      "id": 102,
+      "id": 101,
       "gridPos": {
         "x": 0,
-        "y": 197,
+        "y": 193,
         "w": 24,
         "h": 1
       }
@@ -8144,10 +8057,10 @@
           "sort": "desc"
         }
       },
-      "id": 103,
+      "id": 102,
       "gridPos": {
         "x": 0,
-        "y": 198,
+        "y": 194,
         "w": 8,
         "h": 9
       }
@@ -8236,10 +8149,10 @@
           "sort": "desc"
         }
       },
-      "id": 104,
+      "id": 103,
       "gridPos": {
         "x": 8,
-        "y": 198,
+        "y": 194,
         "w": 8,
         "h": 9
       }
@@ -8319,10 +8232,10 @@
           "sort": "desc"
         }
       },
-      "id": 105,
+      "id": 104,
       "gridPos": {
         "x": 16,
-        "y": 198,
+        "y": 194,
         "w": 8,
         "h": 9
       }
@@ -8411,10 +8324,10 @@
           "sort": "desc"
         }
       },
-      "id": 106,
+      "id": 105,
       "gridPos": {
         "x": 0,
-        "y": 207,
+        "y": 203,
         "w": 8,
         "h": 9
       }
@@ -8530,10 +8443,10 @@
           "sort": "desc"
         }
       },
-      "id": 107,
+      "id": 106,
       "gridPos": {
         "x": 8,
-        "y": 207,
+        "y": 203,
         "w": 8,
         "h": 9
       }
@@ -8606,10 +8519,10 @@
           "sort": "desc"
         }
       },
-      "id": 108,
+      "id": 107,
       "gridPos": {
         "x": 16,
-        "y": 207,
+        "y": 203,
         "w": 8,
         "h": 9
       }
@@ -8682,10 +8595,10 @@
           "sort": "desc"
         }
       },
-      "id": 109,
+      "id": 108,
       "gridPos": {
         "x": 0,
-        "y": 216,
+        "y": 212,
         "w": 8,
         "h": 9
       }
@@ -8758,10 +8671,10 @@
           "sort": "desc"
         }
       },
-      "id": 110,
+      "id": 109,
       "gridPos": {
         "x": 8,
-        "y": 216,
+        "y": 212,
         "w": 8,
         "h": 9
       }
@@ -8834,10 +8747,10 @@
           "sort": "desc"
         }
       },
-      "id": 111,
+      "id": 110,
       "gridPos": {
         "x": 16,
-        "y": 216,
+        "y": 212,
         "w": 8,
         "h": 9
       }
@@ -8847,10 +8760,10 @@
       "title": "Read path",
       "collapsed": false,
       "panels": [],
-      "id": 112,
+      "id": 111,
       "gridPos": {
         "x": 0,
-        "y": 225,
+        "y": 221,
         "w": 24,
         "h": 1
       }
@@ -8862,10 +8775,10 @@
         "mode": "markdown",
         "content": "What users wait for: each service's errors and latency, then SmithDB's query pools, their admission queues and the partitions each query scans.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-querying-read-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the read path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#compaction-falls-behind-and-queries-get-slow\" target=\"_blank\" rel=\"noopener noreferrer\">Queries get slow</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 113,
+      "id": 112,
       "gridPos": {
         "x": 0,
-        "y": 226,
+        "y": 222,
         "w": 24,
         "h": 4
       }
@@ -8875,10 +8788,10 @@
       "title": "Read path: API",
       "collapsed": false,
       "panels": [],
-      "id": 114,
+      "id": 113,
       "gridPos": {
         "x": 0,
-        "y": 230,
+        "y": 226,
         "w": 24,
         "h": 1
       }
@@ -8968,10 +8881,10 @@
           "sort": "desc"
         }
       },
-      "id": 115,
+      "id": 114,
       "gridPos": {
         "x": 0,
-        "y": 231,
+        "y": 227,
         "w": 8,
         "h": 9
       }
@@ -9045,10 +8958,10 @@
           "sort": "desc"
         }
       },
-      "id": 116,
+      "id": 115,
       "gridPos": {
         "x": 8,
-        "y": 231,
+        "y": 227,
         "w": 8,
         "h": 9
       }
@@ -9121,10 +9034,10 @@
           "sort": "desc"
         }
       },
-      "id": 117,
+      "id": 116,
       "gridPos": {
         "x": 16,
-        "y": 231,
+        "y": 227,
         "w": 8,
         "h": 9
       }
@@ -9134,10 +9047,10 @@
       "title": "Read path: Queries",
       "collapsed": false,
       "panels": [],
-      "id": 118,
+      "id": 117,
       "gridPos": {
         "x": 0,
-        "y": 240,
+        "y": 236,
         "w": 24,
         "h": 1
       }
@@ -9227,10 +9140,10 @@
           "sort": "desc"
         }
       },
-      "id": 119,
+      "id": 118,
       "gridPos": {
         "x": 0,
-        "y": 241,
+        "y": 237,
         "w": 8,
         "h": 9
       }
@@ -9319,10 +9232,10 @@
           "sort": "desc"
         }
       },
-      "id": 120,
+      "id": 119,
       "gridPos": {
         "x": 8,
-        "y": 241,
+        "y": 237,
         "w": 8,
         "h": 9
       }
@@ -9412,10 +9325,10 @@
           "sort": "desc"
         }
       },
-      "id": 121,
+      "id": 120,
       "gridPos": {
         "x": 16,
-        "y": 241,
+        "y": 237,
         "w": 8,
         "h": 9
       }
@@ -9501,10 +9414,10 @@
           "sort": "desc"
         }
       },
-      "id": 122,
+      "id": 121,
       "gridPos": {
         "x": 0,
-        "y": 250,
+        "y": 246,
         "w": 8,
         "h": 9
       }
@@ -9577,10 +9490,10 @@
           "sort": "desc"
         }
       },
-      "id": 123,
+      "id": 122,
       "gridPos": {
         "x": 8,
-        "y": 250,
+        "y": 246,
         "w": 8,
         "h": 9
       }
@@ -9653,10 +9566,10 @@
           "sort": "desc"
         }
       },
-      "id": 124,
+      "id": 123,
       "gridPos": {
         "x": 16,
-        "y": 250,
+        "y": 246,
         "w": 8,
         "h": 9
       }
@@ -9729,10 +9642,10 @@
           "sort": "desc"
         }
       },
-      "id": 125,
+      "id": 124,
       "gridPos": {
         "x": 0,
-        "y": 259,
+        "y": 255,
         "w": 8,
         "h": 9
       }
@@ -9805,10 +9718,10 @@
           "sort": "desc"
         }
       },
-      "id": 126,
+      "id": 125,
       "gridPos": {
         "x": 8,
-        "y": 259,
+        "y": 255,
         "w": 8,
         "h": 9
       }
@@ -9881,10 +9794,10 @@
           "sort": "desc"
         }
       },
-      "id": 127,
+      "id": 126,
       "gridPos": {
         "x": 16,
-        "y": 259,
+        "y": 255,
         "w": 8,
         "h": 9
       }
@@ -9894,10 +9807,10 @@
       "title": "Compaction",
       "collapsed": false,
       "panels": [],
-      "id": 128,
+      "id": 127,
       "gridPos": {
         "x": 0,
-        "y": 268,
+        "y": 264,
         "w": 24,
         "h": 1
       }
@@ -9909,10 +9822,10 @@
         "mode": "markdown",
         "content": "SmithDB merging small segments into larger ones. When compaction falls behind, every read scans more segments.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#compaction-falls-behind-and-queries-get-slow\" target=\"_blank\" rel=\"noopener noreferrer\">Compaction falls behind</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-architecture\" target=\"_blank\" rel=\"noopener noreferrer\">SmithDB's architecture</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 129,
+      "id": 128,
       "gridPos": {
         "x": 0,
-        "y": 269,
+        "y": 265,
         "w": 24,
         "h": 4
       }
@@ -9922,10 +9835,10 @@
       "title": "Compaction: Queue",
       "collapsed": false,
       "panels": [],
-      "id": 130,
+      "id": 129,
       "gridPos": {
         "x": 0,
-        "y": 273,
+        "y": 269,
         "w": 24,
         "h": 1
       }
@@ -10010,10 +9923,10 @@
           "sort": "desc"
         }
       },
-      "id": 131,
+      "id": 130,
       "gridPos": {
         "x": 0,
-        "y": 274,
+        "y": 270,
         "w": 8,
         "h": 9
       }
@@ -10102,10 +10015,10 @@
           "sort": "desc"
         }
       },
-      "id": 132,
+      "id": 131,
       "gridPos": {
         "x": 8,
-        "y": 274,
+        "y": 270,
         "w": 8,
         "h": 9
       }
@@ -10191,10 +10104,10 @@
           "sort": "desc"
         }
       },
-      "id": 133,
+      "id": 132,
       "gridPos": {
         "x": 16,
-        "y": 274,
+        "y": 270,
         "w": 8,
         "h": 9
       }
@@ -10267,10 +10180,10 @@
           "sort": "desc"
         }
       },
-      "id": 134,
+      "id": 133,
       "gridPos": {
         "x": 0,
-        "y": 283,
+        "y": 279,
         "w": 8,
         "h": 9
       }
@@ -10386,10 +10299,10 @@
           "sort": "desc"
         }
       },
-      "id": 135,
+      "id": 134,
       "gridPos": {
         "x": 8,
-        "y": 283,
+        "y": 279,
         "w": 8,
         "h": 9
       }
@@ -10399,10 +10312,10 @@
       "title": "Compaction: Workers",
       "collapsed": false,
       "panels": [],
-      "id": 136,
+      "id": 135,
       "gridPos": {
         "x": 0,
-        "y": 292,
+        "y": 288,
         "w": 24,
         "h": 1
       }
@@ -10492,10 +10405,10 @@
           "sort": "desc"
         }
       },
-      "id": 137,
+      "id": 136,
       "gridPos": {
         "x": 0,
-        "y": 293,
+        "y": 289,
         "w": 8,
         "h": 9
       }
@@ -10584,10 +10497,10 @@
           "sort": "desc"
         }
       },
-      "id": 138,
+      "id": 137,
       "gridPos": {
         "x": 8,
-        "y": 293,
+        "y": 289,
         "w": 8,
         "h": 9
       }
@@ -10673,10 +10586,10 @@
           "sort": "desc"
         }
       },
-      "id": 139,
+      "id": 138,
       "gridPos": {
         "x": 16,
-        "y": 293,
+        "y": 289,
         "w": 8,
         "h": 9
       }
@@ -10749,10 +10662,10 @@
           "sort": "desc"
         }
       },
-      "id": 140,
+      "id": 139,
       "gridPos": {
         "x": 0,
-        "y": 302,
+        "y": 298,
         "w": 8,
         "h": 9
       }
@@ -10868,10 +10781,10 @@
           "sort": "desc"
         }
       },
-      "id": 141,
+      "id": 140,
       "gridPos": {
         "x": 8,
-        "y": 302,
+        "y": 298,
         "w": 8,
         "h": 9
       }
@@ -10944,10 +10857,10 @@
           "sort": "desc"
         }
       },
-      "id": 142,
+      "id": 141,
       "gridPos": {
         "x": 16,
-        "y": 302,
+        "y": 298,
         "w": 8,
         "h": 9
       }
@@ -11020,10 +10933,10 @@
           "sort": "desc"
         }
       },
-      "id": 143,
+      "id": 142,
       "gridPos": {
         "x": 0,
-        "y": 311,
+        "y": 307,
         "w": 8,
         "h": 9
       }
@@ -11033,10 +10946,10 @@
       "title": "Stores",
       "collapsed": false,
       "panels": [],
-      "id": 144,
+      "id": 143,
       "gridPos": {
         "x": 0,
-        "y": 320,
+        "y": 316,
         "w": 24,
         "h": 1
       }
@@ -11048,10 +10961,10 @@
         "mode": "markdown",
         "content": "Where SmithDB and LangSmith keep state: the metastore, the object store, ClickHouse where it still runs, and the volumes of in-cluster stores. Managed databases report through their cloud's metrics.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-infrastructure\" target=\"_blank\" rel=\"noopener noreferrer\">SmithDB's infrastructure</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 145,
+      "id": 144,
       "gridPos": {
         "x": 0,
-        "y": 321,
+        "y": 317,
         "w": 24,
         "h": 4
       }
@@ -11061,10 +10974,10 @@
       "title": "Stores: ClickHouse",
       "collapsed": false,
       "panels": [],
-      "id": 146,
+      "id": 145,
       "gridPos": {
         "x": 0,
-        "y": 325,
+        "y": 321,
         "w": 24,
         "h": 1
       }
@@ -11153,10 +11066,10 @@
           "sort": "desc"
         }
       },
-      "id": 147,
+      "id": 146,
       "gridPos": {
         "x": 0,
-        "y": 326,
+        "y": 322,
         "w": 8,
         "h": 9
       }
@@ -11166,10 +11079,10 @@
       "title": "Stores: Metastore",
       "collapsed": false,
       "panels": [],
-      "id": 148,
+      "id": 147,
       "gridPos": {
         "x": 0,
-        "y": 335,
+        "y": 331,
         "w": 24,
         "h": 1
       }
@@ -11258,10 +11171,10 @@
           "sort": "desc"
         }
       },
-      "id": 149,
+      "id": 148,
       "gridPos": {
         "x": 0,
-        "y": 336,
+        "y": 332,
         "w": 8,
         "h": 9
       }
@@ -11350,10 +11263,10 @@
           "sort": "desc"
         }
       },
-      "id": 150,
+      "id": 149,
       "gridPos": {
         "x": 8,
-        "y": 336,
+        "y": 332,
         "w": 8,
         "h": 9
       }
@@ -11469,10 +11382,10 @@
           "sort": "desc"
         }
       },
-      "id": 151,
+      "id": 150,
       "gridPos": {
         "x": 16,
-        "y": 336,
+        "y": 332,
         "w": 8,
         "h": 9
       }
@@ -11588,10 +11501,10 @@
           "sort": "desc"
         }
       },
-      "id": 152,
+      "id": 151,
       "gridPos": {
         "x": 0,
-        "y": 345,
+        "y": 341,
         "w": 8,
         "h": 9
       }
@@ -11601,10 +11514,10 @@
       "title": "Stores: Volumes",
       "collapsed": false,
       "panels": [],
-      "id": 153,
+      "id": 152,
       "gridPos": {
         "x": 0,
-        "y": 354,
+        "y": 350,
         "w": 24,
         "h": 1
       }
@@ -11693,10 +11606,10 @@
           "sort": "desc"
         }
       },
-      "id": 154,
+      "id": 153,
       "gridPos": {
         "x": 0,
-        "y": 355,
+        "y": 351,
         "w": 8,
         "h": 9
       }
@@ -11769,10 +11682,10 @@
           "sort": "desc"
         }
       },
-      "id": 155,
+      "id": 154,
       "gridPos": {
         "x": 8,
-        "y": 355,
+        "y": 351,
         "w": 8,
         "h": 9
       }
@@ -11782,10 +11695,10 @@
       "title": "Stores: Object store",
       "collapsed": false,
       "panels": [],
-      "id": 156,
+      "id": 155,
       "gridPos": {
         "x": 0,
-        "y": 364,
+        "y": 360,
         "w": 24,
         "h": 1
       }
@@ -11875,10 +11788,10 @@
           "sort": "desc"
         }
       },
-      "id": 157,
+      "id": 156,
       "gridPos": {
         "x": 0,
-        "y": 365,
+        "y": 361,
         "w": 8,
         "h": 9
       }
@@ -11951,10 +11864,10 @@
           "sort": "desc"
         }
       },
-      "id": 158,
+      "id": 157,
       "gridPos": {
         "x": 8,
-        "y": 365,
+        "y": 361,
         "w": 8,
         "h": 9
       }
@@ -12027,10 +11940,10 @@
           "sort": "desc"
         }
       },
-      "id": 159,
+      "id": 158,
       "gridPos": {
         "x": 16,
-        "y": 365,
+        "y": 361,
         "w": 8,
         "h": 9
       }
@@ -12040,10 +11953,10 @@
       "title": "Agents",
       "collapsed": false,
       "panels": [],
-      "id": 160,
+      "id": 159,
       "gridPos": {
         "x": 0,
-        "y": 374,
+        "y": 370,
         "w": 24,
         "h": 1
       }
@@ -12055,10 +11968,10 @@
         "mode": "markdown",
         "content": "Chat, Insights and Engine, and Fleet. Each runs an Agent Server: an api-server for requests and a queue whose workers run them. Shown only where the release runs one of them.\n\n<a href=\"https://docs.langchain.com/langsmith/self-hosted-agent-server-metrics\" target=\"_blank\" rel=\"noopener noreferrer\">Agent Server metrics</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-insights-chat\" target=\"_blank\" rel=\"noopener noreferrer\">Insights and Chat on self-hosted</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/enable-self-hosted-fleet\" target=\"_blank\" rel=\"noopener noreferrer\">Fleet on self-hosted</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 161,
+      "id": 160,
       "gridPos": {
         "x": 0,
-        "y": 375,
+        "y": 371,
         "w": 24,
         "h": 4
       }
@@ -12068,10 +11981,10 @@
       "title": "Agents: Runs",
       "collapsed": false,
       "panels": [],
-      "id": 162,
+      "id": 161,
       "gridPos": {
         "x": 0,
-        "y": 379,
+        "y": 375,
         "w": 24,
         "h": 1
       }
@@ -12161,10 +12074,10 @@
           "sort": "desc"
         }
       },
-      "id": 163,
+      "id": 162,
       "gridPos": {
         "x": 0,
-        "y": 380,
+        "y": 376,
         "w": 8,
         "h": 9
       }
@@ -12249,10 +12162,10 @@
           "sort": "desc"
         }
       },
-      "id": 164,
+      "id": 163,
       "gridPos": {
         "x": 8,
-        "y": 380,
+        "y": 376,
         "w": 8,
         "h": 9
       }
@@ -12336,10 +12249,10 @@
           "sort": "desc"
         }
       },
-      "id": 165,
+      "id": 164,
       "gridPos": {
         "x": 16,
-        "y": 380,
+        "y": 376,
         "w": 8,
         "h": 9
       }
@@ -12423,10 +12336,10 @@
           "sort": "desc"
         }
       },
-      "id": 166,
+      "id": 165,
       "gridPos": {
         "x": 0,
-        "y": 389,
+        "y": 385,
         "w": 8,
         "h": 9
       }
@@ -12499,10 +12412,10 @@
           "sort": "desc"
         }
       },
-      "id": 167,
+      "id": 166,
       "gridPos": {
         "x": 8,
-        "y": 389,
+        "y": 385,
         "w": 8,
         "h": 9
       }
@@ -12512,10 +12425,10 @@
       "title": "Agents: API",
       "collapsed": false,
       "panels": [],
-      "id": 168,
+      "id": 167,
       "gridPos": {
         "x": 0,
-        "y": 398,
+        "y": 394,
         "w": 24,
         "h": 1
       }
@@ -12605,10 +12518,10 @@
           "sort": "desc"
         }
       },
-      "id": 169,
+      "id": 168,
       "gridPos": {
         "x": 0,
-        "y": 399,
+        "y": 395,
         "w": 8,
         "h": 9
       }
@@ -12694,10 +12607,10 @@
           "sort": "desc"
         }
       },
-      "id": 170,
+      "id": 169,
       "gridPos": {
         "x": 8,
-        "y": 399,
+        "y": 395,
         "w": 8,
         "h": 9
       }
@@ -12770,10 +12683,10 @@
           "sort": "desc"
         }
       },
-      "id": 171,
+      "id": 170,
       "gridPos": {
         "x": 16,
-        "y": 399,
+        "y": 395,
         "w": 8,
         "h": 9
       }
@@ -12857,10 +12770,10 @@
           "sort": "desc"
         }
       },
-      "id": 172,
+      "id": 171,
       "gridPos": {
         "x": 0,
-        "y": 408,
+        "y": 404,
         "w": 8,
         "h": 9
       }
@@ -12870,10 +12783,10 @@
       "title": "Egress",
       "collapsed": false,
       "panels": [],
-      "id": 173,
+      "id": 172,
       "gridPos": {
         "x": 0,
-        "y": 417,
+        "y": 413,
         "w": 24,
         "h": 1
       }
@@ -12885,10 +12798,10 @@
         "mode": "markdown",
         "content": "Calls LangSmith makes outside the cluster: LangChain's beacon for the licence and usage reports, and the MCP and OpenAPI servers that agents call through the tool gateway.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-egress\" target=\"_blank\" rel=\"noopener noreferrer\">What LangSmith sends out</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 174,
+      "id": 173,
       "gridPos": {
         "x": 0,
-        "y": 418,
+        "y": 414,
         "w": 24,
         "h": 4
       }
@@ -12898,101 +12811,12 @@
       "title": "Egress: LangChain",
       "collapsed": false,
       "panels": [],
-      "id": 175,
+      "id": 174,
       "gridPos": {
         "x": 0,
-        "y": 422,
+        "y": 418,
         "w": 24,
         "h": 1
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "LangSmith cannot start: platform-backend exits on its licence check",
-      "description": "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable beacon needs the proxy, the firewall, or TLS inspection fixed.\n\nLevels: alert at or above 1 for 5m (urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-egress\" target=\"_blank\" rel=\"noopener noreferrer\">What LangSmith sends out</a>",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "links": [
-        {
-          "title": "What to do",
-          "url": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing",
-          "targetBlank": true
-        }
-      ],
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\"${namespace:regex}\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)",
-          "legendFormat": "{{namespace}}",
-          "instant": false,
-          "range": true,
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "0",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#7FC8FF"
-          },
-          "custom": {
-            "axisSoftMax": 1.2,
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "stacking": {
-              "mode": "none"
-            },
-            "showPoints": "never",
-            "spanNulls": false,
-            "thresholdsStyle": {
-              "mode": "dashed+area"
-            }
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "#DB8C8C",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 176,
-      "gridPos": {
-        "x": 0,
-        "y": 423,
-        "w": 8,
-        "h": 9
       }
     },
     {
@@ -13076,10 +12900,10 @@
           "sort": "desc"
         }
       },
-      "id": 177,
+      "id": 175,
       "gridPos": {
-        "x": 8,
-        "y": 423,
+        "x": 0,
+        "y": 419,
         "w": 8,
         "h": 9
       }
@@ -13165,10 +12989,10 @@
           "sort": "desc"
         }
       },
-      "id": 178,
+      "id": 176,
       "gridPos": {
-        "x": 16,
-        "y": 423,
+        "x": 8,
+        "y": 419,
         "w": 8,
         "h": 9
       }
@@ -13337,10 +13161,10 @@
           "sort": "desc"
         }
       },
-      "id": 179,
+      "id": 177,
       "gridPos": {
-        "x": 0,
-        "y": 432,
+        "x": 16,
+        "y": 419,
         "w": 8,
         "h": 9
       }
@@ -13482,10 +13306,10 @@
           "sort": "desc"
         }
       },
-      "id": 180,
+      "id": 178,
       "gridPos": {
-        "x": 8,
-        "y": 432,
+        "x": 0,
+        "y": 428,
         "w": 8,
         "h": 9
       }
@@ -13495,10 +13319,10 @@
       "title": "Egress: Tools",
       "collapsed": false,
       "panels": [],
-      "id": 181,
+      "id": 179,
       "gridPos": {
         "x": 0,
-        "y": 441,
+        "y": 437,
         "w": 24,
         "h": 1
       }
@@ -13584,10 +13408,10 @@
           "sort": "desc"
         }
       },
-      "id": 182,
+      "id": 180,
       "gridPos": {
         "x": 0,
-        "y": 442,
+        "y": 438,
         "w": 8,
         "h": 9
       }
@@ -13660,10 +13484,10 @@
           "sort": "desc"
         }
       },
-      "id": 183,
+      "id": 181,
       "gridPos": {
         "x": 8,
-        "y": 442,
+        "y": 438,
         "w": 8,
         "h": 9
       }
@@ -13736,10 +13560,10 @@
           "sort": "desc"
         }
       },
-      "id": 184,
+      "id": 182,
       "gridPos": {
         "x": 16,
-        "y": 442,
+        "y": 438,
         "w": 8,
         "h": 9
       }
@@ -13749,10 +13573,10 @@
       "title": "Egress: Certificates",
       "collapsed": false,
       "panels": [],
-      "id": 185,
+      "id": 183,
       "gridPos": {
         "x": 0,
-        "y": 451,
+        "y": 447,
         "w": 24,
         "h": 1
       }
@@ -13841,10 +13665,10 @@
           "sort": "desc"
         }
       },
-      "id": 186,
+      "id": 184,
       "gridPos": {
         "x": 0,
-        "y": 452,
+        "y": 448,
         "w": 8,
         "h": 9
       }
@@ -13854,10 +13678,10 @@
       "title": "Resources",
       "collapsed": false,
       "panels": [],
-      "id": 187,
+      "id": 185,
       "gridPos": {
         "x": 0,
-        "y": 461,
+        "y": 457,
         "w": 24,
         "h": 1
       }
@@ -13869,10 +13693,10 @@
         "mode": "markdown",
         "content": "Pods against their limits: memory, OOM kills, restarts, CPU throttling and autoscalers.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 188,
+      "id": 186,
       "gridPos": {
         "x": 0,
-        "y": 462,
+        "y": 458,
         "w": 24,
         "h": 4
       }
@@ -13882,10 +13706,10 @@
       "title": "Resources: Pods",
       "collapsed": false,
       "panels": [],
-      "id": 189,
+      "id": 187,
       "gridPos": {
         "x": 0,
-        "y": 466,
+        "y": 462,
         "w": 24,
         "h": 1
       }
@@ -13970,10 +13794,10 @@
           "sort": "desc"
         }
       },
-      "id": 190,
+      "id": 188,
       "gridPos": {
         "x": 0,
-        "y": 467,
+        "y": 463,
         "w": 8,
         "h": 9
       }
@@ -14058,10 +13882,10 @@
           "sort": "desc"
         }
       },
-      "id": 191,
+      "id": 189,
       "gridPos": {
         "x": 8,
-        "y": 467,
+        "y": 463,
         "w": 8,
         "h": 9
       }
@@ -14150,10 +13974,10 @@
           "sort": "desc"
         }
       },
-      "id": 192,
+      "id": 190,
       "gridPos": {
         "x": 16,
-        "y": 467,
+        "y": 463,
         "w": 8,
         "h": 9
       }
@@ -14239,10 +14063,10 @@
           "sort": "desc"
         }
       },
-      "id": 193,
+      "id": 191,
       "gridPos": {
         "x": 0,
-        "y": 476,
+        "y": 472,
         "w": 8,
         "h": 9
       }
@@ -14331,10 +14155,10 @@
           "sort": "desc"
         }
       },
-      "id": 194,
+      "id": 192,
       "gridPos": {
         "x": 8,
-        "y": 476,
+        "y": 472,
         "w": 8,
         "h": 9
       }
@@ -14414,10 +14238,10 @@
           "sort": "desc"
         }
       },
-      "id": 195,
+      "id": 193,
       "gridPos": {
         "x": 16,
-        "y": 476,
+        "y": 472,
         "w": 8,
         "h": 9
       }
@@ -14503,10 +14327,10 @@
           "sort": "desc"
         }
       },
-      "id": 196,
+      "id": 194,
       "gridPos": {
         "x": 0,
-        "y": 485,
+        "y": 481,
         "w": 8,
         "h": 9
       }
@@ -14579,10 +14403,10 @@
           "sort": "desc"
         }
       },
-      "id": 197,
+      "id": 195,
       "gridPos": {
         "x": 8,
-        "y": 485,
+        "y": 481,
         "w": 8,
         "h": 9
       }
@@ -14655,10 +14479,10 @@
           "sort": "desc"
         }
       },
-      "id": 198,
+      "id": 196,
       "gridPos": {
         "x": 16,
-        "y": 485,
+        "y": 481,
         "w": 8,
         "h": 9
       }
@@ -14731,10 +14555,10 @@
           "sort": "desc"
         }
       },
-      "id": 199,
+      "id": 197,
       "gridPos": {
         "x": 0,
-        "y": 494,
+        "y": 490,
         "w": 8,
         "h": 9
       }
@@ -14807,10 +14631,10 @@
           "sort": "desc"
         }
       },
-      "id": 200,
+      "id": 198,
       "gridPos": {
         "x": 8,
-        "y": 494,
+        "y": 490,
         "w": 8,
         "h": 9
       }
@@ -14884,10 +14708,10 @@
           "sort": "desc"
         }
       },
-      "id": 201,
+      "id": 199,
       "gridPos": {
         "x": 16,
-        "y": 494,
+        "y": 490,
         "w": 8,
         "h": 9
       }
@@ -14961,10 +14785,10 @@
           "sort": "desc"
         }
       },
-      "id": 202,
+      "id": 200,
       "gridPos": {
         "x": 0,
-        "y": 503,
+        "y": 499,
         "w": 8,
         "h": 9
       }
@@ -15037,10 +14861,10 @@
           "sort": "desc"
         }
       },
-      "id": 203,
+      "id": 201,
       "gridPos": {
         "x": 8,
-        "y": 503,
+        "y": 499,
         "w": 8,
         "h": 9
       }
@@ -15050,10 +14874,10 @@
       "title": "Resources: Startup",
       "collapsed": false,
       "panels": [],
-      "id": 204,
+      "id": 202,
       "gridPos": {
         "x": 0,
-        "y": 512,
+        "y": 508,
         "w": 24,
         "h": 1
       }
@@ -15061,7 +14885,7 @@
     {
       "type": "timeseries",
       "title": "Containers that cannot start",
-      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-not-starting\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
+      "description": "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs (kubectl logs --previous) name the cause. platform-backend in a crash loop stops everything behind it; it, Insights and Chat exit on start when the licence check fails: an expired key (HTTP 403 from beacon) needs a new one in the config Secret, an unreachable beacon needs the proxy, the firewall or TLS inspection fixed.\n\nLevels: alert at or above 1 for 10m (urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-not-starting\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -15139,10 +14963,10 @@
           "sort": "desc"
         }
       },
-      "id": 205,
+      "id": 203,
       "gridPos": {
         "x": 0,
-        "y": 513,
+        "y": 509,
         "w": 8,
         "h": 9
       }
@@ -15228,10 +15052,10 @@
           "sort": "desc"
         }
       },
-      "id": 206,
+      "id": 204,
       "gridPos": {
         "x": 8,
-        "y": 513,
+        "y": 509,
         "w": 8,
         "h": 9
       }
@@ -15317,10 +15141,10 @@
           "sort": "desc"
         }
       },
-      "id": 207,
+      "id": 205,
       "gridPos": {
         "x": 16,
-        "y": 513,
+        "y": 509,
         "w": 8,
         "h": 9
       }
@@ -15406,10 +15230,10 @@
           "sort": "desc"
         }
       },
-      "id": 208,
+      "id": 206,
       "gridPos": {
         "x": 0,
-        "y": 522,
+        "y": 518,
         "w": 8,
         "h": 9
       }
@@ -15495,10 +15319,10 @@
           "sort": "desc"
         }
       },
-      "id": 209,
+      "id": 207,
       "gridPos": {
         "x": 8,
-        "y": 522,
+        "y": 518,
         "w": 8,
         "h": 9
       }
@@ -15584,10 +15408,10 @@
           "sort": "desc"
         }
       },
-      "id": 210,
+      "id": 208,
       "gridPos": {
         "x": 16,
-        "y": 522,
+        "y": 518,
         "w": 8,
         "h": 9
       }
@@ -15597,10 +15421,10 @@
       "title": "Scaling",
       "collapsed": false,
       "panels": [],
-      "id": 211,
+      "id": 209,
       "gridPos": {
         "x": 0,
-        "y": 531,
+        "y": 527,
         "w": 24,
         "h": 1
       }
@@ -15612,10 +15436,10 @@
         "mode": "markdown",
         "content": "Each graph pairs a saturation with its symptom, to show which component needs capacity.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale\" target=\"_blank\" rel=\"noopener noreferrer\">Scale LangSmith</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-scale\" target=\"_blank\" rel=\"noopener noreferrer\">Scale SmithDB</a> \u00b7 <a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md\" target=\"_blank\" rel=\"noopener noreferrer\">Every signal, its levels and what it needs</a>"
       },
-      "id": 212,
+      "id": 210,
       "gridPos": {
         "x": 0,
-        "y": 532,
+        "y": 528,
         "w": 24,
         "h": 4
       }
@@ -15625,10 +15449,10 @@
       "title": "Scaling: Where to add capacity",
       "collapsed": false,
       "panels": [],
-      "id": 213,
+      "id": 211,
       "gridPos": {
         "x": 0,
-        "y": 536,
+        "y": 532,
         "w": 24,
         "h": 1
       }
@@ -15744,10 +15568,10 @@
           "sort": "desc"
         }
       },
-      "id": 214,
+      "id": 212,
       "gridPos": {
         "x": 0,
-        "y": 537,
+        "y": 533,
         "w": 8,
         "h": 9
       }
@@ -15863,10 +15687,10 @@
           "sort": "desc"
         }
       },
-      "id": 215,
+      "id": 213,
       "gridPos": {
         "x": 8,
-        "y": 537,
+        "y": 533,
         "w": 8,
         "h": 9
       }
@@ -15940,10 +15764,10 @@
           "sort": "desc"
         }
       },
-      "id": 216,
+      "id": 214,
       "gridPos": {
         "x": 16,
-        "y": 537,
+        "y": 533,
         "w": 8,
         "h": 9
       }
@@ -16032,10 +15856,10 @@
           "sort": "desc"
         }
       },
-      "id": 217,
+      "id": 215,
       "gridPos": {
         "x": 0,
-        "y": 546,
+        "y": 542,
         "w": 8,
         "h": 9
       }
@@ -16124,10 +15948,10 @@
           "sort": "desc"
         }
       },
-      "id": 218,
+      "id": 216,
       "gridPos": {
         "x": 8,
-        "y": 546,
+        "y": 542,
         "w": 8,
         "h": 9
       }
@@ -16213,10 +16037,10 @@
           "sort": "desc"
         }
       },
-      "id": 219,
+      "id": 217,
       "gridPos": {
         "x": 16,
-        "y": 546,
+        "y": 542,
         "w": 8,
         "h": 9
       }
