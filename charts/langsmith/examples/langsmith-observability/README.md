@@ -160,4 +160,5 @@ behaviour tests in [`promql_test_cases.py`](promql_test_cases.py).
 The SmithDB alerts and the Datadog health layout are Steffen Hausmann's. The first Grafana and Datadog
 companion dashboards are Ben Nagengast's. The AKS collection, the compaction and capacity signals and the
 load test behind the ingest-queue signals are Dave Stampfli's. The capacity signals, the namespace-per-line
-design and the measurements behind several levels come from LangSmith Lite.
+design and the measurements behind several levels come from LangSmith Lite. The auth cache and priority lane
+panels, and the review that kept credits and dead links off the dashboard, are Dzmitry Dubarau's.

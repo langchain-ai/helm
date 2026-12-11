@@ -24,34 +24,23 @@ class Panel:
 
 
 INTROS = {
-    "Overview": "**Is anything wrong, and can we see it?** Collection first: an empty panel means nothing "
-    "until the targets are up. Then the trends: work arriving against work written, and the four lines "
-    "that move first when something breaks. Then one tile per alert, grouped by path, each with its trend: "
-    "peach is the early level, deep red fires the alert. Each tile's link opens what to do.",
-    "Write path": "**Where a trace goes after the SDK sends it.** The API accepts it into Redis, ingest-queue "
-    "moves it to SmithDB, SmithDB flushes it to the object store. Read left to right: a backlog shows where "
-    "the path is slow, the next section says why.",
-    "Read path": "**What users wait for.** First the errors and latency every service answers with, then "
-    "SmithDB's query pools, their admission queues and the partitions each query scans. Slow reads usually "
-    "trace back to compaction.",
-    "Compaction": "**SmithDB merging small segments into large ones.** Behind compaction, every read scans "
-    "more. Pending jobs, their age, and whether the workers have room.",
-    "Stores": "**What SmithDB and LangSmith keep their state in:** the metastore, the object store, and "
-    "the volumes of any in-cluster store. Managed databases report CPU and storage in their cloud's metrics.",
-    "Agents": "**Chat, Insights and Engine, and Fleet.** Each runs the LangGraph API server: an api-server "
-    "that takes requests and a queue whose workers run them, with its own Postgres and Redis. A run that "
-    "waits is a worker shortage; errors usually come from the product's own stores. This tab is hidden where "
-    "none of them runs.",
-    "Egress": "**What LangSmith calls outside the cluster.** LangChain's beacon for the licence and usage "
-    "reports, which every installation needs to reach, and the MCP and OpenAPI servers agents call through "
-    "LangSmith's tool gateway.",
-    "Resources": "**The pods themselves.** Memory against limits, OOM kills, restarts, throttling and "
-    "autoscalers. Memory runs out long before CPU: a CPU autoscaler never sees it.",
-    "Scaling": "**Where to add capacity.** Each graph pairs a saturation with its symptom. "
-    "Ingest-queue: tasks running flat while the backlog grows means its replicas or concurrency, not "
-    "SmithDB. Redis: hours to full. Query pools: memory near the limit at low CPU needs a memory trigger. "
-    "Compaction: capacity in use against pending jobs. KEDA scales ingest-queue on the backlog, "
-    "compaction workers on pending jobs.",
+    "Overview": "Alerts firing now, then whether the scraper can see every component, then the trends that "
+    "move first when ingestion or reads degrade, then one tile per alert by path. A tile turns peach at its "
+    "early level and dark red when its alert fires; hover a tile for what it means and its docs.",
+    "Write path": "Traces from the SDK to storage: the API writes them to Redis, ingest-queue moves them to "
+    "SmithDB, and SmithDB flushes them to the object store. A backlog in one section points to the slow step.",
+    "Read path": "What users wait for: each service's errors and latency, then SmithDB's query pools, their "
+    "admission queues and the partitions each query scans.",
+    "Compaction": "SmithDB merging small segments into larger ones. When compaction falls behind, every read "
+    "scans more segments.",
+    "Stores": "Where SmithDB and LangSmith keep state: the metastore, the object store, ClickHouse where it "
+    "still runs, and the volumes of in-cluster stores. Managed databases report through their cloud's metrics.",
+    "Agents": "Chat, Insights and Engine, and Fleet. Each runs an Agent Server: an api-server for requests and "
+    "a queue whose workers run them. Shown only where the release runs one of them.",
+    "Egress": "Calls LangSmith makes outside the cluster: LangChain's beacon for the licence and usage "
+    "reports, and the MCP and OpenAPI servers that agents call through the tool gateway.",
+    "Resources": "Pods against their limits: memory, OOM kills, restarts, CPU throttling and autoscalers.",
+    "Scaling": "Each graph pairs a saturation with its symptom, to show which component needs capacity.",
 }
 
 PANELS = (
@@ -67,8 +56,7 @@ PANELS = (
          "{{namespace}} runs written by ingest-queue"),
         (f'sum by (namespace) (rate(ingest_flush_rows_sum{{namespace=~"{{ns}}",level="L0",status!="failure"}}{R}))',
          "{{namespace}} rows flushed by SmithDB"),
-    ), "short", "Per second. Runs written falling behind what arrives is a backlog building (Dave "
-       "Stampfli's load test: a flat 109 runs/s against 208 sent)."),
+    ), "short", "Per second. Runs written falling behind what arrives is a backlog building."),
     Panel("Overview", "Trends", "Queries per second", (
         (f'sum by (namespace) (rate(server_requests_duration_count{{namespace=~"{{ns}}",{SMITHDB_READS}}}{R}))',
          "{{namespace}}"),
@@ -88,8 +76,7 @@ PANELS = (
          f'(rate(langsmith_auth_cache_hits_total{{namespace=~"{{ns}}"}}{R})) + sum by (namespace) (rate(langsmith_auth_cache_misses_total{{namespace=~"{{ns}}"}}{R})))',
          "{{namespace}}"),
     ), "percent", "Every request's API key is checked through this cache. A falling hit rate sends each check "
-       "to Redis and Postgres, and comes before the API errors when Redis struggles (Dzmitry Dubarau's "
-       "OpenShift dashboard)."),
+       "to Redis and Postgres, and comes before the API errors when Redis struggles."),
     Panel("Write path", "API and Redis", "LangSmith's Redis errors by type", (
         (f'sum by (error_type) (rate(langsmith_redis_errors_total{{namespace=~"{{ns}}",error_type!="unknown"}}{R}))', "{{error_type}}"),
     ), "short", "Per second, as LangSmith's own clients see Redis, by the types its client names "
@@ -104,7 +91,7 @@ PANELS = (
         ('max by (namespace) (langsmith_asynq_ingestion_vip_queue_pending{namespace=~"{ns}"})', "{{namespace}} priority"),
         ('max by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~"{ns}"})', "{{namespace}} standard"),
     ), "short", "Workspaces on the priority lane are served first; a priority backlog means ingest-queue "
-       "is short of slots for everyone (Dzmitry Dubarau's OpenShift dashboard)."),
+       "is short of slots for everyone."),
     Panel("Write path", "Ingest queues", "Feedback tasks: pending and waiting for a retry", (
         ('max by (namespace) (langsmith_asynq_feedback_queue_pending{namespace=~"{ns}"})', "{{namespace}} pending"),
         ('max by (namespace) (langsmith_asynq_feedback_queue_retry{namespace=~"{ns}"})', "{{namespace}} waiting for a retry"),

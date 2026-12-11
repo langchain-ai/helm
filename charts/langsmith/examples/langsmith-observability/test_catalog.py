@@ -158,5 +158,42 @@ class CatalogTests(unittest.TestCase):
         self.assertNotIn("{ns}", local_path("rules/prometheus-rules.yaml").read_text())
 
 
+class Links(unittest.TestCase):
+    def test_every_signals_md_link_names_an_anchor_the_file_has(self):
+        # A dashboard's "What to do" once landed nowhere (Dzmitry Dubarau's review, 2026-12-11). The web
+        # pages themselves: python3 check_links.py --online.
+        import check_links
+
+        self.assertEqual(check_links.offline(check_links.urls()), [])
+        self.assertEqual(check_links.relative(), [])  # and every link between the bundle's own files
+
+    def test_hover_text_names_no_one(self):
+        # Who found a signal is in SIGNALS.md and the README's credits, not on a dashboard.
+        from components.langsmith.grafana import description
+
+        for signal in SIGNALS:
+            self.assertNotIn("Source:", description(signal))
+            self.assertIn(f'<a href="{signal.runbook}" target="_blank" rel="noopener noreferrer">What to do</a>', description(signal))
+
+
+class Colours(unittest.TestCase):
+    def test_lines_on_one_graph_never_share_a_hue_and_links_open_beside_it(self):
+        # Shades of one blue made a graph's lines indistinguishable (Reed, 2026-12-11).
+        from components.langsmith.grafana import SERIES
+
+        spec = json.loads(local_path("grafana-dashboard.json").read_text())["spec"]
+        for element in spec["elements"].values():
+            config = element["spec"].get("vizConfig", {}).get("spec", {})
+            colour = config.get("fieldConfig", {}).get("defaults", {}).get("color", {})
+            self.assertNotEqual(colour.get("mode"), "shades", element["spec"]["title"])
+            pinned = [prop["value"]["fixedColor"] for o in config.get("fieldConfig", {}).get("overrides", [])
+                      if o["matcher"]["id"] == "byFrameRefID" for prop in o["properties"] if prop["id"] == "color"]
+            self.assertEqual(pinned, list(SERIES[:len(pinned)]), element["spec"]["title"])  # in order, never cycled
+            description = element["spec"].get("description", "")
+            self.assertNotRegex(description, r"\]\(https?:")  # a markdown link replaces the dashboard's tab
+            for link in re.findall(r"<a [^>]*>", description):
+                self.assertIn('target="_blank"', link)
+
+
 if __name__ == "__main__":
     unittest.main()

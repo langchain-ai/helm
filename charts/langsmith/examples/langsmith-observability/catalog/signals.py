@@ -18,6 +18,43 @@ by namespace, so one alert and one graph line is one installation, and one Grafa
 from dataclasses import dataclass
 
 DOCS = "https://docs.langchain.com/langsmith/self-host-smithdb-alerts"
+LANGSMITH_DOCS = "https://docs.langchain.com/langsmith/"
+# The public docs for each part of the dashboard, a tab or a tab's section: the hover of every panel there and
+# its tab's introduction link them, so a person reading a panel reaches LangChain's own guidance in one click.
+# A section's own pages come first; the tab's follow. check_links.py --online holds every page and anchor.
+GUIDES = {
+    "Overview": (("Monitor self-hosted LangSmith", "self-host-observability-dashboards"),
+                 ("SmithDB's recommended alerts", "self-host-smithdb-alerts")),
+    "Write path": (("Scale the write path", "self-host-scale#trace-ingestion-write-path"),
+                   ("Ingestion falls behind", "self-host-smithdb-common-issues#langsmith-ingestion-falls-behind")),
+    ("Write path", "API and Redis"): (("Redis for LangSmith", "self-host-external-redis"),),
+    ("Write path", "SmithDB ingestion"): (("Writes to SmithDB fail or are slow", "self-host-smithdb-common-issues#writes-to-smithdb-fail-or-are-slow"),),
+    "Read path": (("Scale the read path", "self-host-scale#trace-querying-read-path"),
+                  ("Queries get slow", "self-host-smithdb-common-issues#compaction-falls-behind-and-queries-get-slow")),
+    "Compaction": (("Compaction falls behind", "self-host-smithdb-common-issues#compaction-falls-behind-and-queries-get-slow"),
+                   ("SmithDB's architecture", "self-host-smithdb-architecture")),
+    "Stores": (("SmithDB's infrastructure", "self-host-smithdb-infrastructure"),),
+    ("Stores", "ClickHouse"): (("External ClickHouse", "self-host-external-clickhouse"),),
+    ("Stores", "Metastore"): (("The metastore runs out of capacity", "self-host-smithdb-common-issues#the-metastore-runs-out-of-capacity"),
+                              ("Metastore capacity", "self-host-smithdb-scale#metastore-capacity")),
+    ("Stores", "Volumes"): (("Data retention", "self-host-ttl"),),
+    ("Stores", "Object store"): (("Blob storage", "self-host-blob-storage"),),
+    "Agents": (("Agent Server metrics", "self-hosted-agent-server-metrics"),
+               ("Insights and Chat on self-hosted", "self-host-insights-chat"),
+               ("Fleet on self-hosted", "enable-self-hosted-fleet")),
+    "Egress": (("What LangSmith sends out", "self-host-egress"),),
+    ("Egress", "Certificates"): (("Custom TLS certificates", "self-host-custom-tls-certificates"),),
+    "Resources": (("Default requests, limits and autoscaling", "self-host-scale#default-resource-requests-and-limits"),
+                  ("Autoscaling overrides", "self-hosted-autoscaling-overrides")),
+    "Scaling": (("Scale LangSmith", "self-host-scale"), ("Scale SmithDB", "self-host-smithdb-scale")),
+}
+
+
+def guides(tab, section=None):
+    """The public docs for a tab, or a section of it: the section's own first, then the tab's."""
+    pages = GUIDES.get((tab, section), ()) + GUIDES.get(tab, ())
+    return [(title, LANGSMITH_DOCS + path) for title, path in pages]
+
 REFERENCE = "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md"
 
 # What each requirement means for collection; the README and SIGNALS.md print this table.

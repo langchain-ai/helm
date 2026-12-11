@@ -6,13 +6,19 @@ The Overview carries one tile per signal with levels; every other tab graphs its
 levels as dashed lines, then the breakdowns behind them.
 """
 import base64
+import re
 from pathlib import Path
 
 from catalog.panels import INTROS, PANELS, REPEATS
-from catalog.signals import DOCS, GAPS, LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_SECTIONS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS
+from catalog.signals import GAPS, LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_SECTIONS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS, guides
 
 # LangChain brand: the status colours for levels, the one accent for series (shaded when several).
 PASS, WARN, FAIL, ACCENT, NEUTRAL = "#8CDB9B", "#FBB0A5", "#DB8C8C", "#7FC8FF", "#40668D"
+# Lines of a graph with several queries, one hue a query in this order. Shades of one blue made several lines
+# on a panel indistinguishable (Reed, 2026-12-11). The dataviz skill's categorical palette, dark steps, without
+# its orange, magenta and red, which sit beside WARN and FAIL; this order passes its validator against
+# Grafana's dark panel (#181b1f): worst adjacent pair normal-vision dE 21.1, colour-blind 11.1.
+SERIES = ("#338ced", "#d28e05", "#00a888", "#9887ef", "#0aac23")
 # As a solid tile, incident rose and warning peach read as one colour (local Grafana 13.4, 2026-12-10), so
 # a tile that fires takes the incident token's deep pair; a graph's dashed level line keeps the rose.
 FAIL_TILE = "#8C3D3D"
@@ -71,9 +77,24 @@ def levels_text(signal):
     return "; ".join(parts) or "shown, never alerted"
 
 
+def read_more(tab, section, first=()):
+    """Markdown links: the panel's own first, then the public docs for its part of the dashboard."""
+    links = list(first) + [link for link in guides(tab, section) if link[1] not in {url for _, url in first}]
+    return " · ".join(anchor(title, url) for title, url in links)
+
+
+def anchor(title, url):
+    """A link in hover text or an intro that opens beside the dashboard: markdown's own replaced it."""
+    return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{title}</a>'
+
+
+
 def description(signal):
+    """The hover text: what it means and what to do, its levels, what it needs, and where to read more.
+    Who found a signal is in SIGNALS.md, not on a dashboard (Dzmitry Dubarau's review, 2026-12-11)."""
     needs = ", ".join(NEEDS[n].split(":")[0] for n in signal.needs)
-    return f"{signal.action}\n\nLevels: {levels_text(signal)}. Needs: {needs}. Source: {signal.credit}."
+    more = read_more(signal.tab, signal.section, [("What to do", signal.runbook)])
+    return f"{signal.action}\n\nLevels: {levels_text(signal)}. Needs: {needs}.\n\n{more}"
 
 
 # Marks a Classic row with the optional tab it summarises; the V2 conversion shows the row only where the
@@ -144,11 +165,34 @@ def tile(signal):
     }
 
 
+def split_by_label(target):
+    """A query that draws a line per label value: its legend names a label other than the namespace."""
+    return any(label != "namespace" for label in re.findall(r"{{\s*(\w+)\s*}}", target["legendFormat"]))
+
+
+def line_colour(targets):
+    """One line keeps the accent; a query split by a label takes Grafana's categorical palette by series
+    name, since Grafana has no custom palette and the values are not known in advance; several queries take
+    SERIES, one hue each, set by query_colours."""
+    if any(split_by_label(t) for t in targets):
+        return {"mode": "palette-classic-by-name"}
+    return {"mode": "fixed", "fixedColor": ACCENT}
+
+
+def query_colours(targets):
+    """Several queries of one line each: SERIES in order, never cycled (a test holds every panel within it)."""
+    if len(targets) < 2 or any(split_by_label(t) for t in targets):
+        return []
+    return [{"matcher": {"id": "byFrameRefID", "options": t["refId"]},
+             "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": SERIES[i]}}]}
+            for i, t in enumerate(targets)]
+
+
 def graph(title, desc, targets, unit, thresholds=None, links=(), stack=False, extra=None):
     extra = dict(extra or {})
     defaults = {
         "unit": unit, "min": 0, **{k: v for k, v in extra.items() if k != "custom"},
-        "color": {"mode": "shades", "fixedColor": ACCENT},
+        "color": line_colour(targets),
         "custom": {**extra.get("custom", {}), "drawStyle": "line", "lineWidth": 2, "fillOpacity": 20 if stack else 0,
                    "stacking": {"mode": "normal" if stack else "none"}, "showPoints": "never",
                    "spanNulls": False, "thresholdsStyle": {"mode": "dashed+area" if thresholds else "off"}},
@@ -157,7 +201,7 @@ def graph(title, desc, targets, unit, thresholds=None, links=(), stack=False, ex
     return {
         "type": "timeseries", "title": title, "description": desc, "datasource": DATASOURCE,
         "links": list(links), "targets": targets,
-        "fieldConfig": {"defaults": defaults, "overrides": []},
+        "fieldConfig": {"defaults": defaults, "overrides": query_colours(targets)},
         "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"]},
                     "tooltip": {"mode": "multi", "sort": "desc"}},
     }
@@ -181,13 +225,15 @@ def signal_graph(signal):
 
 def panel_graph(panel):
     targets = [target(expr, legend, chr(65 + i)) for i, (expr, legend) in enumerate(panel.queries)]
-    return graph(panel.title, panel.description, targets, panel.unit, stack=panel.stack,
+    more = read_more(panel.tab, panel.section)
+    desc = f"{panel.description}\n\n{more}" if more else panel.description
+    return graph(panel.title, desc, targets, panel.unit, stack=panel.stack,
                  extra={"noValue": "0"} if panel.empty_is_zero else None)
 
 
 def intro(tab):
-    text = (f"{INTROS[tab]}\n\n[Recommended alerts and what to do]({DOCS}) and "
-            f"[every signal, its levels and what it needs]({REFERENCE}).")
+    links = read_more(tab, None) + " · " + anchor("Every signal, its levels and what it needs", REFERENCE)
+    text = f"{INTROS[tab]}\n\n{links}"
     if tab == "Overview":
         text = f'<img src="data:image/svg+xml;base64,{WORDMARK}" alt="LangSmith" height="24">\n\n' + text
     return text
@@ -260,7 +306,7 @@ TRENDS = ("backlog-age", "api-errors", "slow-queries", "redis-memory")
 
 def overview():
     grid = Grid()
-    grid.text(intro("Overview"), 3)
+    grid.text(intro("Overview"), 4)
     grid.add(firing_now(), WIDTH, 6)
     grid.row("Collection")
     for signal in SIGNALS:
@@ -287,7 +333,7 @@ def overview():
 
 def path_tab(tab):
     grid = Grid()
-    grid.text(intro(tab), 3)
+    grid.text(intro(tab), 4)
     for section in sections(tab):
         grid.row(section, optional=section if section in OPTIONAL_SECTIONS else None)
         for signal in SIGNALS:
