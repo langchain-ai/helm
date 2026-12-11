@@ -1,0 +1,179 @@
+suite: test opt-in monitoring objects
+templates:
+  - monitoring/podmonitor.yaml
+  - monitoring/prometheusrule.yaml
+  - monitoring/networkpolicy.yaml
+tests:
+  - it: should render nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: monitoring/podmonitor.yaml
+      - hasDocuments:
+          count: 0
+        template: monitoring/prometheusrule.yaml
+      - hasDocuments:
+          count: 0
+        template: monitoring/networkpolicy.yaml
+
+  - it: should scrape every LangSmith metrics port, and SmithDB's http port only on SmithDB pods
+    template: monitoring/podmonitor.yaml
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      monitoring.podMonitor.enabled: true
+      monitoring.podMonitor.labels:
+        release: kube-prometheus-stack
+    asserts:
+      - isKind:
+          of: PodMonitor
+      - equal:
+          path: apiVersion
+          value: monitoring.coreos.com/v1
+      - equal:
+          path: metadata.labels.release
+          value: kube-prometheus-stack
+      - lengthEqual:
+          path: spec.podMetricsEndpoints
+          count: 9
+      - equal:
+          path: spec.podMetricsEndpoints[0].port
+          value: platform
+      - equal:
+          path: spec.podMetricsEndpoints[1].port
+          value: ingest-queue
+      - equal:
+          path: spec.podMetricsEndpoints[8].port
+          value: http
+      - equal:
+          path: spec.podMetricsEndpoints[8].relabelings[0]
+          value:
+            sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+            regex: RELEASE-NAME-langsmith-smithdb-query|RELEASE-NAME-langsmith-smithdb-ingestion|RELEASE-NAME-langsmith-smithdb-compaction|RELEASE-NAME-langsmith-smithdb-compaction-worker|RELEASE-NAME-langsmith-smithdb-cluster-manager
+            action: keep
+
+  - it: should scrape the defaults (Chat, Insights, in-chart ClickHouse) and no http port when SmithDB is off
+    template: monitoring/podmonitor.yaml
+    set:
+      monitoring.podMonitor.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.podMetricsEndpoints
+          count: 8
+      - equal:
+          path: spec.podMetricsEndpoints[5].port
+          value: api-server
+      - equal:
+          path: spec.podMetricsEndpoints[6].port
+          value: ch-metrics
+      - equal:
+          path: spec.podMetricsEndpoints[7].port
+          value: queue
+      - equal:
+          path: spec.podMetricsEndpoints[7].relabelings[0].regex
+          value: RELEASE-NAME-langsmith-standalone-insights-queue|RELEASE-NAME-langsmith-standalone-polly-queue
+
+  - it: should scrape only what the release renders
+    template: monitoring/podmonitor.yaml
+    set:
+      monitoring.podMonitor.enabled: true
+      polly.enabled: false
+      insights.enabled: false
+      clickhouse.external.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.podMetricsEndpoints
+          count: 5
+      - equal:
+          path: spec.podMetricsEndpoints[4].port
+          value: host-backend
+
+  - it: should keep sandbox-host on the http port when it runs, and leave Fleet's trigger server out
+    template: monitoring/podmonitor.yaml
+    set:
+      monitoring.podMonitor.enabled: true
+      fleet.enabled: true
+      fleet.encryptionKey: rQ3qW2rSXP6YZF9N_O0Nga4GkQcW9a9tzFXAtJDVEJo=
+      sandboxes.enabled: true
+    asserts:
+      - equal:
+          path: spec.podMetricsEndpoints[8].port
+          value: http
+      - equal:
+          path: spec.podMetricsEndpoints[8].relabelings[0].regex
+          value: RELEASE-NAME-langsmith-sandbox-host
+
+  - it: should use Azure Monitor's API group when asked
+    template: monitoring/podmonitor.yaml
+    set:
+      monitoring.podMonitor.enabled: true
+      monitoring.podMonitor.apiVersion: azmonitoring.coreos.com/v1
+    asserts:
+      - equal:
+          path: apiVersion
+          value: azmonitoring.coreos.com/v1
+
+  - it: should scope every alert to the release's namespace and drop disabled signals
+    template: monitoring/prometheusrule.yaml
+    release:
+      namespace: langsmith
+    set:
+      monitoring.prometheusRule.enabled: true
+      monitoring.prometheusRule.disabled: [restarts, oom-killed]
+    asserts:
+      - isKind:
+          of: PrometheusRule
+      - notMatchRegex:
+          path: spec.groups[*].rules[*].expr
+          pattern: '\{ns\}'
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'namespace=~"langsmith"'
+      - notMatchRegex:
+          path: spec.groups[*].rules[*].labels.signal
+          pattern: ^(restarts|oom-killed)$
+      - matchRegex:
+          path: spec.groups[*].rules[*].labels.signal
+          pattern: ^[a-z-]+$
+
+  - it: should scope the alerts to the other namespaces the installation runs in
+    template: monitoring/prometheusrule.yaml
+    release:
+      namespace: langsmith
+    set:
+      monitoring.prometheusRule.enabled: true
+      monitoring.namespaces: [langsmith-data]
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'namespace=~"langsmith\|langsmith-data"'
+
+  - it: should refuse a network policy that admits no one in particular
+    template: monitoring/networkpolicy.yaml
+    set:
+      monitoring.networkPolicy.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "monitoring.networkPolicy.from must name the scraper's pods or namespace"
+
+  - it: should admit the named scraper to the metrics ports only
+    template: monitoring/networkpolicy.yaml
+    set:
+      monitoring.networkPolicy.enabled: true
+      monitoring.networkPolicy.from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-user-workload-monitoring
+    asserts:
+      - equal:
+          path: spec.ingress[0].from[0].namespaceSelector.matchLabels
+          value:
+            kubernetes.io/metadata.name: openshift-user-workload-monitoring
+      - lengthEqual:
+          path: spec.ingress[0].ports
+          count: 9
+      - equal:
+          path: spec.ingress[0].ports[0]
+          value:
+            port: http
+            protocol: TCP

@@ -1,0 +1,93 @@
+{{- if .Values.monitoring.podMonitor.enabled }}
+{{- $monitor := .Values.monitoring.podMonitor }}
+{{- /* Workloads that serve /metrics on a port named http, which other pods also name: each is kept by its
+component label, and only when this release renders it. */}}
+{{- $http := list }}
+{{- range $component := include "langsmith.smithdb.metricsComponents" . | fromJsonArray }}
+{{- $http = append $http (include "langsmith.smithdb.componentName" (dict "root" $ "component" $component)) }}
+{{- end }}
+{{- /* Fleet's trigger server is left out: its /metrics answers 401 to a scraper without a token, so it read
+as a target down on every install that runs Fleet (reed-lab, 2026-12-10). */}}
+{{- if eq (include "langsmith.sandboxes.ownClusterEnabled" .) "true" }}
+{{- $http = append $http (printf "%s-%s" (include "langsmith.fullname" .) .Values.sandboxes.sandboxHost.name) }}
+{{- end }}
+{{- $ports := list "platform" "ingest-queue" "backend" "playground" "host-backend" }}
+{{- /* Chat, Insights and Engine, and Fleet run the LangGraph API server: its api-server serves the run queue
+and connection pools on /metrics, its queue workers their workers and run waits. LangSmith's own queue
+also names its port queue and serves no metrics, so only these queues are kept. */}}
+{{- $agentQueues := list }}
+{{- /* Keyed by the values key that holds each product's pods: Insights and Engine share engineInsightsAgent's. */}}
+{{- range $product, $on := dict "polly" .Values.polly.enabled "engineInsightsAgent" (or .Values.insights.enabled .Values.engine.enabled) "fleet" .Values.fleet.enabled }}
+{{- if $on }}
+{{- $agentQueues = append $agentQueues (printf "%s-%s" (include "langsmith.agentFeatures.fullname" (dict "root" $ "product" $product)) (index $.Values $product).queue.name) }}
+{{- end }}
+{{- end }}
+{{- if $agentQueues }}
+{{- $ports = append $ports "api-server" }}
+{{- end }}
+{{- if and .Values.clickhouse.enabled (not .Values.clickhouse.external.enabled) }}
+{{- $ports = append $ports "ch-metrics" }}
+{{- end }}
+apiVersion: {{ $monitor.apiVersion }}
+kind: PodMonitor
+metadata:
+  name: {{ include "langsmith.fullname" . }}
+  namespace: {{ .Values.namespace | default .Release.Namespace }}
+  labels:
+    {{- include "langsmith.labels" . | nindent 4 }}
+    {{- with $monitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- include "langsmith.annotations" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "langsmith.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    {{- range $port := $ports }}
+    - port: {{ $port }}
+      path: /metrics
+      interval: {{ $monitor.interval }}
+      {{- with $monitor.relabelings }}
+      relabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $monitor.metricRelabelings }}
+      metricRelabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if $agentQueues }}
+    - port: queue
+      path: /metrics
+      interval: {{ $monitor.interval }}
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+          regex: {{ join "|" (sortAlpha $agentQueues) }}
+          action: keep
+        {{- with $monitor.relabelings }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $monitor.metricRelabelings }}
+      metricRelabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- if $http }}
+    - port: http
+      path: /metrics
+      interval: {{ $monitor.interval }}
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+          regex: {{ join "|" $http }}
+          action: keep
+        {{- with $monitor.relabelings }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $monitor.metricRelabelings }}
+      metricRelabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+{{- end }}

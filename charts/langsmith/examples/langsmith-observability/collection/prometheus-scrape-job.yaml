@@ -1,0 +1,45 @@
+# Scrape jobs that honour the prometheus.io annotations this bundle's values files set on LangSmith's pods
+# and on the exporters' Services. Every series keeps `namespace`, which every signal groups by, and `pod`.
+# Use the list as is under a Prometheus `scrape_configs:`, inside an Amazon Managed Service for Prometheus
+# scraper configuration, or under an OpenTelemetry Collector's `receivers.prometheus.config.scrape_configs:`.
+# Narrow `namespaces.names` to LangSmith's namespaces.
+- job_name: langsmith-pods
+  kubernetes_sd_configs:
+    - role: pod
+      namespaces:
+        names: [langsmith]
+  relabel_configs:
+    - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+      regex: "true"
+      action: keep
+    - source_labels: [__meta_kubernetes_pod_phase]
+      regex: Running
+      action: keep
+    - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+      regex: (.+)
+      target_label: __metrics_path__
+    - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+      regex: (.+);(\d+)
+      replacement: $1:$2
+      target_label: __address__
+    - source_labels: [__meta_kubernetes_namespace]
+      target_label: namespace
+    - source_labels: [__meta_kubernetes_pod_name]
+      target_label: pod
+- job_name: langsmith-exporters
+  kubernetes_sd_configs:
+    - role: endpoints
+      namespaces:
+        names: [langsmith]
+  relabel_configs:
+    - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scrape]
+      regex: "true"
+      action: keep
+    - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_service_annotation_prometheus_io_port]
+      regex: (.+);(\d+)
+      replacement: $1:$2
+      target_label: __address__
+    - source_labels: [__meta_kubernetes_namespace]
+      target_label: namespace
+    - source_labels: [__meta_kubernetes_pod_name]
+      target_label: pod

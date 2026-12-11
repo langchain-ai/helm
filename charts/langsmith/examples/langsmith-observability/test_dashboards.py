@@ -17,6 +17,7 @@ from generate_dashboards import (
     local_path,
     merge_variables,
 )
+from components.langsmith.grafana import build_tabs
 
 
 def widgets(items):
@@ -165,61 +166,78 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(source, load_source("smithdb", "datadog"))
 
+    def test_what_a_release_may_not_run_is_shown_only_where_it_runs(self):
+        spec = build_dashboards()["grafana-dashboard.json"]["spec"]
+        hidden = {v["spec"]["name"]: v["spec"]["query"]["spec"]["query"] for v in spec["variables"] if v["spec"].get("hide") == "hideVariable"}
+
+        def condition(item):
+            items = item["spec"].get("conditionalRendering", {}).get("spec", {}).get("items", [])
+            return items[0]["spec"]["variable"] if items else None
+
+        tabs = {t["spec"]["title"]: t for t in spec["layout"]["spec"]["tabs"]}
+        self.assertEqual(condition(tabs["Agents"]), "agents")
+        self.assertEqual(condition(tabs["Sandboxes"]), "sandboxes")
+        self.assertIsNone(condition(tabs["Write path"]))
+        rows = {r["spec"].get("title"): r for r in tabs["Stores"]["spec"]["layout"]["spec"]["rows"]}
+        self.assertEqual(condition(rows["ClickHouse"]), "clickhouse")  # a release on SmithDB alone runs none
+        self.assertIsNone(condition(rows["Metastore"]))
+        # Read off the pods: in-chart ClickHouse is a StatefulSet, which the Deployments query never lists.
+        self.assertIn("kube_pod_info", hidden["clickhouse"])
+        self.assertIn("kube_deployment_spec_replicas", hidden["agents"])
+
     def test_grafana_preserves_queries_and_visualization_semantics(self):
-        source = load_source("smithdb", "grafana")
         actual = build_dashboards()["grafana-dashboard.json"]["spec"]
-        old_panels = [panel for panel in source["panels"] if panel["type"] != "row"]
-        panels = [
-            value
-            for key, value in actual["elements"].items()
-            if key.startswith("smithdb-")
-        ]
-        self.assertEqual(len(old_panels), len(panels))
-        for old, new in zip(old_panels, panels):
-            panel = new["spec"]
-            self.assertEqual(panel["title"], old.get("title", ""))
-            self.assertEqual(panel["vizConfig"]["group"], old["type"])
-            self.assertEqual(
-                panel["vizConfig"]["spec"]["options"], old.get("options", {})
-            )
-            self.assertEqual(
-                panel["vizConfig"]["spec"]["fieldConfig"],
-                old.get("fieldConfig", {"defaults": {}, "overrides": []}),
-            )
-            queries = panel["data"]["spec"]["queries"]
-            self.assertEqual(len(queries), len(old.get("targets", [])))
-            for target, query in zip(old.get("targets", []), queries):
-                self.assertEqual(query["spec"]["query"]["spec"]["expr"], target["expr"])
-                self.assertEqual(query["spec"]["refId"], target["refId"])
-        tab = actual["layout"]["spec"]["tabs"][0]
-        self.assertEqual(tab["spec"]["title"], "SmithDB")
-        references = [
-            item["spec"]["element"]["name"]
-            for row in tab["spec"]["layout"]["spec"]["rows"]
-            for item in row["spec"]["layout"]["spec"]["items"]
-        ]
-        self.assertEqual(
-            set(references),
-            {key for key in actual["elements"] if key.startswith("smithdb-")},
-        )
-        self.assertEqual(len(references), len(panels))
-        for variable, new in zip(source["templating"]["list"], actual["variables"]):
-            self.assertEqual(variable["name"], new["spec"]["name"])
-            if variable["type"] == "query":
-                self.assertEqual(variable["multi"], new["spec"]["multi"])
-                self.assertEqual(variable["allValue"], new["spec"]["allValue"])
-                self.assertIn(
-                    "sys_jemalloc_resident_bytes", new["spec"]["query"]["spec"]["query"]
+        tabs = actual["layout"]["spec"]["tabs"]
+        for (name, source), tab in zip(build_tabs(), tabs):
+            prefix = name.lower().replace(" ", "-") + "-"
+            old_panels = [panel for panel in source["panels"] if panel["type"] != "row"]
+            panels = [value for key, value in actual["elements"].items() if key.startswith(prefix)]
+            self.assertEqual(len(old_panels), len(panels), name)
+            for old, new in zip(old_panels, panels):
+                panel = new["spec"]
+                self.assertEqual(panel["title"], old.get("title", ""))
+                self.assertEqual(panel["vizConfig"]["group"], old["type"])
+                self.assertEqual(panel["vizConfig"]["spec"]["options"], old.get("options", {}))
+                self.assertEqual(
+                    panel["vizConfig"]["spec"]["fieldConfig"],
+                    old.get("fieldConfig", {"defaults": {}, "overrides": []}),
                 )
+                self.assertEqual(panel["links"], old.get("links", []))
+                queries = panel["data"]["spec"]["queries"]
+                self.assertEqual(len(queries), len(old.get("targets", [])))
+                for target, query in zip(old.get("targets", []), queries):
+                    self.assertEqual(query["spec"]["query"]["spec"]["expr"], target["expr"])
+                    self.assertEqual(query["spec"]["refId"], target["refId"])
+            self.assertEqual(tab["spec"]["title"], name)
+            references = [
+                item["spec"]["element"]["name"]
+                for row in tab["spec"]["layout"]["spec"]["rows"]
+                for item in row["spec"]["layout"]["spec"]["items"]
+            ]
+            self.assertEqual(set(references), {key for key in actual["elements"] if key.startswith(prefix)})
+        self.assertEqual([tab["spec"]["title"] for tab in tabs], [name for name, _ in build_tabs()] + ["Sandboxes"])
+
+    def test_grafana_keeps_the_identity_existing_imports_replace(self):
+        """Re-importing replaces a customer's dashboard only if its name, uid and variables are unchanged."""
+        v2 = build_dashboards()["grafana-dashboard.json"]
+        self.assertEqual(v2["metadata"]["name"], "langsmith-self-hosted")
+        self.assertEqual(v2["spec"]["title"], "LangSmith Self-Hosted")
+        names = [variable["spec"]["name"] for variable in v2["spec"]["variables"]]
+        self.assertEqual(names[:2], ["datasource", "namespace"])
+        classic = json.loads(local_path("components/smithdb/grafana.json").read_text())
+        self.assertEqual(classic["uid"], "smithdb-vitals")
+        self.assertEqual([v["name"] for v in classic["templating"]["list"]], ["datasource", "namespace"])
 
     def test_generation_is_self_contained_without_legacy_downloads(self):
         with tempfile.TemporaryDirectory(prefix="langsmith-dashboards-") as directory:
-            bundle = Path(directory) / "bundle"
-            shutil.copytree(
-                local_path("components"),
-                bundle / "components",
-                ignore=shutil.ignore_patterns("__pycache__"),
-            )
+            # The generator also writes the chart's copy of the rules, two levels up.
+            bundle = Path(directory) / "langsmith/examples/bundle"
+            for name in ("components", "catalog", "assets"):
+                shutil.copytree(
+                    local_path(name),
+                    bundle / name,
+                    ignore=shutil.ignore_patterns("__pycache__"),
+                )
             script = bundle / "generate_dashboards.py"
             shutil.copyfile(local_path("generate_dashboards.py"), script)
             component = bundle / "components/smithdb/datadog.json"
@@ -310,13 +328,14 @@ class DashboardTests(unittest.TestCase):
             )
 
     def test_unknown_layouts_are_not_silently_lost(self):
-        source = load_source("smithdb", "grafana")
+        source = deepcopy(build_tabs()[0][1])
         source["panels"][0]["repeat"] = "namespace"
         with self.assertRaisesRegex(ValueError, "Unsupported panel fields"):
             grafana_dashboard([("SmithDB", source)])
         source = deepcopy(source)
         source["panels"][0].pop("repeat")
-        source["panels"][1]["panels"] = [{}]
+        row = next(i for i, panel in enumerate(source["panels"]) if panel["type"] == "row")
+        source["panels"][row]["panels"] = [{}]
         with self.assertRaisesRegex(ValueError, "Nested Classic"):
             grafana_dashboard([("SmithDB", source)])
 

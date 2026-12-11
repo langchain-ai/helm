@@ -57,9 +57,31 @@ Things worth planning for before you enable it:
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
-## Observability dashboards
+## Monitoring
 
-For tabbed Datadog and Grafana dashboards and component collection examples, see the [LangSmith observability bundle](examples/langsmith-observability/README.md). Import these definitions into your own monitoring instance. The standalone Classic-format SmithDB Grafana dashboard is available in the same bundle. All dashboard downloads now live in this bundle.
+The [LangSmith observability bundle](examples/langsmith-observability/README.md) holds the Grafana and Datadog dashboards, the recommended alerts for every platform, and what each signal needs collected. Import the dashboards into your own monitoring; this chart installs no monitoring stack.
+
+With the Prometheus Operator, OpenShift user-workload monitoring or Azure Monitor managed Prometheus, the chart can render the collection and the alerts itself. Everything under `monitoring` is off by default:
+
+```yaml
+monitoring:
+  podMonitor:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack   # what your Prometheus selects PodMonitors by
+  prometheusRule:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack
+  networkPolicy:
+    enabled: true                      # only with a default-deny policy in the namespace
+    from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring
+```
+
+On Azure Monitor managed Prometheus, set `monitoring.podMonitor.apiVersion: azmonitoring.coreos.com/v1` and load the alerts from the bundle's `rules/azure-rules.json`; a PrometheusRule does nothing there. On OpenShift, admit the `openshift-user-workload-monitoring` namespace. Other platforms, including Google Cloud Managed Service for Prometheus and Amazon Managed Service for Prometheus, are in the bundle's [collection guide](examples/langsmith-observability/collection/README.md).
 
 ## Sandbox quotas
 

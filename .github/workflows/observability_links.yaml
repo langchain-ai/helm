@@ -1,0 +1,24 @@
+name: Observability bundle links
+
+# The bundle's links point at docs.langchain.com, GitHub and vendor pages, which change outside this repo.
+# Checked online only when the bundle changes and once a week, so a site that is down or a renamed docs
+# heading never blocks an unrelated chart release; the offline check (anchors and files inside the repo)
+# runs with the bundle's tests in helm_checks.yaml.
+on:
+  pull_request:
+    paths:
+      - "charts/langsmith/examples/langsmith-observability/**"
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every link resolves
+        run: python3 charts/langsmith/examples/langsmith-observability/check_links.py --online

@@ -57,6 +57,42 @@ commonDnsConfig:
 # -- Kubernetes cluster domain. Only change if not using 'cluster.local'
 clusterDomain: "cluster.local"
 
+# Metrics collection and alerts for the Prometheus Operator, OpenShift and Azure Monitor managed Prometheus.
+# Everything here is off by default. The dashboards, the rules for other platforms and what each signal
+# needs are in examples/langsmith-observability.
+monitoring:
+  # -- Other namespaces this installation runs in, whose pods the alerts also watch: the data namespace of
+  # the bare-metal module's stores (`langsmith-data` by default). Leave empty when the stores run in this
+  # release's namespace or are managed services.
+  namespaces: []
+  podMonitor:
+    # -- Render a PodMonitor for every LangSmith and SmithDB workload that serves /metrics.
+    enabled: false
+    # -- monitoring.coreos.com/v1 for the Prometheus Operator and OpenShift; azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus.
+    apiVersion: monitoring.coreos.com/v1
+    # -- Labels your Prometheus selects PodMonitors by, such as `release: kube-prometheus-stack`.
+    labels: {}
+    # -- Scrape interval.
+    interval: 30s
+    # -- Relabelings applied to every endpoint before scraping.
+    relabelings: []
+    # -- Relabelings applied to every sample before ingestion.
+    metricRelabelings: []
+  prometheusRule:
+    # -- Render the recommended alerts as a PrometheusRule, scoped to this release's namespace.
+    enabled: false
+    # -- Labels your Prometheus selects rules by, such as `release: kube-prometheus-stack`.
+    labels: {}
+    # -- Signal ids (examples/langsmith-observability/SIGNALS.md) whose alerts to leave out.
+    disabled: []
+  networkPolicy:
+    # -- Admit the scraper to the metrics ports, for a namespace with a default-deny NetworkPolicy only. A NetworkPolicy
+    # isolates every pod it selects and this one selects every pod of the release, so in a namespace without a
+    # default-deny it blocks all other traffic to LangSmith: the ingress to the frontend, the backends to their stores.
+    enabled: false
+    # -- NetworkPolicy peers the scraper runs as. Required when enabled; for OpenShift, the namespace `openshift-user-workload-monitoring`.
+    from: []
+
 images:
    # -- If supplied, all children <image_name>.repository values will be prepended with this registry name + `/`
   registry: ""

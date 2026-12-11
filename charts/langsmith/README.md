@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.30](https://img.shields.io/badge/Version-0.19.0--rc.30-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.9rc1](https://img.shields.io/badge/AppVersion-0.19.9rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.31](https://img.shields.io/badge/Version-0.19.0--rc.31-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.9rc1](https://img.shields.io/badge/AppVersion-0.19.9rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -61,9 +61,31 @@ Things worth planning for before you enable it:
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
-## Observability dashboards
+## Monitoring
 
-For tabbed Datadog and Grafana dashboards and component collection examples, see the [LangSmith observability bundle](examples/langsmith-observability/README.md). Import these definitions into your own monitoring instance. The standalone Classic-format SmithDB Grafana dashboard is available in the same bundle. All dashboard downloads now live in this bundle.
+The [LangSmith observability bundle](examples/langsmith-observability/README.md) holds the Grafana and Datadog dashboards, the recommended alerts for every platform, and what each signal needs collected. Import the dashboards into your own monitoring; this chart installs no monitoring stack.
+
+With the Prometheus Operator, OpenShift user-workload monitoring or Azure Monitor managed Prometheus, the chart can render the collection and the alerts itself. Everything under `monitoring` is off by default:
+
+```yaml
+monitoring:
+  podMonitor:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack   # what your Prometheus selects PodMonitors by
+  prometheusRule:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack
+  networkPolicy:
+    enabled: true                      # only with a default-deny policy in the namespace; without one it blocks all other traffic to LangSmith
+    from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: monitoring
+```
+
+On Azure Monitor managed Prometheus, set `monitoring.podMonitor.apiVersion: azmonitoring.coreos.com/v1` and load the alerts from the bundle's `rules/azure-rules.json`; a PrometheusRule does nothing there. On OpenShift, admit the `openshift-user-workload-monitoring` namespace. Other platforms, including Google Cloud Managed Service for Prometheus and Amazon Managed Service for Prometheus, are in the bundle's [collection guide](examples/langsmith-observability/collection/README.md).
 
 ## Sandbox quotas
 
@@ -901,6 +923,17 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | istioGateway.name | string | `"istio-gateway"` |  |
 | istioGateway.namespace | string | `"istio-system"` |  |
 | istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
+| monitoring.networkPolicy.enabled | bool | `false` | Admit the scraper to the metrics ports, for a namespace with a default-deny NetworkPolicy only. A NetworkPolicy isolates every pod it selects and this one selects every pod of the release, so in a namespace without a default-deny it blocks all other traffic to LangSmith: the ingress to the frontend, the backends to their stores. |
+| monitoring.networkPolicy.from | list | `[]` | NetworkPolicy peers the scraper runs as. Required when enabled; for OpenShift, the namespace `openshift-user-workload-monitoring`. |
+| monitoring.podMonitor.apiVersion | string | `"monitoring.coreos.com/v1"` | monitoring.coreos.com/v1 for the Prometheus Operator and OpenShift; azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus. |
+| monitoring.podMonitor.enabled | bool | `false` | Render a PodMonitor for every LangSmith and SmithDB workload that serves /metrics. |
+| monitoring.podMonitor.interval | string | `"30s"` | Scrape interval. |
+| monitoring.podMonitor.labels | object | `{}` | Labels your Prometheus selects PodMonitors by, such as `release: kube-prometheus-stack`. |
+| monitoring.podMonitor.metricRelabelings | list | `[]` | Relabelings applied to every sample before ingestion. |
+| monitoring.podMonitor.relabelings | list | `[]` | Relabelings applied to every endpoint before scraping. |
+| monitoring.prometheusRule.disabled | list | `[]` | Signal ids (examples/langsmith-observability/SIGNALS.md) whose alerts to leave out. |
+| monitoring.prometheusRule.enabled | bool | `false` | Render the recommended alerts as a PrometheusRule, scoped to this release's namespace. |
+| monitoring.prometheusRule.labels | object | `{}` | Labels your Prometheus selects rules by, such as `release: kube-prometheus-stack`. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |
