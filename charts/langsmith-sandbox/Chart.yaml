@@ -5,5 +5,5 @@ maintainers:
     email: ankush@langchain.dev
 description: Helm chart to deploy the LangSmith sandbox runtime in a dedicated Kubernetes cluster.
 type: application
-version: 0.18.19
-appVersion: "0.18.2026121000"
+version: 0.18.20
+appVersion: "0.18.2026121100"
