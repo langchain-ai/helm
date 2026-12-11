@@ -42,7 +42,7 @@ groups:
           signal: "redis-evictions"
         annotations:
           summary: "Runs lost: Redis evicted keys: {{ $value | humanize }} in {{ $labels.namespace }}"
-          description: "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere."
+          description: "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster: runs lost this way leave no error anywhere."
           runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost"
       - alert: "LangSmithFeedbackLost"
         expr: "(ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\"{ns}\",task=\"persist_batched_feedbacks\",attempt=\"12\"}[15m]) or increase(langsmith_ingest_task_failures_total{namespace=~\"{ns}\",task=~\"smithdb_feedback_mutation|coalesced_smithdb_feedbacks\",attempt=\"25\"}[15m])))) >= 1"
@@ -102,7 +102,7 @@ groups:
           signal: "backlog-retries"
         annotations:
           summary: "Ingestion tasks waiting for a retry: {{ $value | humanize }} in {{ $labels.namespace }}"
-          description: "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission."
+          description: "Writes fail and are retried. Read ingest-queue's and smithdb's logs; a missing permission on the object store or its encryption key is a common cause."
           runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old"
       - alert: "LangSmithFeedbackBacklogAge"
         expr: "(max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\"{ns}\",queue=\"feedback\"})) >= 1800"
@@ -374,7 +374,7 @@ groups:
           signal: "oom-killed"
         annotations:
           summary: "Containers OOM-killed in 30 minutes: {{ $value | humanize }} in {{ $labels.namespace }}"
-          description: "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory."
+          description: "A container ran out of memory. CPU autoscalers never react to this: a pod can be killed for memory at low CPU. Raise the memory limit, or scale on memory."
           runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed"
       - alert: "LangSmithPodMemory"
         expr: "(100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\"{ns}\",container!=\"\"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\"{ns}\",resource=\"memory\"}))) >= 95"

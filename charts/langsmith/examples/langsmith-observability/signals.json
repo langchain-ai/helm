@@ -43,8 +43,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithTargetsDown",
-      "credit": "Dave Stampfli's AKS kit"
+      "alert": "LangSmithTargetsDown"
     },
     {
       "id": "metrics-missing",
@@ -67,8 +66,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithMetricsMissing",
-      "credit": "The bundle's 'check scraper health before reading an empty panel'"
+      "alert": "LangSmithMetricsMissing"
     },
     {
       "id": "runs-lost",
@@ -91,8 +89,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithRunsLost",
-      "credit": "Alert 1"
+      "alert": "LangSmithRunsLost"
     },
     {
       "id": "redis-evictions",
@@ -109,14 +106,13 @@
       "needs": [
         "redis-exporter"
       ],
-      "action": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere.",
+      "action": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster: runs lost this way leave no error anywhere.",
       "runbook": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost",
       "docs": "1-runs-are-lost",
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithRedisEvictions",
-      "credit": "Alert 1; a production installation, 2026-11"
+      "alert": "LangSmithRedisEvictions"
     },
     {
       "id": "feedback-lost",
@@ -139,8 +135,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithFeedbackLost",
-      "credit": "Alert 2; a feedback retry loop in production, 2026-11"
+      "alert": "LangSmithFeedbackLost"
     },
     {
       "id": "ingest-api-errors",
@@ -163,8 +158,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": "sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\"{ns}\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[10m])) >= 50",
-      "alert": "LangSmithIngestApiErrors",
-      "credit": "Dave Stampfli's load test: Redis OOM-killed, every request 500"
+      "alert": "LangSmithIngestApiErrors"
     },
     {
       "id": "ingest-api-latency",
@@ -187,8 +181,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "Ben Nagengast's instance-health API latency (langchainplus#63910's routes)"
+      "alert": null
     },
     {
       "id": "redis-memory",
@@ -211,8 +204,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithRedisMemory",
-      "credit": "Alert 4; two production installations; Dave Stampfli's load test"
+      "alert": "LangSmithRedisMemory"
     },
     {
       "id": "redis-hours-to-full",
@@ -235,8 +227,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithRedisHoursToFull",
-      "credit": "Dave Stampfli's Redis sizing (1.9 KB a run for 6 hours on 0.17)"
+      "alert": "LangSmithRedisHoursToFull"
     },
     {
       "id": "redis-cpu",
@@ -259,8 +250,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "The bare-metal module's Redis sizing (throttled in 25% of periods at 1 CPU); Mission Control's Redis probe"
+      "alert": null
     },
     {
       "id": "redis-client-errors",
@@ -283,8 +273,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "Datadog SmithDB tab, Redis section"
+      "alert": null
     },
     {
       "id": "backlog-age",
@@ -307,8 +296,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithBacklogAge",
-      "credit": "Alert 3; a KMS denial and a write backlog in production"
+      "alert": "LangSmithBacklogAge"
     },
     {
       "id": "backlog-retries",
@@ -325,14 +313,13 @@
       "needs": [
         "langsmith"
       ],
-      "action": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission.",
+      "action": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; a missing permission on the object store or its encryption key is a common cause.",
       "runbook": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old",
       "docs": "3-the-ingestion-backlog-gets-old",
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithBacklogRetries",
-      "credit": "Alert 3; a production installation, 2026-12"
+      "alert": "LangSmithBacklogRetries"
     },
     {
       "id": "feedback-backlog-age",
@@ -355,8 +342,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithFeedbackBacklogAge",
-      "credit": "A feedback retry loop in production, 2026-11"
+      "alert": "LangSmithFeedbackBacklogAge"
     },
     {
       "id": "smithdb-write-failures",
@@ -379,8 +365,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": "sum by (namespace) (increase(server_requests_duration_count{namespace=~\"{ns}\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) >= 50",
-      "alert": "LangSmithSmithdbWriteFailures",
-      "credit": "Alert 5"
+      "alert": "LangSmithSmithdbWriteFailures"
     },
     {
       "id": "slow-writes",
@@ -403,8 +388,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithSlowWrites",
-      "credit": "Alert 8"
+      "alert": "LangSmithSlowWrites"
     },
     {
       "id": "object-store-latency",
@@ -427,8 +411,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "LangSmith Lite (SIZING.md, The disk)"
+      "alert": null
     },
     {
       "id": "segments-not-draining",
@@ -451,8 +434,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithSegmentsNotDraining",
-      "credit": "LangSmith Lite"
+      "alert": "LangSmithSegmentsNotDraining"
     },
     {
       "id": "api-errors",
@@ -475,8 +457,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": "sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\"{ns}\",status_code=~\"5..\"}[10m])) >= 50",
-      "alert": "LangSmithApiErrors",
-      "credit": "Romain Priour's guidance: alert on every service's HTTP errors, 2026-03"
+      "alert": "LangSmithApiErrors"
     },
     {
       "id": "query-failures",
@@ -499,8 +480,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithQueryFailures",
-      "credit": "Alert 6"
+      "alert": "LangSmithQueryFailures"
     },
     {
       "id": "slow-queries",
@@ -523,8 +503,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithSlowQueries",
-      "credit": "Alert 9"
+      "alert": "LangSmithSlowQueries"
     },
     {
       "id": "reads-refused",
@@ -547,8 +526,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithReadsRefused",
-      "credit": "LangSmith Lite"
+      "alert": "LangSmithReadsRefused"
     },
     {
       "id": "admission-rejections",
@@ -571,8 +549,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "Datadog SmithDB tab; separate query pools in production, 2026-11"
+      "alert": null
     },
     {
       "id": "compaction-backlog",
@@ -595,8 +572,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithCompactionBacklog",
-      "credit": "Alert 10"
+      "alert": "LangSmithCompactionBacklog"
     },
     {
       "id": "compaction-oldest-age",
@@ -619,8 +595,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithCompactionOldestAge",
-      "credit": "Dave Stampfli's AKS kit"
+      "alert": "LangSmithCompactionOldestAge"
     },
     {
       "id": "compaction-stopped",
@@ -643,8 +618,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithCompactionStopped",
-      "credit": "Alert 11"
+      "alert": "LangSmithCompactionStopped"
     },
     {
       "id": "compaction-failures",
@@ -667,8 +641,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithCompactionFailures",
-      "credit": "Alert 11; a production installation, 2026-12"
+      "alert": "LangSmithCompactionFailures"
     },
     {
       "id": "compaction-workers-saturated",
@@ -691,8 +664,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithCompactionWorkersSaturated",
-      "credit": "Dave Stampfli's AKS kit"
+      "alert": "LangSmithCompactionWorkersSaturated"
     },
     {
       "id": "compaction-skipped-capacity",
@@ -715,8 +687,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "Dave Stampfli's AKS kit"
+      "alert": null
     },
     {
       "id": "clickhouse-parts",
@@ -739,8 +710,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithClickhouseParts",
-      "credit": "Mission Control's ClickHouse probe (parts_to_throw_insert at 300)"
+      "alert": "LangSmithClickhouseParts"
     },
     {
       "id": "metastore-connections",
@@ -763,8 +733,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithMetastoreConnections",
-      "credit": "Alert 7"
+      "alert": "LangSmithMetastoreConnections"
     },
     {
       "id": "metastore-cpu",
@@ -788,8 +757,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithMetastoreCpu",
-      "credit": "Alert 7; LangSmith Lite"
+      "alert": "LangSmithMetastoreCpu"
     },
     {
       "id": "volume-used",
@@ -812,8 +780,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithVolumeUsed",
-      "credit": "Alert 7 (storage); LangSmith Lite's data disk"
+      "alert": "LangSmithVolumeUsed"
     },
     {
       "id": "object-store-errors",
@@ -836,8 +803,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithObjectStoreErrors",
-      "credit": "A KMS denial in production; Dave Stampfli's AKS kit"
+      "alert": "LangSmithObjectStoreErrors"
     },
     {
       "id": "agent-run-wait",
@@ -860,8 +826,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithAgentRunWait",
-      "credit": "The LangGraph API server's run queue alert at 300 s (langgraph_api/metrics_otlp.py)"
+      "alert": "LangSmithAgentRunWait"
     },
     {
       "id": "agent-workers-busy",
@@ -884,8 +849,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "The Deployments page's worker metrics"
+      "alert": null
     },
     {
       "id": "agent-api-errors",
@@ -908,8 +872,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": "sum by (namespace) (increase(lg_api_http_requests_total{namespace=~\"{ns}\",status=~\"5..\"}[10m])) >= 50",
-      "alert": "LangSmithAgentApiErrors",
-      "credit": "The Deployments page's HTTP metrics"
+      "alert": "LangSmithAgentApiErrors"
     },
     {
       "id": "agent-db-errors",
@@ -932,8 +895,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "The Deployments page's pool metrics"
+      "alert": null
     },
     {
       "id": "licence-check-failing",
@@ -956,8 +918,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithLicenceCheckFailing",
-      "credit": "A lab install whose key expired, 2026-12-10; a licence that expired in production, 2026-11"
+      "alert": "LangSmithLicenceCheckFailing"
     },
     {
       "id": "usage-reports-failing",
@@ -980,8 +941,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "A licence that expired in production, 2026-11; a TLS-inspecting proxy, 2026-11"
+      "alert": null
     },
     {
       "id": "engine-licence-rejected",
@@ -1004,8 +964,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "Engine's usage reporter (smith-go engine/usage)"
+      "alert": null
     },
     {
       "id": "tool-call-errors",
@@ -1028,8 +987,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "The tool gateway's own metrics (smith-go managedtools)"
+      "alert": null
     },
     {
       "id": "no-pods",
@@ -1052,8 +1010,7 @@
       "zero_when_absent": false,
       "no_data": true,
       "guard": null,
-      "alert": "LangSmithNoPods",
-      "credit": "Alert 12; LangSmith Lite (every deployment, not SmithDB's alone)"
+      "alert": "LangSmithNoPods"
     },
     {
       "id": "stores-down",
@@ -1076,8 +1033,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithStoresDown",
-      "credit": "Mission Control's workload_unavailable rule"
+      "alert": "LangSmithStoresDown"
     },
     {
       "id": "restarts",
@@ -1100,8 +1056,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithRestarts",
-      "credit": "Alert 13"
+      "alert": "LangSmithRestarts"
     },
     {
       "id": "oom-killed",
@@ -1118,14 +1073,13 @@
       "needs": [
         "kube-state-metrics"
       ],
-      "action": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
+      "action": "A container ran out of memory. CPU autoscalers never react to this: a pod can be killed for memory at low CPU. Raise the memory limit, or scale on memory.",
       "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed",
       "docs": null,
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithOomKilled",
-      "credit": "A production installation, 2026-11"
+      "alert": "LangSmithOomKilled"
     },
     {
       "id": "pod-memory",
@@ -1149,8 +1103,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithPodMemory",
-      "credit": "LangSmith Lite; Dave Stampfli's AKS kit"
+      "alert": "LangSmithPodMemory"
     },
     {
       "id": "cpu-throttled",
@@ -1167,14 +1120,13 @@
       "needs": [
         "kubelet"
       ],
-      "action": "A throttled Go pod stalls for the rest of its window. One installation's ingest-queue ran at a 1-CPU limit; raise the CPU limit of the pod that tops this.",
+      "action": "A throttled Go pod stalls for the rest of its window. Raise the CPU limit of the pod that tops this.",
       "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#cpu-throttled",
       "docs": null,
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "LangSmith Lite; a production installation"
+      "alert": null
     },
     {
       "id": "autoscaler-at-max",
@@ -1197,8 +1149,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "Datadog SmithDB tab; an autoscaler that never scaled, in production"
+      "alert": null
     },
     {
       "id": "pods-not-starting",
@@ -1221,8 +1172,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithPodsNotStarting",
-      "credit": "Insights and Chat behind a TLS-inspecting proxy, 2026-11"
+      "alert": "LangSmithPodsNotStarting"
     },
     {
       "id": "pods-unschedulable",
@@ -1245,8 +1195,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithPodsUnschedulable",
-      "credit": "OpenShift SmithDB and Fleet CPU shortfall (terraform#630 session log); bare-metal datastores Pending for ten minutes (2026-10-30)"
+      "alert": "LangSmithPodsUnschedulable"
     },
     {
       "id": "pods-evicted",
@@ -1269,8 +1218,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "Mission Control's evicted_pods rule"
+      "alert": null
     },
     {
       "id": "jobs-failed",
@@ -1293,8 +1241,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "The module's deploy script, which reports failed hook Jobs for the same reason"
+      "alert": null
     },
     {
       "id": "autoscaler-blind",
@@ -1317,8 +1264,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "KEDA rejecting the queue ScaledObjects, 2026-12"
+      "alert": null
     },
     {
       "id": "claims-unbound",
@@ -1341,8 +1287,7 @@
       "zero_when_absent": true,
       "no_data": false,
       "guard": null,
-      "alert": null,
-      "credit": "OpenShift's existing-cluster install, terraform#630"
+      "alert": null
     },
     {
       "id": "certificate-expiry",
@@ -1365,101 +1310,7 @@
       "zero_when_absent": false,
       "no_data": false,
       "guard": null,
-      "alert": "LangSmithCertificateExpiry",
-      "credit": "cert-manager's renewal window"
-    }
-  ],
-  "gaps": [
-    {
-      "id": "smithdb-panics",
-      "tab": "Resources",
-      "need": "SmithDB panics (alert 14) are only in its logs; Prometheus-only installs cannot see them.",
-      "ask": "A smithdb_panics_total counter, by component.",
-      "who": "Steffen Hausmann's alert 14"
-    },
-    {
-      "id": "compaction-window-lag",
-      "tab": "Compaction",
-      "need": "Compaction windows that lag (seen in production, 2026-12) are visible only by querying the metastore.",
-      "ask": "A gauge of the oldest compaction window's age, in the critical export set.",
-      "who": "Ben Nagengast"
-    },
-    {
-      "id": "ingest-queue-concurrency",
-      "tab": "Scaling",
-      "need": "Ingest-queue's task slots are its first ceiling (about 109 runs/s on one 1-CPU pod), but the configured concurrency is not exported, so saturation can only be inferred.",
-      "ask": "A langsmith_asynq_worker_concurrency gauge per pod, beside asynq_*_active.",
-      "who": "Dave Stampfli's load test"
-    },
-    {
-      "id": "worker-semaphores-off",
-      "tab": "Write path",
-      "need": "langsmith_asynq_worker_semaphore_* exist but are off by default (ASYNC_WORKER_SEMAPHORE_METRICS_ENABLED=false).",
-      "ask": "Enable them by default, or in the chart.",
-      "who": "smith-go config"
-    },
-    {
-      "id": "redis-runs-held",
-      "tab": "Scaling",
-      "need": "Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds.",
-      "ask": "A gauge of runs and bytes held in Redis, by key family.",
-      "who": "Dave Stampfli; a production installation's Redis cost"
-    },
-    {
-      "id": "smithdb-memory-detail",
-      "tab": "Resources",
-      "need": "SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install.",
-      "ask": "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
-      "who": "Tobias Lindaaker"
-    },
-    {
-      "id": "local-volumes",
-      "tab": "Stores",
-      "need": "Volumes on a node's own disk (k3s's local-path, any hostPath provisioner) report no usage to the kubelet, so volume fullness reads no data there; only a CSI driver reports it.",
-      "ask": "Watch the node's data disk with node-exporter (LangSmith Lite does), or a CSI driver that reports volume statistics.",
-      "who": "The first live run on bare metal, 2026-12-10"
-    },
-    {
-      "id": "model-gateway",
-      "tab": "Egress",
-      "need": "The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible.",
-      "ask": "A /metrics endpoint with calls by provider, model and status.",
-      "who": "This bundle's component survey, 2026-12-10"
-    },
-    {
-      "id": "licence-expiry",
-      "tab": "Egress",
-      "need": "A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
-      "ask": "A langsmith_license_expiry_timestamp_seconds gauge.",
-      "who": "A production installation's ask, 2026-11"
-    },
-    {
-      "id": "licence-check",
-      "tab": "Egress",
-      "need": "A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it, and only after the fact (the licence-check-failing signal).",
-      "ask": "A counter of licence checks by result.",
-      "who": "a TLS-inspecting proxy, 2026-11"
-    },
-    {
-      "id": "agent-deployments",
-      "tab": "Agents",
-      "need": "Agent deployments the operator creates carry no app.kubernetes.io labels and may run outside the release's namespace, so the chart's PodMonitor cannot select them.",
-      "ask": "The chart's standard labels on operator-made pods.",
-      "who": "This bundle's component survey, 2026-12-10"
-    },
-    {
-      "id": "silent-workers",
-      "tab": "Agents",
-      "need": "LangSmith's own queue workers, ace-backend, the frontend and the operator serve no metrics; only their pods' state is visible.",
-      "ask": "A /metrics endpoint on each, or the queue worker's SAQ_METRICS_PORT set by the chart.",
-      "who": "This bundle's component survey, 2026-12-10"
-    },
-    {
-      "id": "clickhouse-read-share",
-      "tab": "Read path",
-      "need": "Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric.",
-      "ask": "A counter of reads served by each store.",
-      "who": "A production installation migrating to SmithDB"
+      "alert": "LangSmithCertificateExpiry"
     }
   ]
 }

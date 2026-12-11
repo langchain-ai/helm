@@ -55,9 +55,6 @@ Overview, appear only where the selected namespaces run those Deployments (read 
 so a product that runs without its metrics collected still appears, and reads "No data"). This needs
 Grafana 13's dashboard layouts; the Classic dashboard shows every row.
 
-A tab that cannot measure something because LangSmith does not export it says so at its end. The same
-gaps are listed in [SIGNALS.md](SIGNALS.md#not-measurable-yet), each with the metric it needs.
-
 Select one Prometheus **Data source** and the **Namespace(s)** to watch; each graph draws one line per
 namespace, so one Grafana can watch several installations. Set the data source's scrape interval to the
 interval your targets are scraped at, or the breakdown graphs' rate windows come out empty

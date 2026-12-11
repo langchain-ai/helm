@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from catalog.panels import INTROS, PANELS, REPEATS
-from catalog.signals import GAPS, LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_SECTIONS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS, guides
+from catalog.signals import LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_SECTIONS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS, guides
 
 # LangChain brand: the status colours for levels, the one accent for series (shaded when several).
 PASS, WARN, FAIL, ACCENT, NEUTRAL = "#8CDB9B", "#FBB0A5", "#DB8C8C", "#7FC8FF", "#40668D"
@@ -239,14 +239,6 @@ def intro(tab):
     return text
 
 
-def gaps_text(tab):
-    items = [g for g in GAPS if g.tab == tab]
-    if not items:
-        return None
-    lines = "\n".join(f"- {g.need} Needed upstream: {g.ask} ({g.who})" for g in items)
-    return f"**Not measurable yet.**\n\n{lines}"
-
-
 def sections(tab):
     order = []
     for name in [s.section for s in SIGNALS if s.tab == tab] + [p.section for p in PANELS if p.tab == tab]:
@@ -274,9 +266,9 @@ def firing_now():
              f' and on (alertname, namespace) ALERTS{{alertstate="firing",signal!="",namespace=~"{NAMESPACE}"}}')
     return {
         "type": "table", "title": "Firing now", "datasource": DATASOURCE,
-        "description": "Every alert of this bundle's rules that fires in the selected namespaces, the longest "
-                       "first. Empty means nothing fires, once the rules are loaded (monitoring.prometheusRule, "
-                       "or a file under rules/); without them this table is always empty.",
+        "description": "Every LangSmith alert firing in the selected namespaces, the longest first. Empty means "
+                       "nothing fires once the alert rules are installed (the chart's monitoring.prometheusRule, "
+                       "or the rules files beside this dashboard); without them it is always empty.",
         "targets": [{"refId": "A", "expr": since, "instant": True, "range": False, "format": "table",
                      "datasource": DATASOURCE}],
         "transformations": [{"id": "organize", "options": {
@@ -345,10 +337,6 @@ def path_tab(tab):
     by_id = {s.id: s for s in SIGNALS}
     for signal_id in REPEATS.get(tab, ()):
         grid.add(signal_graph(by_id[signal_id]), 8, 9)
-    note = gaps_text(tab)
-    if note:
-        grid.row("Not measurable yet")
-        grid.text(note, 2 + note.count("\n- "))
     return grid.panels
 
 

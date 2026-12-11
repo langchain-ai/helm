@@ -96,7 +96,7 @@ PANELS = (
         ('max by (namespace) (langsmith_asynq_feedback_queue_pending{namespace=~"{ns}"})', "{{namespace}} pending"),
         ('max by (namespace) (langsmith_asynq_feedback_queue_retry{namespace=~"{ns}"})', "{{namespace}} waiting for a retry"),
     ), "short", "Retries are usually feedback that arrived before its run; they hold the worker slots runs "
-       "need (a feedback retry loop in production, 2026-11; the Datadog SmithDB tab)."),
+       "need."),
     Panel("Write path", "Ingest queues", "Oldest waiting task by queue", (
         ('max by (queue) (langsmith_asynq_queue_latency_seconds{namespace=~"{ns}"})', "{{queue}}"),
     ), "s", "Every asynq queue: ingestion and its partitions, feedback, upgrades, webhooks."),
@@ -152,7 +152,7 @@ PANELS = (
     Panel("Read path", "Queries", "Peak memory per query, p99, by source (top 8)", (
         (f'topk(8, histogram_quantile(0.99, sum by (le, query_source_name) (rate(query_execution_max_mem_used_bytes_bucket{{namespace=~"{{ns}}"}}{R}))))',
          "{{query_source_name}}"),
-    ), "bytes", "One heavy query can OOM a query pod at low CPU, as in production; route heavy reads to stats-query."),
+    ), "bytes", "One heavy query can OOM a query pod at low CPU; route heavy reads to stats-query."),
 
     # Read path: API
     Panel("Read path", "API", "API errors by service", (

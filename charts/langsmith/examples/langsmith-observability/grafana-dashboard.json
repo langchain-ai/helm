@@ -76,7 +76,7 @@
         "spec": {
           "id": 10001,
           "title": "Firing now",
-          "description": "Every alert of this bundle's rules that fires in the selected namespaces, the longest first. Empty means nothing fires, once the rules are loaded (monitoring.prometheusRule, or a file under rules/); without them this table is always empty.",
+          "description": "Every LangSmith alert firing in the selected namespaces, the longest first. Empty means nothing fires once the alert rules are installed (the chart's monitoring.prometheusRule, or the rules files beside this dashboard); without them it is always empty.",
           "links": [],
           "transparent": false,
           "data": {
@@ -1413,7 +1413,7 @@
         "spec": {
           "id": 10012,
           "title": "Runs lost: Redis evicted keys",
-          "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
+          "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster: runs lost this way leave no error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
           "links": [
             {
               "title": "What to do",
@@ -2259,7 +2259,7 @@
         "spec": {
           "id": 10020,
           "title": "Ingestion tasks waiting for a retry",
-          "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
+          "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; a missing permission on the object store or its encryption key is a common cause.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
           "links": [
             {
               "title": "What to do",
@@ -5770,7 +5770,7 @@
         "spec": {
           "id": 10053,
           "title": "Containers OOM-killed in 30 minutes",
-          "description": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
+          "description": "A container ran out of memory. CPU autoscalers never react to this: a pod can be killed for memory at low CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
           "links": [
             {
               "title": "What to do",
@@ -6849,7 +6849,7 @@
         "spec": {
           "id": 20002,
           "title": "Runs lost: Redis evicted keys",
-          "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
+          "description": "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster: runs lost this way leave no error anywhere.\n\nLevels: alert at or above 1 for 0m (urgent). Needs: redis_exporter pointed at LangSmith's Redis, running in the LangSmith namespace.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
           "links": [
             {
               "title": "What to do",
@@ -8235,7 +8235,7 @@
         "spec": {
           "id": 20015,
           "title": "Ingestion tasks waiting for a retry",
-          "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
+          "description": "Writes fail and are retried. Read ingest-queue's and smithdb's logs; a missing permission on the object store or its encryption key is a common cause.\n\nLevels: early level at or above 100; alert at or above 1000 for 30m (urgent). Needs: LangSmith service metrics.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
           "links": [
             {
               "title": "What to do",
@@ -8782,7 +8782,7 @@
         "spec": {
           "id": 20019,
           "title": "Feedback tasks: pending and waiting for a retry",
-          "description": "Retries are usually feedback that arrived before its run; they hold the worker slots runs need (a feedback retry loop in production, 2026-11; the Datadog SmithDB tab).\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
+          "description": "Retries are usually feedback that arrived before its run; they hold the worker slots runs need.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-ingestion-write-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the write path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#langsmith-ingestion-falls-behind\" target=\"_blank\" rel=\"noopener noreferrer\">Ingestion falls behind</a>",
           "links": [],
           "transparent": false,
           "data": {
@@ -10355,39 +10355,6 @@
           }
         }
       },
-      "write-path-20034": {
-        "kind": "Panel",
-        "spec": {
-          "id": 20034,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- langsmith_asynq_worker_semaphore_* exist but are off by default (ASYNC_WORKER_SEMAPHORE_METRICS_ENABLED=false). Needed upstream: Enable them by default, or in the chart. (smith-go config)"
-              },
-              "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "read-path-30000": {
         "kind": "Panel",
         "spec": {
@@ -11530,7 +11497,7 @@
         "spec": {
           "id": 30012,
           "title": "Peak memory per query, p99, by source (top 8)",
-          "description": "One heavy query can OOM a query pod at low CPU, as in production; route heavy reads to stats-query.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-querying-read-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the read path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#compaction-falls-behind-and-queries-get-slow\" target=\"_blank\" rel=\"noopener noreferrer\">Queries get slow</a>",
+          "description": "One heavy query can OOM a query pod at low CPU; route heavy reads to stats-query.\n\n<a href=\"https://docs.langchain.com/langsmith/self-host-scale#trace-querying-read-path\" target=\"_blank\" rel=\"noopener noreferrer\">Scale the read path</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-smithdb-common-issues#compaction-falls-behind-and-queries-get-slow\" target=\"_blank\" rel=\"noopener noreferrer\">Queries get slow</a>",
           "links": [],
           "transparent": false,
           "data": {
@@ -11612,39 +11579,6 @@
                     ]
                   }
                 },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "read-path-30013": {
-        "kind": "Panel",
-        "spec": {
-          "id": 30013,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric. Needed upstream: A counter of reads served by each store. (A production installation migrating to SmithDB)"
-              },
-              "fieldConfig": {
-                "defaults": {},
                 "overrides": []
               }
             }
@@ -12993,39 +12927,6 @@
           }
         }
       },
-      "compaction-40013": {
-        "kind": "Panel",
-        "spec": {
-          "id": 40013,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- Compaction windows that lag (seen in production, 2026-12) are visible only by querying the metastore. Needed upstream: A gauge of the oldest compaction window's age, in the critical export set. (Ben Nagengast)"
-              },
-              "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "stores-50000": {
         "kind": "Panel",
         "spec": {
@@ -14176,39 +14077,6 @@
           }
         }
       },
-      "stores-50011": {
-        "kind": "Panel",
-        "spec": {
-          "id": 50011,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- Volumes on a node's own disk (k3s's local-path, any hostPath provisioner) report no usage to the kubelet, so volume fullness reads no data there; only a CSI driver reports it. Needed upstream: Watch the node's data disk with node-exporter (LangSmith Lite does), or a CSI driver that reports volume statistics. (The first live run on bare metal, 2026-12-10)"
-              },
-              "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "agents-60000": {
         "kind": "Panel",
         "spec": {
@@ -15195,39 +15063,6 @@
                     ]
                   }
                 },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "agents-60010": {
-        "kind": "Panel",
-        "spec": {
-          "id": 60010,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- Agent deployments the operator creates carry no app.kubernetes.io labels and may run outside the release's namespace, so the chart's PodMonitor cannot select them. Needed upstream: The chart's standard labels on operator-made pods. (This bundle's component survey, 2026-12-10)\n- LangSmith's own queue workers, ace-backend, the frontend and the operator serve no metrics; only their pods' state is visible. Needed upstream: A /metrics endpoint on each, or the queue worker's SAQ_METRICS_PORT set by the chart. (This bundle's component survey, 2026-12-10)"
-              },
-              "fieldConfig": {
-                "defaults": {},
                 "overrides": []
               }
             }
@@ -16387,39 +16222,6 @@
           }
         }
       },
-      "egress-70010": {
-        "kind": "Panel",
-        "spec": {
-          "id": 70010,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible. Needed upstream: A /metrics endpoint with calls by provider, model and status. (This bundle's component survey, 2026-12-10)\n- A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read. Needed upstream: A langsmith_license_expiry_timestamp_seconds gauge. (A production installation's ask, 2026-11)\n- A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it, and only after the fact (the licence-check-failing signal). Needed upstream: A counter of licence checks by result. (a TLS-inspecting proxy, 2026-11)"
-              },
-              "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "resources-80000": {
         "kind": "Panel",
         "spec": {
@@ -16777,7 +16579,7 @@
         "spec": {
           "id": 80004,
           "title": "Containers OOM-killed in 30 minutes",
-          "description": "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
+          "description": "A container ran out of memory. CPU autoscalers never react to this: a pod can be killed for memory at low CPU. Raise the memory limit, or scale on memory.\n\nLevels: alert at or above 1 for 0m (non-urgent). Needs: kube-state-metrics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
           "links": [
             {
               "title": "What to do",
@@ -16992,7 +16794,7 @@
         "spec": {
           "id": 80006,
           "title": "CPU throttled, most throttled pod",
-          "description": "A throttled Go pod stalls for the rest of its window. One installation's ingest-queue ran at a 1-CPU limit; raise the CPU limit of the pod that tops this.\n\nLevels: shown, never alerted. Needs: the kubelet's cAdvisor and volume statistics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#cpu-throttled\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
+          "description": "A throttled Go pod stalls for the rest of its window. Raise the CPU limit of the pod that tops this.\n\nLevels: shown, never alerted. Needs: the kubelet's cAdvisor and volume statistics.\n\n<a href=\"https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#cpu-throttled\" target=\"_blank\" rel=\"noopener noreferrer\">What to do</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-host-scale#default-resource-requests-and-limits\" target=\"_blank\" rel=\"noopener noreferrer\">Default requests, limits and autoscaling</a> \u00b7 <a href=\"https://docs.langchain.com/langsmith/self-hosted-autoscaling-overrides\" target=\"_blank\" rel=\"noopener noreferrer\">Autoscaling overrides</a>",
           "links": [
             {
               "title": "What to do",
@@ -18482,39 +18284,6 @@
           }
         }
       },
-      "resources-80021": {
-        "kind": "Panel",
-        "spec": {
-          "id": 80021,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- SmithDB panics (alert 14) are only in its logs; Prometheus-only installs cannot see them. Needed upstream: A smithdb_panics_total counter, by component. (Steffen Hausmann's alert 14)\n- SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install. Needed upstream: Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set. (Tobias Lindaaker)"
-              },
-              "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "scaling-90000": {
         "kind": "Panel",
         "spec": {
@@ -19252,39 +19021,6 @@
                     ]
                   }
                 },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "scaling-90007": {
-        "kind": "Panel",
-        "spec": {
-          "id": 90007,
-          "title": "",
-          "description": "",
-          "links": [],
-          "transparent": false,
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "mode": "markdown",
-                "content": "**Not measurable yet.**\n\n- Ingest-queue's task slots are its first ceiling (about 109 runs/s on one 1-CPU pod), but the configured concurrency is not exported, so saturation can only be inferred. Needed upstream: A langsmith_asynq_worker_concurrency gauge per pod, beside asynq_*_active. (Dave Stampfli's load test)\n- Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds. Needed upstream: A gauge of runs and bytes held in Redis, by key family. (Dave Stampfli; a production installation's Redis cost)"
-              },
-              "fieldConfig": {
-                "defaults": {},
                 "overrides": []
               }
             }
@@ -29401,33 +29137,6 @@
                           }
                         }
                       }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 3,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "write-path-20034"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
                     }
                   ]
                 }
@@ -29651,33 +29360,6 @@
                           }
                         }
                       }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 3,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "read-path-30013"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
                     }
                   ]
                 }
@@ -29894,33 +29576,6 @@
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "compaction-40012"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 3,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "compaction-40013"
                                   }
                                 }
                               }
@@ -30170,33 +29825,6 @@
                           }
                         }
                       }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 3,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "stores-50011"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
                     }
                   ]
                 }
@@ -30374,33 +30002,6 @@
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "agents-60009"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 4,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "agents-60010"
                                   }
                                 }
                               }
@@ -30616,33 +30217,6 @@
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "egress-70009"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 5,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "egress-70010"
                                   }
                                 }
                               }
@@ -30977,33 +30551,6 @@
                           }
                         }
                       }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 4,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "resources-80021"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
                     }
                   ]
                 }
@@ -31128,33 +30675,6 @@
                                   "element": {
                                     "kind": "ElementReference",
                                     "name": "scaling-90006"
-                                  }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "kind": "RowsLayoutRow",
-                      "spec": {
-                        "title": "Not measurable yet",
-                        "collapse": false,
-                        "layout": {
-                          "kind": "GridLayout",
-                          "spec": {
-                            "items": [
-                              {
-                                "kind": "GridLayoutItem",
-                                "spec": {
-                                  "x": 0,
-                                  "y": 0,
-                                  "width": 24,
-                                  "height": 4,
-                                  "element": {
-                                    "kind": "ElementReference",
-                                    "name": "scaling-90007"
                                   }
                                 }
                               }

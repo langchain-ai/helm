@@ -178,7 +178,7 @@ SIGNALS = (
     Signal("redis-evictions", "Write path", "Data loss", "Runs lost: Redis evicted keys",
       'ceil(sum by (namespace) (increase(redis_evicted_keys_total{namespace=~"{ns}"}[15m])))',
       "short", "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest "
-      "faster; one installation lost runs this way without an error anywhere.",
+      "faster: runs lost this way leave no error anywhere.",
       "Alert 1; a production installation, 2026-11", ("redis-exporter",), crit=1, severity="urgent", docs="1-runs-are-lost",
       zero_when_absent=True),
     Signal("feedback-lost", "Write path", "Data loss", "Feedback lost: tasks out of retries",
@@ -244,8 +244,8 @@ SIGNALS = (
       warn=600, crit=1800, for_="5m", severity="urgent", docs="3-the-ingestion-backlog-gets-old"),
     Signal("backlog-retries", "Write path", "Ingest queues", "Ingestion tasks waiting for a retry",
       'max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~"{ns}"})',
-      "short", "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from "
-      "6,112 to 16,304 behind one missing KMS permission.",
+      "short", "Writes fail and are retried. Read ingest-queue's and smithdb's logs; a missing permission on the "
+      "object store or its encryption key is a common cause.",
       "Alert 3; a production installation, 2026-12", ("langsmith",),
       warn=100, crit=1000, for_="30m", severity="urgent", docs="3-the-ingestion-backlog-gets-old"),
     Signal("feedback-backlog-age", "Write path", "Ingest queues", "Oldest waiting feedback task",
@@ -452,8 +452,8 @@ SIGNALS = (
       'ceil(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace=~"{ns}"}[30m])'
       ' * on (namespace, pod, container) group_left max by (namespace, pod, container)'
       ' (kube_pod_container_status_last_terminated_reason{namespace=~"{ns}",reason="OOMKilled"})))',
-      "short", "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were "
-      "OOM-killed at 7% CPU. Raise the memory limit, or scale on memory.",
+      "short", "A container ran out of memory. CPU autoscalers never react to this: a pod can be killed for memory "
+      "at low CPU. Raise the memory limit, or scale on memory.",
       "A production installation, 2026-11", ("kube-state-metrics",), crit=1, zero_when_absent=True),
     Signal("pod-memory", "Resources", "Pods", "Memory of its limit, fullest container",
       '100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{'
@@ -464,8 +464,7 @@ SIGNALS = (
     Signal("cpu-throttled", "Resources", "Pods", "CPU throttled, most throttled pod",
       '100 * max by (namespace) (sum by (namespace, pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=~"{ns}"}[5m]))'
       ' / sum by (namespace, pod) (rate(container_cpu_cfs_periods_total{namespace=~"{ns}"}[5m])))',
-      "percent", "A throttled Go pod stalls for the rest of its window. One installation's ingest-queue ran at a 1-CPU "
-      "limit; raise the CPU limit of the pod that tops this.", "LangSmith Lite; a production installation", ("kubelet",)),
+      "percent", "A throttled Go pod stalls for the rest of its window. Raise the CPU limit of the pod that tops this.", "LangSmith Lite; a production installation", ("kubelet",)),
     # Only an autoscaler that can grow: one pinned at its minimum (a bare-metal design leaves no room) is always
     # at its maximum, and six of them read as six warnings on reed-lab with nothing under pressure (2026-12-11).
     Signal("autoscaler-at-max", "Resources", "Pods", "Autoscalers at their maximum",
@@ -519,55 +518,4 @@ SIGNALS = (
       "short", "The UI, the API and sandbox callbacks stop at expiry. cert-manager renews 30 days ahead by "
       "default, so under 14 days means renewal is failing: read the Certificate's events.",
       "cert-manager's renewal window", ("cert-manager",), warn=14, crit=7, below=True, for_="1h"),
-)
-
-
-@dataclass(frozen=True)
-class Gap:
-    id: str
-    tab: str
-    need: str
-    ask: str
-    who: str
-
-
-# What production needs that LangSmith does not export yet. Each is shown on the dashboard where its
-# signal would be, and listed in SIGNALS.md, so the gap is visible rather than silently absent.
-GAPS = (
-    Gap("smithdb-panics", "Resources", "SmithDB panics (alert 14) are only in its logs; Prometheus-only installs cannot see them.",
-        "A smithdb_panics_total counter, by component.", "Steffen Hausmann's alert 14"),
-    Gap("compaction-window-lag", "Compaction", "Compaction windows that lag (seen in production, 2026-12) are visible only by querying the metastore.",
-        "A gauge of the oldest compaction window's age, in the critical export set.", "Ben Nagengast"),
-    Gap("ingest-queue-concurrency", "Scaling", "Ingest-queue's task slots are its first ceiling (about 109 runs/s on one 1-CPU pod), "
-        "but the configured concurrency is not exported, so saturation can only be inferred.",
-        "A langsmith_asynq_worker_concurrency gauge per pod, beside asynq_*_active.", "Dave Stampfli's load test"),
-    Gap("worker-semaphores-off", "Write path", "langsmith_asynq_worker_semaphore_* exist but are off by default "
-        "(ASYNC_WORKER_SEMAPHORE_METRICS_ENABLED=false).", "Enable them by default, or in the chart.", "smith-go config"),
-    Gap("redis-runs-held", "Scaling", "Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes "
-        "payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds.",
-        "A gauge of runs and bytes held in Redis, by key family.", "Dave Stampfli; a production installation's Redis cost"),
-    Gap("smithdb-memory-detail", "Resources", "SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) "
-        "are outside the critical export set, so memory growth has no cause on a default install.",
-        "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
-        "Tobias Lindaaker"),
-    Gap("local-volumes", "Stores", "Volumes on a node's own disk (k3s's local-path, any hostPath provisioner) report no "
-        "usage to the kubelet, so volume fullness reads no data there; only a CSI driver reports it.",
-        "Watch the node's data disk with node-exporter (LangSmith Lite does), or a CSI driver that reports volume statistics.",
-        "The first live run on bare metal, 2026-12-10"),
-    Gap("model-gateway", "Egress", "The model gateway (agent-gateway) serves no metrics, only /health: model provider "
-        "errors, latency and spend through it are invisible.", "A /metrics endpoint with calls by provider, model and status.",
-        "This bundle's component survey, 2026-12-10"),
-    Gap("licence-expiry", "Egress", "A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's "
-        "expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read.",
-        "A langsmith_license_expiry_timestamp_seconds gauge.", "A production installation's ask, 2026-11"),
-    Gap("licence-check", "Egress", "A failed licence check makes platform-backend and ingest-queue exit; only their "
-        "restarts show it, and only after the fact (the licence-check-failing signal).", "A counter of licence checks by result.", "a TLS-inspecting proxy, 2026-11"),
-    Gap("agent-deployments", "Agents", "Agent deployments the operator creates carry no app.kubernetes.io labels and "
-        "may run outside the release's namespace, so the chart's PodMonitor cannot select them.",
-        "The chart's standard labels on operator-made pods.", "This bundle's component survey, 2026-12-10"),
-    Gap("silent-workers", "Agents", "LangSmith's own queue workers, ace-backend, the frontend and the operator serve "
-        "no metrics; only their pods' state is visible.", "A /metrics endpoint on each, or the queue worker's "
-        "SAQ_METRICS_PORT set by the chart.", "This bundle's component survey, 2026-12-10"),
-    Gap("clickhouse-read-share", "Read path", "Whether ClickHouse can be turned off after a SmithDB migration cannot be read from any metric.",
-        "A counter of reads served by each store.", "A production installation migrating to SmithDB"),
 )

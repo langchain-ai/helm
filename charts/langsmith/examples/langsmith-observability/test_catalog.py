@@ -4,7 +4,7 @@ import unittest
 
 from catalog import render
 from catalog.panels import INTROS, PANELS, REPEATS
-from catalog.signals import GAPS, NEEDS, SIGNALS, TABS
+from catalog.signals import NEEDS, SIGNALS, TABS
 from components.langsmith.grafana import PASS, QUIET, build_tabs, steps
 from generate_dashboards import CHART_RULES, local_path
 
@@ -90,9 +90,8 @@ class CatalogTests(unittest.TestCase):
         text = local_path("components/smithdb/datadog.json").read_text()
         linked = set(re.findall(r"self-host-smithdb-alerts#([a-z0-9-]+)", text))
         served = {s.docs for s in SIGNALS if s.docs}
-        # Alert 14 reads logs, which Prometheus cannot; the catalog lists it as a gap instead.
+        # Alert 14 reads logs, which Prometheus cannot: no signal serves it until SmithDB counts panics.
         self.assertEqual(linked - served, {"14-smithdb-panics"})
-        self.assertIn("smithdb-panics", {gap.id for gap in GAPS})
 
     def test_datadog_levels_match_the_catalog(self):
         widgets = {}
@@ -141,9 +140,8 @@ class CatalogTests(unittest.TestCase):
                 result = tiles[s.title]["fieldConfig"]["defaults"]["mappings"][0]["options"]["result"]
                 self.assertEqual(result["color"], QUIET, s.id)
 
-    def test_every_tab_has_an_introduction_and_every_gap_a_home(self):
+    def test_every_tab_has_an_introduction(self):
         self.assertEqual(set(INTROS), set(TABS))
-        self.assertTrue({gap.tab for gap in GAPS} <= set(TABS))
         self.assertTrue(set(REPEATS) <= set(TABS))
         for tab in TABS:
             self.assertTrue(any(s.tab == tab for s in SIGNALS) or any(p.tab == tab for p in PANELS), tab)

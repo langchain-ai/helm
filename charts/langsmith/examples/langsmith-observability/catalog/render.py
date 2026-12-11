@@ -7,7 +7,7 @@ group's rules. Standard library only, like the rest of the bundle.
 """
 import json
 
-from catalog.signals import DOCS, GAPS, LANGSMITH_NAMESPACES, NEEDS, SIGNALS, TABS
+from catalog.signals import DOCS, LANGSMITH_NAMESPACES, NEEDS, SIGNALS, TABS
 
 
 def alert_name(signal):
@@ -126,9 +126,8 @@ def signals_json():
             "warn": s.warn, "crit": s.crit, "below": s.below, "for": s.for_, "severity": s.severity,
             "needs": list(s.needs), "action": s.action, "runbook": s.runbook, "docs": s.docs,
             "zero_when_absent": s.zero_when_absent, "no_data": s.no_data, "guard": s.guard,
-            "alert": alert_name(s) if s.alerting else None, "credit": s.credit,
+            "alert": alert_name(s) if s.alerting else None,
         } for s in SIGNALS],
-        "gaps": [{"id": g.id, "tab": g.tab, "need": g.need, "ask": g.ask, "who": g.who} for g in GAPS],
     }, indent=2) + "\n"
 
 
@@ -164,13 +163,9 @@ def signals_md():
                 "|:--|--:|--:|:--|:--|:--|:--|"]
         for s in rows:
             compare = " (below)" if s.below else ""
-            name = f'<a id="{s.id}"></a>**{s.title}**<br>`{s.id}`, {s.credit}'
+            name = f'<a id="{s.id}"></a>**{s.title}**<br>`{s.id}`'
             out.append(f"| {name} | {level(s.warn)}{compare if s.warn is not None else ''} "
                        f"| {level(s.crit)}{compare if s.crit is not None else ''} | {s.for_ if s.alerting else ''} "
                        f"| {s.severity if s.alerting else 'shown only'} | {', '.join(f'`{n}`' for n in s.needs)} "
                        f"| {s.action} |")
-    out += ["", "## Not measurable yet", "",
-            "What production needs that LangSmith does not export. Each is shown on the dashboard where its",
-            "signal would be.", "", "| Gap | Why it matters | Needed upstream | From |", "|:--|:--|:--|:--|"]
-    out += [f'| <a id="{g.id}"></a>`{g.id}` | {g.need} | {g.ask} | {g.who} |' for g in GAPS]
     return "\n".join(out) + "\n"
