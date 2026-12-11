@@ -6,9 +6,8 @@ component label, and only when this release renders it. */}}
 {{- range $component := include "langsmith.smithdb.metricsComponents" . | fromJsonArray }}
 {{- $http = append $http (include "langsmith.smithdb.componentName" (dict "root" $ "component" $component)) }}
 {{- end }}
-{{- if and (or .Values.fleet.enabled .Values.config.agentBuilder.enabled) .Values.fleetTriggerServer.enabled }}
-{{- $http = append $http (printf "%s-%s" (include "langsmith.fullname" .) .Values.fleetTriggerServer.name) }}
-{{- end }}
+{{- /* Fleet's trigger server is left out: its /metrics answers 401 to a scraper without a token, so it read
+as a target down on every install that runs Fleet (reed-lab, 2026-12-10). */}}
 {{- if eq (include "langsmith.sandboxes.ownClusterEnabled" .) "true" }}
 {{- $http = append $http (printf "%s-%s" (include "langsmith.fullname" .) .Values.sandboxes.sandboxHost.name) }}
 {{- end }}

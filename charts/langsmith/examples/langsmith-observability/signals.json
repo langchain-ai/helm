@@ -806,7 +806,7 @@
       "needs": [
         "kubelet"
       ],
-      "action": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills.",
+      "action": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk.",
       "runbook": "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated",
       "docs": "7-the-metastore-is-saturated",
       "zero_when_absent": false,
@@ -857,7 +857,7 @@
       "action": "A run waits for a free worker before it starts: users wait for a Chat answer or an Insights report. Add queue replicas, or find the runs that hold workers.",
       "runbook": "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-run-wait",
       "docs": null,
-      "zero_when_absent": false,
+      "zero_when_absent": true,
       "no_data": false,
       "guard": null,
       "alert": "LangSmithAgentRunWait",
@@ -1411,6 +1411,13 @@
       "need": "SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install.",
       "ask": "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
       "who": "Tobias Lindaaker"
+    },
+    {
+      "id": "local-volumes",
+      "tab": "Stores",
+      "need": "Volumes on a node's own disk (k3s's local-path, any hostPath provisioner) report no usage to the kubelet, so volume fullness reads no data there; only a CSI driver reports it.",
+      "ask": "Watch the node's data disk with node-exporter (LangSmith Lite does), or a CSI driver that reports volume statistics.",
+      "who": "The first live run on bare metal, 2026-12-10"
     },
     {
       "id": "model-gateway",

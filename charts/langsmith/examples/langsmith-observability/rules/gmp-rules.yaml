@@ -10,7 +10,7 @@ spec:
     - name: "langsmith-overview"
       rules:
         - alert: "LangSmithTargetsDown"
-          expr: "((sum by (namespace) (up{namespace=~\".+\"} == bool 0)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((sum by (namespace) (up{namespace=~\".+\"} == bool 0)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "5m"
           labels:
             severity: "critical"
@@ -20,7 +20,7 @@ spec:
             description: "A pod's metrics endpoint stopped answering. Usually a NetworkPolicy that blocks the scraper, or a pod that restarts. Every other signal of that pod goes quiet with it."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#targets-down"
         - alert: "LangSmithMetricsMissing"
-          expr: "((count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-smithdb-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\".+\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\".+\"})) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-smithdb-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (sys_jemalloc_resident_bytes{namespace=~\".+\"}) or count by (namespace) (kube_pod_status_phase{namespace=~\".+\",pod=~\".*-platform-backend-.*\",phase=\"Running\"} == 1) unless on (namespace) count by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~\".+\"})) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "critical"
@@ -32,7 +32,7 @@ spec:
     - name: "langsmith-write-path"
       rules:
         - alert: "LangSmithRunsLost"
-          expr: "((ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"persist_run_or_parent|persist_batched_runs|upgrade_batched_runs|otel_rootless_topology\",attempt=\"12\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"persist_run_or_parent|persist_batched_runs|upgrade_batched_runs|otel_rootless_topology\",attempt=\"12\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "0m"
           labels:
             severity: "critical"
@@ -42,7 +42,7 @@ spec:
             description: "Runs are lost: writes have failed for about 2.5 hours. Read smithdb's and ingest-queue's logs."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost"
         - alert: "LangSmithRedisEvictions"
-          expr: "((ceil(sum by (namespace) (increase(redis_evicted_keys_total{namespace=~\".+\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((ceil(sum by (namespace) (increase(redis_evicted_keys_total{namespace=~\".+\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "0m"
           labels:
             severity: "critical"
@@ -52,7 +52,7 @@ spec:
             description: "Redis dropped payloads before ingest-queue read them. Give Redis more memory, or ingest faster; one installation lost runs this way without an error anywhere."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#1-runs-are-lost"
         - alert: "LangSmithFeedbackLost"
-          expr: "((ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=\"persist_batched_feedbacks\",attempt=\"12\"}[15m]) or increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"smithdb_feedback_mutation|coalesced_smithdb_feedbacks\",attempt=\"25\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((ceil(sum by (namespace) (increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=\"persist_batched_feedbacks\",attempt=\"12\"}[15m]) or increase(langsmith_ingest_task_failures_total{namespace=~\".+\",task=~\"smithdb_feedback_mutation|coalesced_smithdb_feedbacks\",attempt=\"25\"}[15m])))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "0m"
           labels:
             severity: "critical"
@@ -62,7 +62,7 @@ spec:
             description: "Feedback is lost. Often feedback that arrives before its run is written; read ingest-queue's logs."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#2-feedback-is-lost"
         - alert: "LangSmithIngestApiErrors"
-          expr: "((100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",method=~\"POST|PATCH\",path=~\"(/api)?(/v1)?/runs(/batch|/multipart|/.run_id.)?\",status_code=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "critical"
@@ -72,7 +72,7 @@ spec:
             description: "Clients cannot send traces and retry. Redis down or full is the usual cause (every request's auth lookup reads it); then platform-backend's logs."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#ingest-api-errors"
         - alert: "LangSmithRedisMemory"
-          expr: "((100 * max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"}) / max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0)) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"}) / max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0)) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "critical"
@@ -82,7 +82,7 @@ spec:
             description: "Redis holds every run's payload until its expiry (6 hours by default), so memory grows with throughput. Full, it refuses or evicts runs. Find why ingest is behind before adding memory."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#4-redis-is-almost-full"
         - alert: "LangSmithRedisHoursToFull"
-          expr: "(((max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0) - max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"})) / (max by (namespace) (deriv(redis_memory_used_bytes{namespace=~\".+\"}[1h])) > 0) / 3600) <= 3) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "(((max by (namespace) (redis_memory_max_bytes{namespace=~\".+\"} > 0) - max by (namespace) (redis_memory_used_bytes{namespace=~\".+\"})) / (max by (namespace) (deriv(redis_memory_used_bytes{namespace=~\".+\"}[1h])) > 0) / 3600) <= 3) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "30m"
           labels:
             severity: "warning"
@@ -92,7 +92,7 @@ spec:
             description: "At the current growth Redis fills in this many hours. Growth flattens once the run expiry window is full; growth that does not flatten is a backlog."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#redis-hours-to-full"
         - alert: "LangSmithBacklogAge"
-          expr: "((max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=~\"ingestion.*\"})) >= 1800) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=~\"ingestion.*\"})) >= 1800) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "5m"
           labels:
             severity: "critical"
@@ -102,7 +102,7 @@ spec:
             description: "Runs wait in Redis near their expiry. If ingest-queue's tasks run flat out, add replicas; if each task is slow, read SmithDB's write latency."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old"
         - alert: "LangSmithBacklogRetries"
-          expr: "((max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~\".+\"})) >= 1000) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (langsmith_asynq_ingestion_queue_retry{namespace=~\".+\"})) >= 1000) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "30m"
           labels:
             severity: "critical"
@@ -112,7 +112,7 @@ spec:
             description: "Writes fail and are retried. Read ingest-queue's and smithdb's logs; one installation's grew from 6,112 to 16,304 behind one missing KMS permission."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#3-the-ingestion-backlog-gets-old"
         - alert: "LangSmithFeedbackBacklogAge"
-          expr: "((max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=\"feedback\"})) >= 1800) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (langsmith_asynq_queue_latency_seconds{namespace=~\".+\",queue=\"feedback\"})) >= 1800) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "warning"
@@ -122,7 +122,7 @@ spec:
             description: "Feedback waits; its retries hold the worker slots runs need. Feedback before its run is the usual cause."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#feedback-backlog-age"
         - alert: "LangSmithSmithdbWriteFailures"
-          expr: "((100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\"}[15m]))) >= 5 and on (namespace) (sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) / sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\"}[15m]))) >= 5 and on (namespace) (sum by (namespace) (increase(server_requests_duration_count{namespace=~\".+\",type=\"grpc\",path=~\"(?i)/ingestion\\\\.ingestionservice/.*\",status!=\"0\"}[15m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "critical"
@@ -132,7 +132,7 @@ spec:
             description: "SmithDB cannot make data durable. Check the object store's credentials and the metastore."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#5-writes-fail"
         - alert: "LangSmithSlowWrites"
-          expr: "((histogram_quantile(0.5, sum by (namespace, le) (rate(ingest_batch_latency_bucket{namespace=~\".+\"}[15m])))) >= 2) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((histogram_quantile(0.5, sum by (namespace, le) (rate(ingest_batch_latency_bucket{namespace=~\".+\"}[15m])))) >= 2) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "warning"
@@ -142,7 +142,7 @@ spec:
             description: "A write waits for its flush: healthy is the flush interval plus about 0.2 s. Slow writes come before a backlog; check the object store's latency and the metastore."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#8-writes-are-slow"
         - alert: "LangSmithSegmentsNotDraining"
-          expr: "((clamp_min(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m] offset 30m)), 0)) >= 200) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((clamp_min(min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m])) - min by (namespace) (min_over_time((sum by (namespace) (ingest_pending_segment_entry_count{namespace=~\".+\",level=\"L1\"}))[10m:1m] offset 30m)), 0)) >= 200) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "30m"
           labels:
             severity: "warning"
@@ -154,7 +154,7 @@ spec:
     - name: "langsmith-read-path"
       rules:
         - alert: "LangSmithApiErrors"
-          expr: "((100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[5m])) / sum by (namespace) (rate(langsmith_http_responses_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(langsmith_http_responses_total{namespace=~\".+\",status_code=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "critical"
@@ -164,7 +164,7 @@ spec:
             description: "The UI and API answer with errors. The breakdown names the service; its logs name the cause. Ingest's own errors are on the write path."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#api-errors"
         - alert: "LangSmithQueryFailures"
-          expr: "((100 * max by (namespace) (sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")) / sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")))) >= 10) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * max by (namespace) (sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",status=~\"2|4|8|13|14|15|error|timeout\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")) / sum by (namespace, pool) (label_replace(increase(server_requests_duration_count{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\")))) >= 10) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "critical"
@@ -174,7 +174,7 @@ spec:
             description: "Users see errors or empty pages. The breakdown names the pool; usually slow queries first: check compaction and that pool's memory."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#6-queries-fail"
         - alert: "LangSmithSlowQueries"
-          expr: "((max by (namespace) (histogram_quantile(0.95, sum by (namespace, pool, le) (label_replace(rate(server_requests_duration_bucket{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\"))))) >= 20) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (histogram_quantile(0.95, sum by (namespace, pool, le) (label_replace(rate(server_requests_duration_bucket{namespace=~\".+\",path=~\"(?i)/query\\\\.queryservice/.*\",path!~\"(?i).*/(ingestfeedback|deleteruns)\"}[15m]), \"pool\", \"$1\", \"pod\", \".*-smithdb-(query|stats-query|export|mutations|run-rules)-.*\"))))) >= 20) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "warning"
@@ -184,7 +184,7 @@ spec:
             description: "Pages load slowly. Usually compaction is behind; cheaper to fix early."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#9-queries-are-slow"
         - alert: "LangSmithReadsRefused"
-          expr: "((ceil(sum by (namespace) (increase(query_fanout_limit_exceeded_total{namespace=~\".+\"}[10m])))) >= 50) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((ceil(sum by (namespace) (increase(query_fanout_limit_exceeded_total{namespace=~\".+\"}[10m])))) >= 50) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "warning"
@@ -196,7 +196,7 @@ spec:
     - name: "langsmith-compaction"
       rules:
         - alert: "LangSmithCompactionBacklog"
-          expr: "((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"})) >= 1000) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"})) >= 1000) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "2h"
           labels:
             severity: "warning"
@@ -206,7 +206,7 @@ spec:
             description: "Reads scan more segments each day. Add compaction workers or their CPU. A v0.18 upgrade rebuilds a lookup table and runs high for 7 to 10 days on purpose."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#10-compaction-falls-behind"
         - alert: "LangSmithCompactionOldestAge"
-          expr: "((max by (namespace) (time() - (compaction_queue_oldest_pending_created_at_seconds{namespace=~\".+\"} > 0))) >= 7200) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (time() - (compaction_queue_oldest_pending_created_at_seconds{namespace=~\".+\"} > 0))) >= 7200) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "30m"
           labels:
             severity: "warning"
@@ -216,7 +216,7 @@ spec:
             description: "Jobs wait instead of running: too few workers, or workers too small for the jobs (see jobs skipped for capacity)."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#10-compaction-falls-behind"
         - alert: "LangSmithCompactionStopped"
-          expr: "(((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"}) > bool 0) unless on (namespace) (sum by (namespace) (compaction_worker_running_tasks{namespace=~\".+\"}) > 0)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "(((sum by (namespace) (compaction_queue_job_count{namespace=~\".+\",status=\"pending\"}) > bool 0) unless on (namespace) (sum by (namespace) (compaction_worker_running_tasks{namespace=~\".+\"}) > 0)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "30m"
           labels:
             severity: "warning"
@@ -226,7 +226,7 @@ spec:
             description: "Compaction makes no progress. Read the compaction workers' logs."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#11-compaction-stops-or-fails"
         - alert: "LangSmithCompactionFailures"
-          expr: "((100 * max by (namespace) (sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",status=\"failure\",job_kind=~\".*_compaction\"}[1h])) / sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",job_kind=~\".*_compaction\"}[1h])))) >= 50) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * max by (namespace) (sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",status=\"failure\",job_kind=~\".*_compaction\"}[1h])) / sum by (namespace, job_kind) (increase(compaction_job_completion{namespace=~\".+\",job_kind=~\".*_compaction\"}[1h])))) >= 50) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "0m"
           labels:
             severity: "warning"
@@ -236,7 +236,7 @@ spec:
             description: "One kind of job fails again and again, often too large for a worker's memory."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#11-compaction-stops-or-fails"
         - alert: "LangSmithCompactionWorkersSaturated"
-          expr: "((100 * sum by (namespace) (compaction_worker_capacity_used{namespace=~\".+\"}) / sum by (namespace) (compaction_worker_capacity_limit{namespace=~\".+\"} > 0)) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * sum by (namespace) (compaction_worker_capacity_used{namespace=~\".+\"}) / sum by (namespace) (compaction_worker_capacity_limit{namespace=~\".+\"} > 0)) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "warning"
@@ -248,7 +248,7 @@ spec:
     - name: "langsmith-stores"
       rules:
         - alert: "LangSmithClickhouseParts"
-          expr: "((max by (namespace) (ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace=~\".+\"})) >= 300) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace=~\".+\"})) >= 300) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "5m"
           labels:
             severity: "critical"
@@ -258,7 +258,7 @@ spec:
             description: "At 300 parts in one partition ClickHouse refuses inserts and ingest stops. Merges are behind: check its disk and CPU. Only installations still writing to ClickHouse."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#clickhouse-parts"
         - alert: "LangSmithMetastoreConnections"
-          expr: "((100 * sum by (namespace) (pg_stat_activity_count{namespace=~\".+\"}) / max by (namespace) (pg_settings_max_connections{namespace=~\".+\"})) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * sum by (namespace) (pg_stat_activity_count{namespace=~\".+\"}) / max by (namespace) (pg_settings_max_connections{namespace=~\".+\"})) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "5m"
           labels:
             severity: "critical"
@@ -268,7 +268,7 @@ spec:
             description: "At the limit, writes fail. Raise max_connections, or run fewer SmithDB pods."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated"
         - alert: "LangSmithMetastoreCpu"
-          expr: "((100 * max by (namespace) (sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\".+\",pod=~\".*postgres.*\",container!=\"\"}[15m])) / sum by (namespace, pod) (kube_pod_container_resource_limits{namespace=~\".+\",pod=~\".*postgres.*\",resource=\"cpu\"}))) >= 80) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * max by (namespace) (sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\".+\",pod=~\".*postgres.*\",container!=\"\"}[15m])) / sum by (namespace, pod) (kube_pod_container_resource_limits{namespace=~\".+\",pod=~\".*postgres.*\",resource=\"cpu\"}))) >= 80) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "critical"
@@ -278,17 +278,17 @@ spec:
             description: "A slow metastore slows ingestion, queries and compaction at once. A managed database reports this in its cloud's metrics instead."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated"
         - alert: "LangSmithVolumeUsed"
-          expr: "((100 * max by (namespace) (kubelet_volume_stats_used_bytes{namespace=~\".+\"} / kubelet_volume_stats_capacity_bytes{namespace=~\".+\"})) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * max by (namespace) (kubelet_volume_stats_used_bytes{namespace=~\".+\"} / kubelet_volume_stats_capacity_bytes{namespace=~\".+\"})) >= 90) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "critical"
             signal: "volume-used"
           annotations:
             summary: "Fullest persistent volume: {{ $value | humanize }} in {{ $labels.namespace }}"
-            description: "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills."
+            description: "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated"
         - alert: "LangSmithObjectStoreErrors"
-          expr: "((100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\",result!~\"success|canceled\"}[15m])) / sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\"}[15m]))) >= 5) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\",result!~\"success|canceled\"}[15m])) / sum by (namespace) (rate(object_store_op_duration_count{namespace=~\".+\"}[15m]))) >= 5) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "warning"
@@ -300,7 +300,7 @@ spec:
     - name: "langsmith-agents"
       rules:
         - alert: "LangSmithAgentRunWait"
-          expr: "((histogram_quantile(0.95, sum by (namespace, le) (rate(lg_api_run_queue_wait_time_1st_attempt_bucket{namespace=~\".+\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}[15m]))) / 1000) >= 300) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((histogram_quantile(0.95, sum by (namespace, le) (rate(lg_api_run_queue_wait_time_1st_attempt_bucket{namespace=~\".+\",pod=~\".*-standalone-[a-z]+-(api-server|queue)-.*\"}[15m]))) / 1000) >= 300) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "warning"
@@ -310,7 +310,7 @@ spec:
             description: "A run waits for a free worker before it starts: users wait for a Chat answer or an Insights report. Add queue replicas, or find the runs that hold workers."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#agent-run-wait"
         - alert: "LangSmithAgentApiErrors"
-          expr: "((100 * sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[5m])) / sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[5m])) / sum by (namespace) (rate(lg_api_http_requests_total{namespace=~\".+\"}[5m]))) >= 5 and on (namespace) (sum by (namespace) (increase(lg_api_http_requests_total{namespace=~\".+\",status=~\"5..\"}[10m])) >= 50)) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "warning"
@@ -322,7 +322,7 @@ spec:
     - name: "langsmith-egress"
       rules:
         - alert: "LangSmithLicenceCheckFailing"
-          expr: "((count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",pod=~\".*-platform-backend-.*\",reason=\"CrashLoopBackOff\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "5m"
           labels:
             severity: "critical"
@@ -332,7 +332,7 @@ spec:
             description: "platform-backend verifies the licence with beacon.langchain.com at start and exits if it cannot; backend, ingest and every product fail behind it. kubectl logs --previous on platform-backend names the cause: an expired key (HTTP 403 from beacon) needs a new one in the config Secret; an unreachable beacon needs the proxy, the firewall, or TLS inspection fixed."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#licence-check-failing"
         - alert: "LangSmithCertificateExpiry"
-          expr: "((min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~\".+\"} - time()) / 86400) <= 7) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((min by (namespace) (certmanager_certificate_expiration_timestamp_seconds{namespace=~\".+\"} - time()) / 86400) <= 7) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "1h"
           labels:
             severity: "warning"
@@ -344,7 +344,7 @@ spec:
     - name: "langsmith-resources"
       rules:
         - alert: "LangSmithNoPods"
-          expr: "((count by (namespace) ((kube_deployment_status_replicas_available{namespace=~\".+\"} < 1) unless on (namespace, deployment) (kube_deployment_spec_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_deployment_spec_replicas{namespace=~\".+\"}))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((count by (namespace) ((kube_deployment_status_replicas_available{namespace=~\".+\"} < 1) unless on (namespace, deployment) (kube_deployment_spec_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_deployment_spec_replicas{namespace=~\".+\"}))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "critical"
@@ -354,7 +354,7 @@ spec:
             description: "A component is down, and its own signals go quiet with it. kubectl get deploy shows which."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#12-a-component-has-no-pods"
         - alert: "LangSmithStoresDown"
-          expr: "((count by (namespace) ((kube_statefulset_status_replicas_ready{namespace=~\".+\"} < 1) unless on (namespace, statefulset) (kube_statefulset_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_statefulset_replicas{namespace=~\".+\"}))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((count by (namespace) ((kube_statefulset_status_replicas_ready{namespace=~\".+\"} < 1) unless on (namespace, statefulset) (kube_statefulset_replicas{namespace=~\".+\"} == 0)) or on (namespace) (0 * count by (namespace) (kube_statefulset_replicas{namespace=~\".+\"}))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "5m"
           labels:
             severity: "critical"
@@ -364,7 +364,7 @@ spec:
             description: "An in-chart store is down: Redis, Postgres, ClickHouse or RustFS run as StatefulSets, which the deployments signal does not see. Everything that reads it fails next."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#stores-down"
         - alert: "LangSmithRestarts"
-          expr: "((max by (namespace) (round(increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m])))) >= 3) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((max by (namespace) (round(increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m])))) >= 3) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "0m"
           labels:
             severity: "warning"
@@ -374,7 +374,7 @@ spec:
             description: "Usually a container over its memory limit. The first sign a component is too small."
             runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#13-pods-restart-often"
         - alert: "LangSmithOomKilled"
-          expr: "((ceil(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m]) * on (namespace, pod, container) group_left max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{namespace=~\".+\",reason=\"OOMKilled\"})))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((ceil(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace=~\".+\"}[30m]) * on (namespace, pod, container) group_left max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{namespace=~\".+\",reason=\"OOMKilled\"})))) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "0m"
           labels:
             severity: "warning"
@@ -384,7 +384,7 @@ spec:
             description: "A container ran out of memory. CPU autoscalers never react to this: one installation's query pods were OOM-killed at 7% CPU. Raise the memory limit, or scale on memory."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#oom-killed"
         - alert: "LangSmithPodMemory"
-          expr: "((100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\".+\",container!=\"\"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\".+\",resource=\"memory\"}))) >= 95) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((100 * max by (namespace) (max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~\".+\",container!=\"\"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace=~\".+\",resource=\"memory\"}))) >= 95) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "warning"
@@ -394,7 +394,7 @@ spec:
             description: "A container near its limit is OOM-killed next. Raise its limit, or add replicas."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pod-memory"
         - alert: "LangSmithPodsNotStarting"
-          expr: "((count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",reason=~\"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((count by (namespace) (kube_pod_container_status_waiting_reason{namespace=~\".+\",reason=~\"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "10m"
           labels:
             severity: "critical"
@@ -404,7 +404,7 @@ spec:
             description: "A container crashes on start or never gets its image or its Secret. kubectl describe names the reason; a crash loop's logs name the cause. Insights and Chat exit on start when the licence check fails behind a TLS-inspecting proxy."
             runbook_url: "https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md#pods-not-starting"
         - alert: "LangSmithPodsUnschedulable"
-          expr: "((count by (namespace) (kube_pod_status_phase{namespace=~\".+\",phase=\"Pending\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))"
+          expr: "((count by (namespace) (kube_pod_status_phase{namespace=~\".+\",phase=\"Pending\"} == 1)) >= 1) and on (namespace) (count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))"
           for: "15m"
           labels:
             severity: "warning"

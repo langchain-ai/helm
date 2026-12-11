@@ -963,7 +963,8 @@
       "kube_persistentvolumeclaim_status_phase",
       "kube_statefulset_replicas",
       "kube_statefulset_status_replicas_ready",
-      "kube_pod_status_reason"
+      "kube_pod_status_reason",
+      "kube_pod_info"
     ],
     "clickhouse": [
       "ClickHouseAsyncMetrics_MaxPartCountForPartition"

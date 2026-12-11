@@ -26,7 +26,7 @@ EXTERNAL = {
         "kube_pod_container_status_restarts_total", "kube_pod_status_phase",
         "kube_pod_container_status_waiting_reason", "kube_job_status_failed",
         "kube_horizontalpodautoscaler_status_condition", "kube_persistentvolumeclaim_status_phase",
-        "kube_statefulset_replicas", "kube_statefulset_status_replicas_ready", "kube_pod_status_reason",
+        "kube_statefulset_replicas", "kube_statefulset_status_replicas_ready", "kube_pod_status_reason", "kube_pod_info",
     ],
     # ClickHouse's own Prometheus endpoint (the chart's ch-metrics port): system.asynchronous_metrics.
     "clickhouse": ["ClickHouseAsyncMetrics_MaxPartCountForPartition"],

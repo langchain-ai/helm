@@ -33,12 +33,15 @@ NEEDS = {
     "clickhouse": "ClickHouse's own metrics endpoint (the chart's ch-metrics port), where ClickHouse still runs",
 }
 
-# The namespaces LangSmith runs in: platform-backend runs in every installation, scraped or not, and
-# these metrics come only from LangSmith. A shared cluster's other namespaces (OpenShift's own among them)
-# are not installations: the dashboard's picker lists only these, and rules over every namespace join them.
+# The namespaces LangSmith runs in: platform-backend runs in every installation, scraped or not; these
+# metrics come only from LangSmith; and the bare-metal module runs its stores in a data namespace of their
+# own, by these names in either runtime (its datastores chart). A shared cluster's other namespaces
+# (OpenShift's own among them) are not installations: the dashboard's picker lists only these, and rules
+# over every namespace join them. Managed stores have no pods here, and in-chart ones share the release's.
 LANGSMITH_NAMESPACES = ('count by (namespace) (kube_deployment_spec_replicas{deployment=~".+-platform-backend"})'
                         ' or count by (namespace) ({__name__=~"langsmith_asynq_ingestion_queue_pending'
-                        '|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes"})')
+                        '|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes"})'
+                        ' or count by (namespace) (kube_pod_info{pod=~"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+"})')
 
 TABS = ("Overview", "Write path", "Read path", "Compaction", "Stores", "Agents", "Egress", "Resources", "Scaling")
 # Tabs whose workloads a release may not run (Chat, Insights and Engine, Fleet are switched in the chart):
@@ -320,7 +323,7 @@ SIGNALS = (
       '100 * max by (namespace) (kubelet_volume_stats_used_bytes{namespace=~"{ns}"}'
       ' / kubelet_volume_stats_capacity_bytes{namespace=~"{ns}"})',
       "percent", "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or "
-      "shorten retention before it fills.", "Alert 7 (storage); LangSmith Lite's data disk", ("kubelet",),
+      "shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk.", "Alert 7 (storage); LangSmith Lite's data disk", ("kubelet",),
       warn=80, crit=90, for_="10m", severity="urgent", docs="7-the-metastore-is-saturated"),
     Signal("object-store-errors", "Stores", "Object store", "Object store operations that failed",
       '100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~"{ns}",result!~"success|canceled"}[15m]))'
@@ -335,7 +338,7 @@ SIGNALS = (
       "s", "A run waits for a free worker before it starts: users wait for a Chat answer or an Insights report. "
       "Add queue replicas, or find the runs that hold workers.",
       "The LangGraph API server's run queue alert at 300 s (langgraph_api/metrics_otlp.py)", ("agent-server",),
-      warn=60, crit=300, for_="10m"),
+      warn=60, crit=300, for_="10m", zero_when_absent=True),
     Signal("agent-workers-busy", "Agents", "Runs", "Agent workers busy, fullest product",
       '100 * max by (namespace) (sum by (namespace, product) (' + by_product(f'lg_api_workers_active{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ')'
       ' / (sum by (namespace, product) (' + by_product(f'lg_api_workers_max{{namespace=~"{{ns}}",{AGENT_PODS}}}') + ') > 0))',
@@ -501,6 +504,10 @@ GAPS = (
         "are outside the critical export set, so memory growth has no cause on a default install.",
         "Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set.",
         "Tobias Lindaaker"),
+    Gap("local-volumes", "Stores", "Volumes on a node's own disk (k3s's local-path, any hostPath provisioner) report no "
+        "usage to the kubelet, so volume fullness reads no data there; only a CSI driver reports it.",
+        "Watch the node's data disk with node-exporter (LangSmith Lite does), or a CSI driver that reports volume statistics.",
+        "The first live run on bare metal, 2026-12-10"),
     Gap("model-gateway", "Egress", "The model gateway (agent-gateway) serves no metrics, only /health: model provider "
         "errors, latency and spend through it are invisible.", "A /metrics endpoint with calls by provider, model and status.",
         "This bundle's component survey, 2026-12-10"),

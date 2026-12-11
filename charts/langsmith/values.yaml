@@ -61,6 +61,10 @@ clusterDomain: "cluster.local"
 # Everything here is off by default. The dashboards, the rules for other platforms and what each signal
 # needs are in examples/langsmith-observability.
 monitoring:
+  # -- Other namespaces this installation runs in, whose pods the alerts also watch: the data namespace of
+  # the bare-metal module's stores (`langsmith-data` by default). Leave empty when the stores run in this
+  # release's namespace or are managed services.
+  namespaces: []
   podMonitor:
     # -- Render a PodMonitor for every LangSmith and SmithDB workload that serves /metrics.
     enabled: false

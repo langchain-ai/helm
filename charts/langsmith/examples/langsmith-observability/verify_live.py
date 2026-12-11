@@ -66,8 +66,11 @@ def report(prom, ns):
     print("\nSignals")
     for s in SIGNALS:
         missing = sorted(n for n in metrics_in(s.expr) if not present(prom, n, ns))
-        state = "data" if not missing else "NO DATA"
-        why = f"  missing {', '.join(missing)}; needs: {'; '.join(NEEDS[n] for n in s.needs)}" if missing else ""
+        # A counter or a labelled gauge appears on its first event: until one, a signal that reads empty as
+        # healthy is empty, not missing (task failures, rejections, tool calls on an idle install).
+        state = "data" if not missing else "empty" if s.zero_when_absent else "NO DATA"
+        why = (f"  missing {', '.join(missing)}; needs: {'; '.join(NEEDS[n] for n in s.needs)}" if missing and state == "NO DATA"
+               else f"  no series yet: {', '.join(missing)} appear on their first event" if missing else "")
         print(f"  {state:<8} {s.id}{why}")
         if s.alerting:
             try:

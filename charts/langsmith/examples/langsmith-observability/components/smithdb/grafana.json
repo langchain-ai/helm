@@ -32,10 +32,10 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
+          "query": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))",
           "refId": "namespace"
         },
-        "definition": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
+        "definition": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))",
         "regex": "/namespace=\"([^\"]+)\"/",
         "includeAll": true,
         "multi": true,
@@ -3635,7 +3635,7 @@
     {
       "type": "stat",
       "title": "Fullest persistent volume",
-      "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
+      "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -3858,7 +3858,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "noValue": "No data",
+          "noValue": "0",
           "color": {
             "mode": "thresholds"
           },
@@ -11347,7 +11347,7 @@
     {
       "type": "timeseries",
       "title": "Fullest persistent volume",
-      "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
+      "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -11775,7 +11775,7 @@
     },
     {
       "type": "row",
-      "title": "Agents",
+      "title": "Stores: Not measurable yet",
       "collapsed": false,
       "panels": [],
       "id": 166,
@@ -11791,7 +11791,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "**Chat, Insights and Engine, and Fleet.** Each runs the LangGraph API server: an api-server that takes requests and a queue whose workers run them, with its own Postgres and Redis. A run that waits is a worker shortage; errors usually come from the product's own stores. This tab is hidden where none of them runs.\n\n[Recommended alerts and what to do](https://docs.langchain.com/langsmith/self-host-smithdb-alerts) and [every signal, its levels and what it needs](https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md)."
+        "content": "**Not measurable yet.**\n\n- Volumes on a node's own disk (k3s's local-path, any hostPath provisioner) report no usage to the kubelet, so volume fullness reads no data there; only a CSI driver reports it. Needed upstream: Watch the node's data disk with node-exporter (LangSmith Lite does), or a CSI driver that reports volume statistics. (The first live run on bare metal, 2026-12-10)"
       },
       "id": 167,
       "gridPos": {
@@ -11803,13 +11803,41 @@
     },
     {
       "type": "row",
-      "title": "Agents: Runs",
+      "title": "Agents",
       "collapsed": false,
       "panels": [],
       "id": 168,
       "gridPos": {
         "x": 0,
         "y": 385,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "text",
+      "title": "",
+      "options": {
+        "mode": "markdown",
+        "content": "**Chat, Insights and Engine, and Fleet.** Each runs the LangGraph API server: an api-server that takes requests and a queue whose workers run them, with its own Postgres and Redis. A run that waits is a worker shortage; errors usually come from the product's own stores. This tab is hidden where none of them runs.\n\n[Recommended alerts and what to do](https://docs.langchain.com/langsmith/self-host-smithdb-alerts) and [every signal, its levels and what it needs](https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md)."
+      },
+      "id": 169,
+      "gridPos": {
+        "x": 0,
+        "y": 386,
+        "w": 24,
+        "h": 3
+      }
+    },
+    {
+      "type": "row",
+      "title": "Agents: Runs",
+      "collapsed": false,
+      "panels": [],
+      "id": 170,
+      "gridPos": {
+        "x": 0,
+        "y": 389,
         "w": 24,
         "h": 1
       }
@@ -11846,6 +11874,7 @@
         "defaults": {
           "unit": "s",
           "min": 0,
+          "noValue": "0",
           "color": {
             "mode": "shades",
             "fixedColor": "#7FC8FF"
@@ -11898,10 +11927,10 @@
           "sort": "desc"
         }
       },
-      "id": 169,
+      "id": 171,
       "gridPos": {
         "x": 0,
-        "y": 386,
+        "y": 390,
         "w": 8,
         "h": 9
       }
@@ -11986,10 +12015,10 @@
           "sort": "desc"
         }
       },
-      "id": 170,
+      "id": 172,
       "gridPos": {
         "x": 8,
-        "y": 386,
+        "y": 390,
         "w": 8,
         "h": 9
       }
@@ -12074,10 +12103,10 @@
           "sort": "desc"
         }
       },
-      "id": 171,
+      "id": 173,
       "gridPos": {
         "x": 16,
-        "y": 386,
+        "y": 390,
         "w": 8,
         "h": 9
       }
@@ -12162,10 +12191,10 @@
           "sort": "desc"
         }
       },
-      "id": 172,
+      "id": 174,
       "gridPos": {
         "x": 0,
-        "y": 395,
+        "y": 399,
         "w": 8,
         "h": 9
       }
@@ -12239,10 +12268,10 @@
           "sort": "desc"
         }
       },
-      "id": 173,
+      "id": 175,
       "gridPos": {
         "x": 8,
-        "y": 395,
+        "y": 399,
         "w": 8,
         "h": 9
       }
@@ -12252,10 +12281,10 @@
       "title": "Agents: API",
       "collapsed": false,
       "panels": [],
-      "id": 174,
+      "id": 176,
       "gridPos": {
         "x": 0,
-        "y": 404,
+        "y": 408,
         "w": 24,
         "h": 1
       }
@@ -12345,10 +12374,10 @@
           "sort": "desc"
         }
       },
-      "id": 175,
+      "id": 177,
       "gridPos": {
         "x": 0,
-        "y": 405,
+        "y": 409,
         "w": 8,
         "h": 9
       }
@@ -12434,10 +12463,10 @@
           "sort": "desc"
         }
       },
-      "id": 176,
+      "id": 178,
       "gridPos": {
         "x": 8,
-        "y": 405,
+        "y": 409,
         "w": 8,
         "h": 9
       }
@@ -12511,10 +12540,10 @@
           "sort": "desc"
         }
       },
-      "id": 177,
+      "id": 179,
       "gridPos": {
         "x": 16,
-        "y": 405,
+        "y": 409,
         "w": 8,
         "h": 9
       }
@@ -12599,10 +12628,10 @@
           "sort": "desc"
         }
       },
-      "id": 178,
+      "id": 180,
       "gridPos": {
         "x": 0,
-        "y": 414,
+        "y": 418,
         "w": 8,
         "h": 9
       }
@@ -12612,10 +12641,10 @@
       "title": "Agents: Not measurable yet",
       "collapsed": false,
       "panels": [],
-      "id": 179,
+      "id": 181,
       "gridPos": {
         "x": 0,
-        "y": 423,
+        "y": 427,
         "w": 24,
         "h": 1
       }
@@ -12627,10 +12656,10 @@
         "mode": "markdown",
         "content": "**Not measurable yet.**\n\n- Agent deployments the operator creates carry no app.kubernetes.io labels and may run outside the release's namespace, so the chart's PodMonitor cannot select them. Needed upstream: The chart's standard labels on operator-made pods. (This bundle's component survey, 2026-12-10)\n- LangSmith's own queue workers, ace-backend, the frontend and the operator serve no metrics; only their pods' state is visible. Needed upstream: A /metrics endpoint on each, or the queue worker's SAQ_METRICS_PORT set by the chart. (This bundle's component survey, 2026-12-10)"
       },
-      "id": 180,
+      "id": 182,
       "gridPos": {
         "x": 0,
-        "y": 424,
+        "y": 428,
         "w": 24,
         "h": 4
       }
@@ -12640,10 +12669,10 @@
       "title": "Egress",
       "collapsed": false,
       "panels": [],
-      "id": 181,
+      "id": 183,
       "gridPos": {
         "x": 0,
-        "y": 428,
+        "y": 432,
         "w": 24,
         "h": 1
       }
@@ -12655,10 +12684,10 @@
         "mode": "markdown",
         "content": "**What LangSmith calls outside the cluster.** LangChain's beacon for the licence and usage reports, which every installation needs to reach, and the MCP and OpenAPI servers agents call through LangSmith's tool gateway.\n\n[Recommended alerts and what to do](https://docs.langchain.com/langsmith/self-host-smithdb-alerts) and [every signal, its levels and what it needs](https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md)."
       },
-      "id": 182,
+      "id": 184,
       "gridPos": {
         "x": 0,
-        "y": 429,
+        "y": 433,
         "w": 24,
         "h": 3
       }
@@ -12668,10 +12697,10 @@
       "title": "Egress: LangChain",
       "collapsed": false,
       "panels": [],
-      "id": 183,
+      "id": 185,
       "gridPos": {
         "x": 0,
-        "y": 432,
+        "y": 436,
         "w": 24,
         "h": 1
       }
@@ -12757,10 +12786,10 @@
           "sort": "desc"
         }
       },
-      "id": 184,
+      "id": 186,
       "gridPos": {
         "x": 0,
-        "y": 433,
+        "y": 437,
         "w": 8,
         "h": 9
       }
@@ -12846,10 +12875,10 @@
           "sort": "desc"
         }
       },
-      "id": 185,
+      "id": 187,
       "gridPos": {
         "x": 8,
-        "y": 433,
+        "y": 437,
         "w": 8,
         "h": 9
       }
@@ -12935,10 +12964,10 @@
           "sort": "desc"
         }
       },
-      "id": 186,
+      "id": 188,
       "gridPos": {
         "x": 16,
-        "y": 433,
+        "y": 437,
         "w": 8,
         "h": 9
       }
@@ -13046,10 +13075,10 @@
           "sort": "desc"
         }
       },
-      "id": 187,
+      "id": 189,
       "gridPos": {
         "x": 0,
-        "y": 442,
+        "y": 446,
         "w": 8,
         "h": 9
       }
@@ -13145,10 +13174,10 @@
           "sort": "desc"
         }
       },
-      "id": 188,
+      "id": 190,
       "gridPos": {
         "x": 8,
-        "y": 442,
+        "y": 446,
         "w": 8,
         "h": 9
       }
@@ -13158,10 +13187,10 @@
       "title": "Egress: Tools",
       "collapsed": false,
       "panels": [],
-      "id": 189,
+      "id": 191,
       "gridPos": {
         "x": 0,
-        "y": 451,
+        "y": 455,
         "w": 24,
         "h": 1
       }
@@ -13247,10 +13276,10 @@
           "sort": "desc"
         }
       },
-      "id": 190,
+      "id": 192,
       "gridPos": {
         "x": 0,
-        "y": 452,
+        "y": 456,
         "w": 8,
         "h": 9
       }
@@ -13324,10 +13353,10 @@
           "sort": "desc"
         }
       },
-      "id": 191,
+      "id": 193,
       "gridPos": {
         "x": 8,
-        "y": 452,
+        "y": 456,
         "w": 8,
         "h": 9
       }
@@ -13401,10 +13430,10 @@
           "sort": "desc"
         }
       },
-      "id": 192,
+      "id": 194,
       "gridPos": {
         "x": 16,
-        "y": 452,
+        "y": 456,
         "w": 8,
         "h": 9
       }
@@ -13414,10 +13443,10 @@
       "title": "Egress: Certificates",
       "collapsed": false,
       "panels": [],
-      "id": 193,
+      "id": 195,
       "gridPos": {
         "x": 0,
-        "y": 461,
+        "y": 465,
         "w": 24,
         "h": 1
       }
@@ -13506,10 +13535,10 @@
           "sort": "desc"
         }
       },
-      "id": 194,
+      "id": 196,
       "gridPos": {
         "x": 0,
-        "y": 462,
+        "y": 466,
         "w": 8,
         "h": 9
       }
@@ -13519,10 +13548,10 @@
       "title": "Egress: Not measurable yet",
       "collapsed": false,
       "panels": [],
-      "id": 195,
+      "id": 197,
       "gridPos": {
         "x": 0,
-        "y": 471,
+        "y": 475,
         "w": 24,
         "h": 1
       }
@@ -13534,10 +13563,10 @@
         "mode": "markdown",
         "content": "**Not measurable yet.**\n\n- The model gateway (agent-gateway) serves no metrics, only /health: model provider errors, latency and spend through it are invisible. Needed upstream: A /metrics endpoint with calls by provider, model and status. (This bundle's component survey, 2026-12-10)\n- A licence's expiry is only in /api/v1/info (license_expiration_time); one installation's expired at 14:15 UTC and ingest stopped for 33 minutes with no warning a monitor could read. Needed upstream: A langsmith_license_expiry_timestamp_seconds gauge. (A production installation's ask, 2026-11)\n- A failed licence check makes platform-backend and ingest-queue exit; only their restarts show it, and only after the fact (the licence-check-failing signal). Needed upstream: A counter of licence checks by result. (a TLS-inspecting proxy, 2026-11)"
       },
-      "id": 196,
+      "id": 198,
       "gridPos": {
         "x": 0,
-        "y": 472,
+        "y": 476,
         "w": 24,
         "h": 5
       }
@@ -13547,10 +13576,10 @@
       "title": "Resources",
       "collapsed": false,
       "panels": [],
-      "id": 197,
+      "id": 199,
       "gridPos": {
         "x": 0,
-        "y": 477,
+        "y": 481,
         "w": 24,
         "h": 1
       }
@@ -13562,10 +13591,10 @@
         "mode": "markdown",
         "content": "**The pods themselves.** Memory against limits, OOM kills, restarts, throttling and autoscalers. Memory runs out long before CPU: a CPU autoscaler never sees it.\n\n[Recommended alerts and what to do](https://docs.langchain.com/langsmith/self-host-smithdb-alerts) and [every signal, its levels and what it needs](https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md)."
       },
-      "id": 198,
+      "id": 200,
       "gridPos": {
         "x": 0,
-        "y": 478,
+        "y": 482,
         "w": 24,
         "h": 3
       }
@@ -13575,10 +13604,10 @@
       "title": "Resources: Pods",
       "collapsed": false,
       "panels": [],
-      "id": 199,
+      "id": 201,
       "gridPos": {
         "x": 0,
-        "y": 481,
+        "y": 485,
         "w": 24,
         "h": 1
       }
@@ -13663,10 +13692,10 @@
           "sort": "desc"
         }
       },
-      "id": 200,
+      "id": 202,
       "gridPos": {
         "x": 0,
-        "y": 482,
+        "y": 486,
         "w": 8,
         "h": 9
       }
@@ -13751,10 +13780,10 @@
           "sort": "desc"
         }
       },
-      "id": 201,
+      "id": 203,
       "gridPos": {
         "x": 8,
-        "y": 482,
+        "y": 486,
         "w": 8,
         "h": 9
       }
@@ -13843,10 +13872,10 @@
           "sort": "desc"
         }
       },
-      "id": 202,
+      "id": 204,
       "gridPos": {
         "x": 16,
-        "y": 482,
+        "y": 486,
         "w": 8,
         "h": 9
       }
@@ -13932,10 +13961,10 @@
           "sort": "desc"
         }
       },
-      "id": 203,
+      "id": 205,
       "gridPos": {
         "x": 0,
-        "y": 491,
+        "y": 495,
         "w": 8,
         "h": 9
       }
@@ -14024,10 +14053,10 @@
           "sort": "desc"
         }
       },
-      "id": 204,
+      "id": 206,
       "gridPos": {
         "x": 8,
-        "y": 491,
+        "y": 495,
         "w": 8,
         "h": 9
       }
@@ -14107,10 +14136,10 @@
           "sort": "desc"
         }
       },
-      "id": 205,
+      "id": 207,
       "gridPos": {
         "x": 16,
-        "y": 491,
+        "y": 495,
         "w": 8,
         "h": 9
       }
@@ -14196,10 +14225,10 @@
           "sort": "desc"
         }
       },
-      "id": 206,
+      "id": 208,
       "gridPos": {
         "x": 0,
-        "y": 500,
+        "y": 504,
         "w": 8,
         "h": 9
       }
@@ -14273,10 +14302,10 @@
           "sort": "desc"
         }
       },
-      "id": 207,
+      "id": 209,
       "gridPos": {
         "x": 8,
-        "y": 500,
+        "y": 504,
         "w": 8,
         "h": 9
       }
@@ -14350,10 +14379,10 @@
           "sort": "desc"
         }
       },
-      "id": 208,
+      "id": 210,
       "gridPos": {
         "x": 16,
-        "y": 500,
+        "y": 504,
         "w": 8,
         "h": 9
       }
@@ -14427,10 +14456,10 @@
           "sort": "desc"
         }
       },
-      "id": 209,
+      "id": 211,
       "gridPos": {
         "x": 0,
-        "y": 509,
+        "y": 513,
         "w": 8,
         "h": 9
       }
@@ -14504,10 +14533,10 @@
           "sort": "desc"
         }
       },
-      "id": 210,
+      "id": 212,
       "gridPos": {
         "x": 8,
-        "y": 509,
+        "y": 513,
         "w": 8,
         "h": 9
       }
@@ -14582,10 +14611,10 @@
           "sort": "desc"
         }
       },
-      "id": 211,
+      "id": 213,
       "gridPos": {
         "x": 16,
-        "y": 509,
+        "y": 513,
         "w": 8,
         "h": 9
       }
@@ -14660,10 +14689,10 @@
           "sort": "desc"
         }
       },
-      "id": 212,
+      "id": 214,
       "gridPos": {
         "x": 0,
-        "y": 518,
+        "y": 522,
         "w": 8,
         "h": 9
       }
@@ -14737,10 +14766,10 @@
           "sort": "desc"
         }
       },
-      "id": 213,
+      "id": 215,
       "gridPos": {
         "x": 8,
-        "y": 518,
+        "y": 522,
         "w": 8,
         "h": 9
       }
@@ -14750,10 +14779,10 @@
       "title": "Resources: Startup",
       "collapsed": false,
       "panels": [],
-      "id": 214,
+      "id": 216,
       "gridPos": {
         "x": 0,
-        "y": 527,
+        "y": 531,
         "w": 24,
         "h": 1
       }
@@ -14839,10 +14868,10 @@
           "sort": "desc"
         }
       },
-      "id": 215,
+      "id": 217,
       "gridPos": {
         "x": 0,
-        "y": 528,
+        "y": 532,
         "w": 8,
         "h": 9
       }
@@ -14928,10 +14957,10 @@
           "sort": "desc"
         }
       },
-      "id": 216,
+      "id": 218,
       "gridPos": {
         "x": 8,
-        "y": 528,
+        "y": 532,
         "w": 8,
         "h": 9
       }
@@ -15017,10 +15046,10 @@
           "sort": "desc"
         }
       },
-      "id": 217,
+      "id": 219,
       "gridPos": {
         "x": 16,
-        "y": 528,
+        "y": 532,
         "w": 8,
         "h": 9
       }
@@ -15106,10 +15135,10 @@
           "sort": "desc"
         }
       },
-      "id": 218,
+      "id": 220,
       "gridPos": {
         "x": 0,
-        "y": 537,
+        "y": 541,
         "w": 8,
         "h": 9
       }
@@ -15195,10 +15224,10 @@
           "sort": "desc"
         }
       },
-      "id": 219,
+      "id": 221,
       "gridPos": {
         "x": 8,
-        "y": 537,
+        "y": 541,
         "w": 8,
         "h": 9
       }
@@ -15284,10 +15313,10 @@
           "sort": "desc"
         }
       },
-      "id": 220,
+      "id": 222,
       "gridPos": {
         "x": 16,
-        "y": 537,
+        "y": 541,
         "w": 8,
         "h": 9
       }
@@ -15297,10 +15326,10 @@
       "title": "Resources: Not measurable yet",
       "collapsed": false,
       "panels": [],
-      "id": 221,
+      "id": 223,
       "gridPos": {
         "x": 0,
-        "y": 546,
+        "y": 550,
         "w": 24,
         "h": 1
       }
@@ -15312,10 +15341,10 @@
         "mode": "markdown",
         "content": "**Not measurable yet.**\n\n- SmithDB panics (alert 14) are only in its logs; Prometheus-only installs cannot see them. Needed upstream: A smithdb_panics_total counter, by component. (Steffen Hausmann's alert 14)\n- SmithDB's cache and per-operation memory (foyer, operation_memory_limit_exceeded) are outside the critical export set, so memory growth has no cause on a default install. Needed upstream: Add foyer_memory_usage and operation_memory_limit_exceeded_total to the critical set. (Tobias Lindaaker)"
       },
-      "id": 222,
+      "id": 224,
       "gridPos": {
         "x": 0,
-        "y": 547,
+        "y": 551,
         "w": 24,
         "h": 4
       }
@@ -15325,10 +15354,10 @@
       "title": "Scaling",
       "collapsed": false,
       "panels": [],
-      "id": 223,
+      "id": 225,
       "gridPos": {
         "x": 0,
-        "y": 551,
+        "y": 555,
         "w": 24,
         "h": 1
       }
@@ -15340,10 +15369,10 @@
         "mode": "markdown",
         "content": "**Where to add capacity.** Each graph pairs a saturation with its symptom. Ingest-queue: tasks running flat while the backlog grows means its replicas or concurrency, not SmithDB. Redis: hours to full. Query pools: memory near the limit at low CPU needs a memory trigger. Compaction: capacity in use against pending jobs. KEDA scales ingest-queue on the backlog, compaction workers on pending jobs.\n\n[Recommended alerts and what to do](https://docs.langchain.com/langsmith/self-host-smithdb-alerts) and [every signal, its levels and what it needs](https://github.com/langchain-ai/helm/blob/main/charts/langsmith/examples/langsmith-observability/SIGNALS.md)."
       },
-      "id": 224,
+      "id": 226,
       "gridPos": {
         "x": 0,
-        "y": 552,
+        "y": 556,
         "w": 24,
         "h": 3
       }
@@ -15353,10 +15382,10 @@
       "title": "Scaling: Where to add capacity",
       "collapsed": false,
       "panels": [],
-      "id": 225,
+      "id": 227,
       "gridPos": {
         "x": 0,
-        "y": 555,
+        "y": 559,
         "w": 24,
         "h": 1
       }
@@ -15441,10 +15470,10 @@
           "sort": "desc"
         }
       },
-      "id": 226,
+      "id": 228,
       "gridPos": {
         "x": 0,
-        "y": 556,
+        "y": 560,
         "w": 8,
         "h": 9
       }
@@ -15529,10 +15558,10 @@
           "sort": "desc"
         }
       },
-      "id": 227,
+      "id": 229,
       "gridPos": {
         "x": 8,
-        "y": 556,
+        "y": 560,
         "w": 8,
         "h": 9
       }
@@ -15606,10 +15635,10 @@
           "sort": "desc"
         }
       },
-      "id": 228,
+      "id": 230,
       "gridPos": {
         "x": 16,
-        "y": 556,
+        "y": 560,
         "w": 8,
         "h": 9
       }
@@ -15698,10 +15727,10 @@
           "sort": "desc"
         }
       },
-      "id": 229,
+      "id": 231,
       "gridPos": {
         "x": 0,
-        "y": 565,
+        "y": 569,
         "w": 8,
         "h": 9
       }
@@ -15790,10 +15819,10 @@
           "sort": "desc"
         }
       },
-      "id": 230,
+      "id": 232,
       "gridPos": {
         "x": 8,
-        "y": 565,
+        "y": 569,
         "w": 8,
         "h": 9
       }
@@ -15879,10 +15908,10 @@
           "sort": "desc"
         }
       },
-      "id": 231,
+      "id": 233,
       "gridPos": {
         "x": 16,
-        "y": 565,
+        "y": 569,
         "w": 8,
         "h": 9
       }
@@ -15892,10 +15921,10 @@
       "title": "Scaling: Not measurable yet",
       "collapsed": false,
       "panels": [],
-      "id": 232,
+      "id": 234,
       "gridPos": {
         "x": 0,
-        "y": 574,
+        "y": 578,
         "w": 24,
         "h": 1
       }
@@ -15907,10 +15936,10 @@
         "mode": "markdown",
         "content": "**Not measurable yet.**\n\n- Ingest-queue's task slots are its first ceiling (about 109 runs/s on one 1-CPU pod), but the configured concurrency is not exported, so saturation can only be inferred. Needed upstream: A langsmith_asynq_worker_concurrency gauge per pod, beside asynq_*_active. (Dave Stampfli's load test)\n- Redis sizing rests on a measured 1.9 KB a run held for 6 hours (0.17); v0.18 deletes payloads on ingest when ClickHouse ingest is off, and nothing reports what Redis holds. Needed upstream: A gauge of runs and bytes held in Redis, by key family. (Dave Stampfli; a production installation's Redis cost)"
       },
-      "id": 233,
+      "id": 235,
       "gridPos": {
         "x": 0,
-        "y": 575,
+        "y": 579,
         "w": 24,
         "h": 4
       }

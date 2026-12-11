@@ -278,7 +278,7 @@ groups:
           signal: "volume-used"
         annotations:
           summary: "Fullest persistent volume: {{ $value | humanize }} in {{ $labels.namespace }}"
-          description: "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills."
+          description: "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk."
           runbook_url: "https://docs.langchain.com/langsmith/self-host-smithdb-alerts#7-the-metastore-is-saturated"
       - alert: "LangSmithObjectStoreErrors"
         expr: "(100 * sum by (namespace) (rate(object_store_op_duration_count{namespace=~\"{ns}\",result!~\"success|canceled\"}[15m])) / sum by (namespace) (rate(object_store_op_duration_count{namespace=~\"{ns}\"}[15m]))) >= 5"

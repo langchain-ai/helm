@@ -88,7 +88,7 @@ tests:
           path: spec.podMetricsEndpoints[4].port
           value: host-backend
 
-  - it: should keep Fleet's trigger server and sandbox-host on the http port when they run
+  - it: should keep sandbox-host on the http port when it runs, and leave Fleet's trigger server out
     template: monitoring/podmonitor.yaml
     set:
       monitoring.podMonitor.enabled: true
@@ -101,7 +101,7 @@ tests:
           value: http
       - equal:
           path: spec.podMetricsEndpoints[8].relabelings[0].regex
-          value: RELEASE-NAME-langsmith-fleet-trigger-server|RELEASE-NAME-langsmith-sandbox-host
+          value: RELEASE-NAME-langsmith-sandbox-host
 
   - it: should use Azure Monitor's API group when asked
     template: monitoring/podmonitor.yaml
@@ -135,6 +135,18 @@ tests:
       - matchRegex:
           path: spec.groups[*].rules[*].labels.signal
           pattern: ^[a-z-]+$
+
+  - it: should scope the alerts to the other namespaces the installation runs in
+    template: monitoring/prometheusrule.yaml
+    release:
+      namespace: langsmith
+    set:
+      monitoring.prometheusRule.enabled: true
+      monitoring.namespaces: [langsmith-data]
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'namespace=~"langsmith\|langsmith-data"'
 
   - it: should refuse a network policy that admits no one in particular
     template: monitoring/networkpolicy.yaml

@@ -4214,7 +4214,7 @@
         "spec": {
           "id": 10039,
           "title": "Fullest persistent volume",
-          "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
+          "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
           "links": [
             {
               "title": "What to do",
@@ -4492,7 +4492,7 @@
               "fieldConfig": {
                 "defaults": {
                   "unit": "s",
-                  "noValue": "No data",
+                  "noValue": "0",
                   "color": {
                     "mode": "thresholds"
                   },
@@ -13334,7 +13334,7 @@
         "spec": {
           "id": 50006,
           "title": "Fullest persistent volume",
-          "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
+          "description": "An in-cluster store (Postgres, Redis, ClickHouse) outgrew its volume. Grow the volume or shorten retention before it fills. Volumes on a node's own disk report nothing here; watch that disk.\n\nLevels: early level at or above 80; alert at or above 90 for 10m (urgent). Needs: the kubelet's cAdvisor and volume statistics. Source: Alert 7 (storage); LangSmith Lite's data disk.",
           "links": [
             {
               "title": "What to do",
@@ -13830,6 +13830,39 @@
           }
         }
       },
+      "stores-50011": {
+        "kind": "Panel",
+        "spec": {
+          "id": 50011,
+          "title": "",
+          "description": "",
+          "links": [],
+          "transparent": false,
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "text",
+            "version": "",
+            "spec": {
+              "options": {
+                "mode": "markdown",
+                "content": "**Not measurable yet.**\n\n- Volumes on a node's own disk (k3s's local-path, any hostPath provisioner) report no usage to the kubelet, so volume fullness reads no data there; only a CSI driver reports it. Needed upstream: Watch the node's data disk with node-exporter (LangSmith Lite does), or a CSI driver that reports volume statistics. (The first live run on bare metal, 2026-12-10)"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
       "agents-60000": {
         "kind": "Panel",
         "spec": {
@@ -13930,6 +13963,7 @@
                 "defaults": {
                   "unit": "s",
                   "min": 0,
+                  "noValue": "0",
                   "color": {
                     "mode": "shades",
                     "fixedColor": "#7FC8FF"
@@ -29618,6 +29652,33 @@
                           }
                         }
                       }
+                    },
+                    {
+                      "kind": "RowsLayoutRow",
+                      "spec": {
+                        "title": "Not measurable yet",
+                        "collapse": false,
+                        "layout": {
+                          "kind": "GridLayout",
+                          "spec": {
+                            "items": [
+                              {
+                                "kind": "GridLayoutItem",
+                                "spec": {
+                                  "x": 0,
+                                  "y": 0,
+                                  "width": 24,
+                                  "height": 3,
+                                  "element": {
+                                    "kind": "ElementReference",
+                                    "name": "stores-50011"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -31907,11 +31968,11 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
+              "query": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))",
               "refId": "namespace"
             }
           },
-          "definition": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}))",
+          "definition": "query_result(count by (namespace) (kube_deployment_spec_replicas{deployment=~\".+-platform-backend\"}) or count by (namespace) ({__name__=~\"langsmith_asynq_ingestion_queue_pending|sys_jemalloc_resident_bytes|langsmith_sandbox_host_live_sandboxes\"}) or count by (namespace) (kube_pod_info{pod=~\"(postgres-(langsmith|smithdb)|redis-(langsmith|juicefs)|rustfs)-.+\"}))",
           "sort": "alphabeticalAsc"
         }
       },
