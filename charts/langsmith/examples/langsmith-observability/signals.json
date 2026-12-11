@@ -1181,7 +1181,7 @@
       "tab": "Resources",
       "section": "Pods",
       "title": "Autoscalers at their maximum",
-      "expr": "count by (namespace) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"{ns}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"{ns}\"})",
+      "expr": "count by (namespace) ((kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"{ns}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"{ns}\"}) and on (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"{ns}\"} > on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_min_replicas{namespace=~\"{ns}\"}))",
       "unit": "short",
       "warn": 1,
       "crit": null,

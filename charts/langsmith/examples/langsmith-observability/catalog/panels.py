@@ -91,8 +91,10 @@ PANELS = (
        "to Redis and Postgres, and comes before the API errors when Redis struggles (Dzmitry Dubarau's "
        "OpenShift dashboard)."),
     Panel("Write path", "API and Redis", "LangSmith's Redis errors by type", (
-        (f'sum by (error_type) (rate(langsmith_redis_errors_total{{namespace=~"{{ns}}"}}{R}))', "{{error_type}}"),
-    ), "short", "Per second, as LangSmith's own clients see Redis."),
+        (f'sum by (error_type) (rate(langsmith_redis_errors_total{{namespace=~"{{ns}}",error_type!="unknown"}}{R}))', "{{error_type}}"),
+    ), "short", "Per second, as LangSmith's own clients see Redis, by the types its client names "
+       "(smith-go redisutil boundedErrorType). Not \"unknown\", every type it does not name: about 240 a "
+       "second on an idle install, an empty read rather than a failure, and it buried the real ones."),
     Panel("Write path", "Ingest queues", "Ingestion tasks: pending, running, waiting for retry", (
         ('max by (namespace) (langsmith_asynq_ingestion_queue_pending{namespace=~"{ns}"})', "{{namespace}} pending"),
         ('max by (namespace) (langsmith_asynq_ingestion_queue_active{namespace=~"{ns}"})', "{{namespace}} running"),
@@ -292,9 +294,11 @@ PANELS = (
     ), "short", "Desired replicas not available.", empty_is_zero=True),
     Panel("Resources", "Pods", "Autoscalers: replicas of their maximum", (
         ('max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~"{ns}"})'
-         ' / max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"})',
+         ' / max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"})'
+         ' and on (horizontalpodautoscaler) (max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"})'
+         ' > max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_min_replicas{namespace=~"{ns}"}))',
          "{{horizontalpodautoscaler}}"),
-    ), "percentunit", "At 100% an autoscaler can add nothing."),
+    ), "percentunit", "At 100% an autoscaler can add nothing. Only those that can grow: one pinned at its minimum is always at 100%."),
 
     # Scaling
     Panel("Scaling", "Where to add capacity", "Ingest-queue: backlog against tasks running", (

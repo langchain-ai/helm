@@ -47,6 +47,9 @@ TABS = ("Overview", "Write path", "Read path", "Compaction", "Stores", "Agents",
 # Tabs whose workloads a release may not run (Chat, Insights and Engine, Fleet are switched in the chart):
 # Grafana hides them, and their Overview row, where the release does not run them.
 OPTIONAL_TABS = ("Agents",)
+# Sections of a tab the same way: ClickHouse runs only until an installation has moved to SmithDB, and a
+# row of "No data" on one that never ran it read as a missing scrape (reed-lab, 2026-12-11).
+OPTIONAL_SECTIONS = ("ClickHouse",)
 
 RUN_TASKS = "persist_run_or_parent|persist_batched_runs|upgrade_batched_runs|otel_rootless_topology"
 # chi route patterns of the trace ingest endpoints, with or without the /api/v1 prefix.
@@ -426,9 +429,13 @@ SIGNALS = (
       ' / sum by (namespace, pod) (rate(container_cpu_cfs_periods_total{namespace=~"{ns}"}[5m])))',
       "percent", "A throttled Go pod stalls for the rest of its window. One installation's ingest-queue ran at a 1-CPU "
       "limit; raise the CPU limit of the pod that tops this.", "LangSmith Lite; a production installation", ("kubelet",)),
+    # Only an autoscaler that can grow: one pinned at its minimum (a bare-metal design leaves no room) is always
+    # at its maximum, and six of them read as six warnings on reed-lab with nothing under pressure (2026-12-11).
     Signal("autoscaler-at-max", "Resources", "Pods", "Autoscalers at their maximum",
-      'count by (namespace) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~"{ns}"}'
-      ' >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"})',
+      'count by (namespace) ((kube_horizontalpodautoscaler_status_current_replicas{namespace=~"{ns}"}'
+      ' >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"})'
+      ' and on (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"{ns}"}'
+      ' > on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_min_replicas{namespace=~"{ns}"}))',
       "short", "An autoscaler cannot add pods. Raise its maximum, or the nodes behind it.",
       "Datadog SmithDB tab; an autoscaler that never scaled, in production", ("kube-state-metrics",), warn=1, for_="15m", zero_when_absent=True),
 

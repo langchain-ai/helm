@@ -5931,7 +5931,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "count by (namespace) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"})",
+                        "expr": "count by (namespace) ((kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"}) and on (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"} > on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_min_replicas{namespace=~\"${namespace:regex}\"}))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true
@@ -7926,7 +7926,7 @@
         "spec": {
           "id": 20013,
           "title": "LangSmith's Redis errors by type",
-          "description": "Per second, as LangSmith's own clients see Redis.",
+          "description": "Per second, as LangSmith's own clients see Redis, by the types its client names (smith-go redisutil boundedErrorType). Not \"unknown\", every type it does not name: about 240 a second on an idle install, an empty read rather than a failure, and it buried the real ones.",
           "links": [],
           "transparent": false,
           "data": {
@@ -7946,7 +7946,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "sum by (error_type) (rate(langsmith_redis_errors_total{namespace=~\"${namespace:regex}\"}[$__rate_interval]))",
+                        "expr": "sum by (error_type) (rate(langsmith_redis_errors_total{namespace=~\"${namespace:regex}\",error_type!=\"unknown\"}[$__rate_interval]))",
                         "legendFormat": "{{error_type}}",
                         "instant": false,
                         "range": true
@@ -16672,7 +16672,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "count by (namespace) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"})",
+                        "expr": "count by (namespace) ((kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"}) and on (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"} > on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_min_replicas{namespace=~\"${namespace:regex}\"}))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true
@@ -17318,7 +17318,7 @@
         "spec": {
           "id": 80014,
           "title": "Autoscalers: replicas of their maximum",
-          "description": "At 100% an autoscaler can add nothing.",
+          "description": "At 100% an autoscaler can add nothing. Only those that can grow: one pinned at its minimum is always at 100%.",
           "links": [],
           "transparent": false,
           "data": {
@@ -17338,7 +17338,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"}) / max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"})",
+                        "expr": "max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"}) / max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"}) and on (horizontalpodautoscaler) (max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"}) > max by (horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_min_replicas{namespace=~\"${namespace:regex}\"}))",
                         "legendFormat": "{{horizontalpodautoscaler}}",
                         "instant": false,
                         "range": true
@@ -18682,7 +18682,7 @@
                         "name": "${datasource}"
                       },
                       "spec": {
-                        "expr": "count by (namespace) (kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"})",
+                        "expr": "count by (namespace) ((kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"${namespace:regex}\"} >= on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"}) and on (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"${namespace:regex}\"} > on (namespace, horizontalpodautoscaler) kube_horizontalpodautoscaler_spec_min_replicas{namespace=~\"${namespace:regex}\"}))",
                         "legendFormat": "{{namespace}}",
                         "instant": false,
                         "range": true
@@ -29491,6 +29491,23 @@
                               }
                             ]
                           }
+                        },
+                        "conditionalRendering": {
+                          "kind": "ConditionalRenderingGroup",
+                          "spec": {
+                            "visibility": "show",
+                            "condition": "and",
+                            "items": [
+                              {
+                                "kind": "ConditionalRenderingVariable",
+                                "spec": {
+                                  "variable": "clickhouse",
+                                  "operator": "notEquals",
+                                  "value": ""
+                                }
+                              }
+                            ]
+                          }
                         }
                       }
                     },
@@ -32141,6 +32158,39 @@
             }
           },
           "definition": "label_values(kube_deployment_spec_replicas{namespace=~\"$namespace\",deployment=~\".*-sandbox-host.*\"}, deployment)",
+          "sort": "disabled"
+        }
+      },
+      {
+        "kind": "QueryVariable",
+        "spec": {
+          "name": "clickhouse",
+          "current": {
+            "text": "",
+            "value": ""
+          },
+          "label": "clickhouse",
+          "hide": "hideVariable",
+          "skipUrlSync": true,
+          "refresh": "onTimeRangeChanged",
+          "regex": "",
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "allowCustomValue": true,
+          "query": {
+            "kind": "DataQuery",
+            "group": "prometheus",
+            "version": "v0",
+            "datasource": {
+              "name": "${datasource}"
+            },
+            "spec": {
+              "query": "label_values(kube_pod_info{namespace=~\"$namespace\",pod=~\".+-clickhouse-[0-9]+\"}, pod)",
+              "refId": "clickhouse"
+            }
+          },
+          "definition": "label_values(kube_pod_info{namespace=~\"$namespace\",pod=~\".+-clickhouse-[0-9]+\"}, pod)",
           "sort": "disabled"
         }
       }

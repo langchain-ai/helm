@@ -220,7 +220,7 @@ def cases():
     return {
         "rule_files": [],
         "evaluation_interval": "1m",
-        "tests": [empty, behavior, shared, pools] + catalog_cases(),
+        "tests": [empty, behavior, shared, pools, autoscaler_at_max()] + catalog_cases(),
     }
 
 
@@ -239,6 +239,17 @@ def quiet(signal_id, series, at):
     return {"name": f"{signal_id} stays quiet", "interval": "1m", "input_series": series,
             "promql_expr_test": [{"expr": condition(SIGNAL[signal_id], "unit"), "eval_time": at,
                                   "exp_samples": []}]}
+
+
+def autoscaler_at_max():
+    """The tile counts an autoscaler at its maximum only if it could grow: a pinned one is always there."""
+    hpa = 'kube_horizontalpodautoscaler_%s{namespace="unit",horizontalpodautoscaler="%s"}'
+    series = [{"series": hpa % (metric, name), "values": f"{value}x5"}
+              for name, (now, low, high) in {"ingest-queue": (15, 3, 15), "backend": (2, 2, 2)}.items()
+              for metric, value in (("status_current_replicas", now), ("spec_min_replicas", low), ("spec_max_replicas", high))]
+    return {"name": "autoscaler-at-max counts only autoscalers that can grow", "interval": "1m", "input_series": series,
+            "promql_expr_test": [{"expr": SIGNAL["autoscaler-at-max"].expr.replace("{ns}", "unit"), "eval_time": "4m",
+                                  "exp_samples": [{"labels": '{namespace="unit"}', "value": 1}]}]}
 
 
 def catalog_cases():

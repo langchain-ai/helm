@@ -9,7 +9,7 @@ import base64
 from pathlib import Path
 
 from catalog.panels import INTROS, PANELS, REPEATS
-from catalog.signals import DOCS, GAPS, LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS
+from catalog.signals import DOCS, GAPS, LANGSMITH_NAMESPACES, NEEDS, OPTIONAL_SECTIONS, OPTIONAL_TABS, REFERENCE, SIGNALS, TABS
 
 # LangChain brand: the status colours for levels, the one accent for series (shaded when several).
 PASS, WARN, FAIL, ACCENT, NEUTRAL = "#8CDB9B", "#FBB0A5", "#DB8C8C", "#7FC8FF", "#40668D"
@@ -289,7 +289,7 @@ def path_tab(tab):
     grid = Grid()
     grid.text(intro(tab), 3)
     for section in sections(tab):
-        grid.row(section)
+        grid.row(section, optional=section if section in OPTIONAL_SECTIONS else None)
         for signal in SIGNALS:
             if signal.tab == tab and signal.section == section:
                 grid.add(signal_graph(signal), 8, 9)

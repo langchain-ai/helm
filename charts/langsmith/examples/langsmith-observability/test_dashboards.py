@@ -166,6 +166,25 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(source, load_source("smithdb", "datadog"))
 
+    def test_what_a_release_may_not_run_is_shown_only_where_it_runs(self):
+        spec = build_dashboards()["grafana-dashboard.json"]["spec"]
+        hidden = {v["spec"]["name"]: v["spec"]["query"]["spec"]["query"] for v in spec["variables"] if v["spec"].get("hide") == "hideVariable"}
+
+        def condition(item):
+            items = item["spec"].get("conditionalRendering", {}).get("spec", {}).get("items", [])
+            return items[0]["spec"]["variable"] if items else None
+
+        tabs = {t["spec"]["title"]: t for t in spec["layout"]["spec"]["tabs"]}
+        self.assertEqual(condition(tabs["Agents"]), "agents")
+        self.assertEqual(condition(tabs["Sandboxes"]), "sandboxes")
+        self.assertIsNone(condition(tabs["Write path"]))
+        rows = {r["spec"].get("title"): r for r in tabs["Stores"]["spec"]["layout"]["spec"]["rows"]}
+        self.assertEqual(condition(rows["ClickHouse"]), "clickhouse")  # a release on SmithDB alone runs none
+        self.assertIsNone(condition(rows["Metastore"]))
+        # Read off the pods: in-chart ClickHouse is a StatefulSet, which the Deployments query never lists.
+        self.assertIn("kube_pod_info", hidden["clickhouse"])
+        self.assertIn("kube_deployment_spec_replicas", hidden["agents"])
+
     def test_grafana_preserves_queries_and_visualization_semantics(self):
         actual = build_dashboards()["grafana-dashboard.json"]["spec"]
         tabs = actual["layout"]["spec"]["tabs"]

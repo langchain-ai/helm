@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 TITLE = "LangSmith Self-Hosted"
 DESCRIPTION = "Operational dashboards for your own LangSmith deployment. Each component requires its documented telemetry collection. Filters select data, not access rights."
 
-from catalog.signals import OPTIONAL_TABS as CATALOG_OPTIONAL  # noqa: E402
+from catalog.signals import OPTIONAL_SECTIONS, OPTIONAL_TABS as CATALOG_OPTIONAL  # noqa: E402
 from components.langsmith.grafana import ALERT_ANNOTATION, DATASOURCE, OPTIONAL  # noqa: E402
 
 # A tab for workloads a release may not run, and its Overview row, show only where the release runs them,
@@ -24,7 +24,11 @@ OPTIONAL_TABS = {
     "Agents": ("agents", DEPLOYMENTS.format(".*-standalone-[a-z]+-(api-server|queue)")),
     "Sandboxes": ("sandboxes", DEPLOYMENTS.format(".*-sandbox-host.*")),
 }
-assert set(CATALOG_OPTIONAL) <= set(OPTIONAL_TABS)
+# A section's workload may be a StatefulSet, so it is read off the pods; in-chart ClickHouse is the only one.
+RUNNING = OPTIONAL_TABS | {
+    "ClickHouse": ("clickhouse", 'label_values(kube_pod_info{namespace=~"$namespace",pod=~".+-clickhouse-[0-9]+"}, pod)'),
+}
+assert set(CATALOG_OPTIONAL) <= set(OPTIONAL_TABS) and set(OPTIONAL_SECTIONS) <= set(RUNNING)
 
 
 def shown_when_running(tab):
@@ -36,7 +40,7 @@ def shown_when_running(tab):
             "items": [
                 {
                     "kind": "ConditionalRenderingVariable",
-                    "spec": {"variable": OPTIONAL_TABS[tab][0], "operator": "notEquals", "value": ""},
+                    "spec": {"variable": RUNNING[tab][0], "operator": "notEquals", "value": ""},
                 }
             ],
         },
@@ -44,7 +48,7 @@ def shown_when_running(tab):
 
 
 def running_variable(tab):
-    name, query = OPTIONAL_TABS[tab]
+    name, query = RUNNING[tab]
     return grafana_variable(
         {
             "name": name,
@@ -465,7 +469,7 @@ def grafana_dashboard(components):
         if name in OPTIONAL_TABS:
             tab["spec"]["conditionalRendering"] = shown_when_running(name)
         spec["layout"]["spec"]["tabs"].append(tab)
-    spec["variables"] += [running_variable(tab) for tab in OPTIONAL_TABS]
+    spec["variables"] += [running_variable(tab) for tab in RUNNING]
     return {
         "apiVersion": "dashboard.grafana.app/v2beta1",
         "kind": "Dashboard",
