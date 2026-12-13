@@ -1,6 +1,7 @@
 {{- if .Values.fleet.enabled }}
 {{- if .Values.fleet.queue.enabled -}}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "langsmith.fleet.extraEnv" (dict "root" . "component" "queue") | fromYamlArray) .Values.fleet.queue.deployment.extraEnv -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "SELF_HOSTED_OBSERVABILITY_SERVICE_NAME" "value" "fleet-agent-queue") | fromYamlArray -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.fleet.queue.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) (include "langsmith.fleet.agentAccessTokenVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.fleet.queue.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) (include "langsmith.fleet.agentAccessTokenVolumeMounts" . | fromYamlArray) -}}

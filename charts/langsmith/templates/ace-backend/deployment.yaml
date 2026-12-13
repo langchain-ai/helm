@@ -3,6 +3,7 @@
   value: {{ .Values.aceBackend.containerPort | quote }}
 {{- end -}}
 {{- $envVars := concat (include "aceBackendEnvVars" . | fromYamlArray) .Values.aceBackend.deployment.extraEnv -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "ace-backend") | fromYamlArray -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- if .Values.aceBackend.rollout.enabled }}
 apiVersion: argoproj.io/v1alpha1
