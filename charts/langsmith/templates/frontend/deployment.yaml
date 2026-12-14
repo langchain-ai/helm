@@ -30,12 +30,6 @@
       key: oauth_client_id
       name: {{ include "langsmith.secretsName" .}}
       optional: {{ .Values.config.disableSecretCreation }}
-- name: VITE_OAUTH_ISSUER_URL
-  valueFrom:
-    secretKeyRef:
-      key: oauth_issuer_url
-      name: {{ include "langsmith.secretsName" .}}
-      optional: {{ .Values.config.disableSecretCreation }}
 {{- end }}
 {{- if .Values.config.basePath }}
 - name: VITE_SUBDOMAIN

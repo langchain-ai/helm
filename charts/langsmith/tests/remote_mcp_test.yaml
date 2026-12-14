@@ -14,7 +14,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
     asserts:
       - equal:
@@ -30,7 +30,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
       config.basePath: "langsmith"
     asserts:
@@ -44,7 +44,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
       config.llmAuthProxyIssuer: "langsmith"
     asserts:
@@ -58,7 +58,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
     asserts:
       - notExists:
@@ -69,7 +69,7 @@ tests:
     set:
       config.existingSecretName: "langsmith-existing-secrets"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
     asserts:
       - notExists:
           path: data.OAUTH_AS_ENABLED
@@ -85,7 +85,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
       # signingJwks intentionally not set — the env must still be wired, optionally.
     asserts:
@@ -107,7 +107,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
       platformBackend.deployment.extraEnv:
         - name: LANGSMITH_SIGNING_JWKS
@@ -124,7 +124,7 @@ tests:
     set:
       config.existingSecretName: "langsmith-existing-secrets"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
     asserts:
       - contains:
@@ -144,7 +144,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
       config.signingJwks: "abc"
     asserts:
@@ -160,7 +160,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
     asserts:
       - matchRegex:
@@ -182,7 +182,7 @@ tests:
       frontend.enabled: true
       config.existingSecretName: "langsmith-existing-secrets"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
     asserts:
       - notMatchRegex:
           path: data["nginx.conf"]
@@ -198,7 +198,7 @@ tests:
       config.langsmithLicenseKey: "lic"
       config.apiKeySalt: "salt"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: "mixed"
       config.hostname: "langsmith.example.com"
       config.basePath: "langsmith"
     asserts:
