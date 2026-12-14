@@ -1,5 +1,6 @@
 {{- if .Values.fleet.enabled }}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "langsmith.fleet.extraEnv" (dict "root" . "component" "apiServer") | fromYamlArray) .Values.fleet.apiServer.deployment.extraEnv -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "SELF_HOSTED_OBSERVABILITY_SERVICE_NAME" "value" "fleet-agent-api-server") | fromYamlArray -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.fleet.apiServer.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) (include "langsmith.fleet.agentAccessTokenVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.fleet.apiServer.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) (include "langsmith.fleet.agentAccessTokenVolumeMounts" . | fromYamlArray) -}}

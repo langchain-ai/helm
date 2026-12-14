@@ -39,6 +39,7 @@
 {{- end }}
 {{- end }}
 {{- end }}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "backend") | fromYamlArray -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.backend.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.backend.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
