@@ -2007,7 +2007,6 @@ Extra env vars for polly api-server and queue pods.
 {{- toYaml $out }}
 {{- end -}}
 
-{{/* Fail on duplicate keys in the inputted list of environment variables */}}
 {{/*
 Appends an env var unless the list already sets it, so a value from commonEnv
 or extraEnv wins. Args: env (list), name, value.
@@ -2027,6 +2026,7 @@ or extraEnv wins. Args: env (list), name, value.
 {{- toYaml $env -}}
 {{- end }}
 
+{{/* Fail on duplicate keys in the inputted list of environment variables */}}
 {{- define "langsmith.detectDuplicates" -}}
 {{- $inputList := . -}}
 {{- $keyCounts := dict -}}
