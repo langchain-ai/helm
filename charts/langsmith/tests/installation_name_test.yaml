@@ -2,7 +2,7 @@ suite: installation name
 set:
   config.existingSecretName: langsmith-secrets
   config.oauth.enabled: true
-  config.authType: oauth
+  config.authType: mixed
 tests:
   - it: passes the name to services as LANGSMITH_INSTALLATION_NAME
     template: backend/deployment.yaml

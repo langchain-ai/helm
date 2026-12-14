@@ -8,7 +8,7 @@ set:
   config.langsmithLicenseKey: "lic"
   config.apiKeySalt: "salt"
   config.oauth.enabled: true
-  config.authType: "oauth"
+  config.authType: mixed
   config.hostname: "langsmith.example.com"
   fleet.enabled: true
   fleet.encryptionKey: "fleet-key"
