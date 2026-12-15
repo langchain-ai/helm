@@ -1167,10 +1167,16 @@ SmithDB OTEL resource attributes.
 {{/*
 SmithDB OTLP endpoint. The chart models TLS separately, while the standard
 OTEL_EXPORTER_OTLP_ENDPOINT consumed by SmithDB requires a URI scheme.
+An endpoint that already has an http:// or https:// scheme is used as written.
+Otherwise useTls picks the scheme.
 */}}
 {{- define "langsmith.smithdb.otelEndpoint" -}}
 {{- $tracing := .Values.config.observability.tracing -}}
+{{- if regexMatch "(?i)^https?://" $tracing.endpoint -}}
+{{- $tracing.endpoint -}}
+{{- else -}}
 {{- printf "%s://%s" (ternary "https" "http" $tracing.useTls) $tracing.endpoint -}}
+{{- end -}}
 {{- end }}
 
 {{/*
