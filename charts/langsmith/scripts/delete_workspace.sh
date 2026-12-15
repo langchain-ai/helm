@@ -146,7 +146,7 @@ ch_host=""
 ch_port=""
 ch_database=""
 
-if [[ $clickhouse_url =~ ^clickhouse://([^:]+):([^@]+)@([^:]+):([0-9]+)/([^/]+)$ ]]; then
+if [[ $clickhouse_url =~ ^clickhouse://([^:]+):(.+)@([^:@]+):([0-9]+)/([^/]+)$ ]]; then
     ch_user="${BASH_REMATCH[1]}"
     ch_passwd="${BASH_REMATCH[2]}"
     ch_host="${BASH_REMATCH[3]}"
