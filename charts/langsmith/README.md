@@ -903,6 +903,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
+| openshift.adaptSecurityContext | string | `"auto"` | How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. OpenShift's default restricted-v2 SCC assigns these IDs from a namespace range and rejects pods that request other IDs. auto: on OpenShift (the cluster serves security.openshift.io/v1), leave runAsUser, runAsGroup, and fsGroup out of these pods so OpenShift assigns them. force: always leave them out; use this on OpenShift when you render with `helm template` or a GitOps tool that does not pass the cluster's API versions. disabled: render the IDs as set. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |
 | polly.apiServer.autoscaling.keda.cooldownPeriod | int | `300` |  |
 | polly.apiServer.autoscaling.keda.enabled | bool | `false` |  |

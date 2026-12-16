@@ -1,0 +1,37 @@
+suite: OpenShift value validation
+templates:
+  - validate.yaml
+set:
+  # validate.yaml requires a blob storage bucket as of v0.18.
+  config.blobStorage.bucketName: "langsmith-test"
+  insights.encryptionKey: "test-key"
+  polly.encryptionKey: "test-key"
+tests:
+  # The adaptSecurityContext check runs even when validation is skipped; skipping isolates it.
+  - it: accepts force
+    set:
+      config.skipValidation: true
+      openshift.adaptSecurityContext: force
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: accepts disabled
+    set:
+      config.skipValidation: true
+      openshift.adaptSecurityContext: disabled
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: rejects an unknown adaptSecurityContext value
+    set:
+      openshift.adaptSecurityContext: sometimes
+    asserts:
+      - failedTemplate:
+          errorMessage: 'openshift.adaptSecurityContext must be auto, force, or disabled, not "sometimes"'
+  - it: rejects an unknown adaptSecurityContext value even when validation is skipped
+    set:
+      config.skipValidation: true
+      openshift.adaptSecurityContext: sometimes
+    asserts:
+      - failedTemplate:
+          errorMessage: 'openshift.adaptSecurityContext must be auto, force, or disabled, not "sometimes"'

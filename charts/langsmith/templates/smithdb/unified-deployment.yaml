@@ -50,7 +50,7 @@ spec:
       priorityClassName: {{ .Values.smithdb.unified.deployment.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- toYaml .Values.smithdb.unified.deployment.podSecurityContext | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.unified.deployment.podSecurityContext) | nindent 8 }}
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "unified") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
@@ -125,7 +125,7 @@ spec:
           resources:
             {{- toYaml $resources | nindent 12 }}
           securityContext:
-            {{- toYaml .Values.smithdb.unified.deployment.securityContext | nindent 12 }}
+            {{- include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.smithdb.unified.deployment.securityContext) | nindent 12 }}
           {{- with concat .Values.commonVolumeMounts .Values.smithdb.unified.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}

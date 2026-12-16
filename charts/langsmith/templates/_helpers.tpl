@@ -238,6 +238,51 @@ Usage: {{ include "langsmith.podSecurityContext" (dict "Values" .Values "compone
 {{- end -}}
 
 {{/*
+Returns "true" when pods that pin user and group IDs must leave them out so OpenShift can assign them
+from the namespace range (restricted-v2 SCC). See openshift.adaptSecurityContext in values.yaml.
+Usage: {{ if include "langsmith.openshift.adaptSecurityContext" . }}
+*/}}
+{{- define "langsmith.openshift.adaptSecurityContext" -}}
+{{- $mode := dig "adaptSecurityContext" "auto" (.Values.openshift | default dict) | toString -}}
+{{- if not (has $mode (list "auto" "force" "disabled")) -}}
+{{- fail (printf "openshift.adaptSecurityContext must be auto, force, or disabled, not %q" $mode) -}}
+{{- end -}}
+{{- if or (eq $mode "force") (and (eq $mode "auto") (.Capabilities.APIVersions.Has "security.openshift.io/v1")) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Renders a pod security context. Set mergeCommon to merge commonPodSecurityContext under the component
+context (component values take precedence). When langsmith.openshift.adaptSecurityContext is true,
+runAsUser, runAsGroup, and fsGroup are left out. Inputs are copied, so .Values is never changed.
+Usage: {{ include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.podSecurityContext) }}
+*/}}
+{{- define "langsmith.openshift.podSecurityContext" -}}
+{{- $context := deepCopy (.context | default dict) -}}
+{{- if .mergeCommon -}}
+{{- $context = merge $context (deepCopy (.root.Values.commonPodSecurityContext | default dict)) -}}
+{{- end -}}
+{{- if include "langsmith.openshift.adaptSecurityContext" .root -}}
+{{- $context = omit $context "runAsUser" "runAsGroup" "fsGroup" -}}
+{{- end -}}
+{{- toYaml $context -}}
+{{- end -}}
+
+{{/*
+Renders a container security context. When langsmith.openshift.adaptSecurityContext is true,
+runAsUser and runAsGroup are left out.
+Usage: {{ include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.securityContext) }}
+*/}}
+{{- define "langsmith.openshift.containerSecurityContext" -}}
+{{- $context := deepCopy (.context | default dict) -}}
+{{- if include "langsmith.openshift.adaptSecurityContext" .root -}}
+{{- $context = omit $context "runAsUser" "runAsGroup" -}}
+{{- end -}}
+{{- toYaml $context -}}
+{{- end -}}
+
+{{/*
 Common DNS configuration for all pods. When commonDnsConfig is set, it will be applied to all pods.
 */}}
 {{- define "langsmith.dnsConfig" -}}
