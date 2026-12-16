@@ -2253,7 +2253,9 @@ the Secret name only because Helm cannot safely hash live external Secret data.
 */}}
 {{- define "langsmith.sandboxes.juicefsConfigSecretChecksum" -}}
 {{- if .Values.sandboxes.juicefs.existingSecretName -}}
-{{- printf "existing:%s" (include "langsmith.sandboxes.juicefsConfigSecretName" .) | sha256sum -}}
+{{- $key := printf "existing:%s" (include "langsmith.sandboxes.juicefsConfigSecretName" .) -}}
+{{- with .Values.sandboxes.juicefs.existingSecretRevision }}{{ $key = printf "%s:%s" $key . }}{{ end -}}
+{{- $key | sha256sum -}}
 {{- else -}}
 {{- include "langsmith.sandboxes.juicefsConfigSecretData" . | sha256sum -}}
 {{- end -}}

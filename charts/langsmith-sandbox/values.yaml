@@ -109,6 +109,8 @@ juicefs:
     iamAuthProvider: ""
   # -- Existing Secret with JuiceFS config keys `name`, `metaurl`, `storage` and `bucket`. For Azure, `access-key` holds the storage account name; set `secret-key` only for account-key authentication. When set, the values above are ignored.
   existingSecretName: ""
+  # -- Set to a new value after changing the contents of `existingSecretName` to rerun the format Job and roll sandbox-host.
+  existingSecretRevision: ""
   hostMount:
     # -- Node-local paths for the JuiceFS cache, mounted from the host. Back them with local SSD or the node's temporary disk; the cache survives pod restarts on the same node, not node replacement.
     cacheDirs:

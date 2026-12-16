@@ -1,6 +1,6 @@
 # langsmith-sandbox
 
-![Version: 0.19.0-rc.5](https://img.shields.io/badge/Version-0.19.0--rc.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.10rc1](https://img.shields.io/badge/AppVersion-0.19.10rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.6](https://img.shields.io/badge/Version-0.19.0--rc.6-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.10rc1](https://img.shields.io/badge/AppVersion-0.19.10rc1-informational?style=flat-square)
 
 Helm chart to deploy the LangSmith sandbox runtime in a dedicated Kubernetes cluster.
 
@@ -146,6 +146,7 @@ sandboxHost:
 | images.sandboxHostImage.tag | string | `""` | Leave empty to run the image matching this chart's appVersion, which is the LangSmith release it pairs with. Set it only to point at a mirror that carries the same tag; a pinned tag does not move when the chart is upgraded. |
 | juicefs.bucket | string | `""` | Object storage bucket URL. S3: a region-explicit endpoint such as `https://bucket-name.s3.us-west-2.amazonaws.com`, not `s3://bucket-name`. GCS: `gs://bucket-name`. Azure: `https://<container>.blob.core.windows.net`. JuiceFS stores objects under `<juicefs.name>/`; use juicefs.name, not a bucket path, to separate volumes. |
 | juicefs.existingSecretName | string | `""` | Existing Secret with JuiceFS config keys `name`, `metaurl`, `storage` and `bucket`. For Azure, `access-key` holds the storage account name; set `secret-key` only for account-key authentication. When set, the values above are ignored. |
+| juicefs.existingSecretRevision | string | `""` | Set to a new value after changing the contents of `existingSecretName` to rerun the format Job and roll sandbox-host. |
 | juicefs.hostMount.cacheDirs | list | `["/var/cache/juicefs"]` | Node-local paths for the JuiceFS cache, mounted from the host. Back them with local SSD or the node's temporary disk; the cache survives pod restarts on the same node, not node replacement. |
 | juicefs.hostMount.mountOptions | list | `["--cache-size=51200","--cache-large-write"]` | Additional JuiceFS mount options. Configure cacheDirs instead of passing a cache-dir option here. |
 | juicefs.name | string | `"sandbox-juicefs"` | JuiceFS volume name used for sandbox snapshots and filesystem state. |
