@@ -67,7 +67,7 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
       priorityClassName: {{ .Values.smithdb.migration.job.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- toYaml .Values.smithdb.migration.job.podSecurityContext | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.migration.job.podSecurityContext) | nindent 8 }}
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "migration") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
@@ -326,7 +326,7 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
           resources:
             {{- toYaml .Values.smithdb.migration.job.resources | nindent 12 }}
           securityContext:
-            {{- toYaml .Values.smithdb.migration.job.securityContext | nindent 12 }}
+            {{- include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.smithdb.migration.job.securityContext) | nindent 12 }}
           {{- with concat .Values.commonVolumeMounts .Values.smithdb.migration.job.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}

@@ -56,7 +56,7 @@ spec:
       priorityClassName: {{ $taskdb.statefulSet.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" $taskdb.statefulSet.podSecurityContext) | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" $taskdb.statefulSet.podSecurityContext "mergeCommon" true) | nindent 8 }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
       {{- with concat .Values.commonInitContainers $taskdb.statefulSet.initContainers }}
       initContainers:
@@ -109,7 +109,7 @@ spec:
           resources:
             {{- toYaml $taskdb.statefulSet.resources | nindent 12 }}
           securityContext:
-            {{- toYaml $taskdb.statefulSet.securityContext | nindent 12 }}
+            {{- include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" $taskdb.statefulSet.securityContext) | nindent 12 }}
           volumeMounts:
             {{- with $volumeMounts }}
               {{- toYaml . | nindent 12 }}

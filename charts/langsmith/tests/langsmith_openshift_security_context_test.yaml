@@ -1,0 +1,222 @@
+suite: OpenShift security context adaptation
+templates:
+  - smithdb/query-deployment.yaml
+  - smithdb/ingestion-deployment.yaml
+  - smithdb/compaction-deployment.yaml
+  - smithdb/compaction-worker-deployment.yaml
+  - smithdb/cluster-manager-deployment.yaml
+  - smithdb/unified-deployment.yaml
+  - smithdb/query-services-deployments.yaml
+  - smithdb/metastore-migration.yaml
+  - smithdb/migration-job.yaml
+  - smithdb/taskdb-postgres-statefulset.yaml
+  - rustfs/stateful-set.yaml
+  - rustfs/bucket-job.yaml
+release:
+  name: langsmith
+  namespace: langsmith
+values:
+  - ./values/smithdb-enabled.yaml
+set:
+  smithdb.langsmith.migration.enabled: true
+  smithdb.migration.taskdb.postgres.enabled: true
+  smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+  smithdb.mutations.enabled: true
+  smithdb.runRules.enabled: true
+  smithdb.statsQuery.enabled: true
+  smithdb.exportQuery.enabled: true
+tests:
+  - it: leaves pinned IDs out of SmithDB pods when the cluster serves the OpenShift security API
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: leaves pinned IDs out of the unified SmithDB pod on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+
+  - it: leaves pinned IDs out of RustFS on OpenShift and keeps the other hardening
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: keeps the pinned IDs when the cluster does not serve the OpenShift security API
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            fsGroup: 10001
+        template: rustfs/stateful-set.yaml
+
+  - it: leaves pinned IDs out with force, without the OpenShift security API
+    set:
+      openshift.adaptSecurityContext: force
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsUser
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: rustfs/stateful-set.yaml
+
+  - it: keeps the pinned IDs with disabled, even on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.adaptSecurityContext: disabled
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 10001
+        template: rustfs/stateful-set.yaml
+
+  - it: leaves out IDs that users set, and keeps their other settings, on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.query.deployment.podSecurityContext:
+        fsGroup: 1001
+        runAsUser: 1234
+        runAsGroup: 1234
+        seccompProfile:
+          type: RuntimeDefault
+      smithdb.query.deployment.securityContext:
+        runAsUser: 1234
+        runAsGroup: 1234
+        allowPrivilegeEscalation: false
+      smithdb.migration.taskdb.postgres.statefulSet.podSecurityContext:
+        runAsUser: 999
+        fsGroup: 999
+      smithdb.migration.taskdb.postgres.statefulSet.securityContext:
+        runAsUser: 999
+        readOnlyRootFilesystem: false
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value: {}
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            readOnlyRootFilesystem: false
+        template: smithdb/taskdb-postgres-statefulset.yaml
+
+  - it: merges commonPodSecurityContext into RustFS and leaves its IDs out on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      commonPodSecurityContext:
+        runAsUser: 2000
+        seccompProfile:
+          type: RuntimeDefault
+    template: rustfs/stateful-set.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+
+  # SmithDB pods do not take commonPodSecurityContext. The SmithDB image names its user (appuser)
+  # instead of a numeric UID, so a common runAsNonRoot without runAsUser would stop it from starting.
+  - it: does not merge commonPodSecurityContext into SmithDB pods
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            fsGroup: 1001

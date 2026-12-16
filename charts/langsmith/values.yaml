@@ -47,6 +47,13 @@ commonVolumeMounts: []
 commonInitContainers: []
 # -- Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence).
 commonPodSecurityContext: {}
+openshift:
+  # -- How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. OpenShift's default restricted-v2
+  # SCC assigns these IDs from a namespace range and rejects pods that request other IDs. auto: on OpenShift (the
+  # cluster serves security.openshift.io/v1), leave runAsUser, runAsGroup, and fsGroup out of these pods so OpenShift
+  # assigns them. force: always leave them out; use this on OpenShift when you render with `helm template` or a GitOps
+  # tool that does not pass the cluster's API versions. disabled: render the IDs as set.
+  adaptSecurityContext: auto
 # -- Common DNS configuration applied to all pods. Reduces DNS query amplification in Kubernetes by
 # -- ensuring service FQDNs (which have 4 dots) are resolved directly without search domain expansion.
 # -- Set to null to disable and use Kubernetes defaults (ndots: 5).
@@ -4257,8 +4264,8 @@ rustfs:
     labels: {}
     annotations: {}
     # The RustFS image runs as the named user rustfs (uid/gid 10001). runAsUser lets Kubernetes verify
-    # runAsNonRoot, and fsGroup makes the data volume writable. On platforms that assign UIDs (such as
-    # OpenShift's restricted SCC), set these keys to null so the platform's values apply.
+    # runAsNonRoot, and fsGroup makes the data volume writable. On OpenShift, openshift.adaptSecurityContext
+    # leaves the IDs out so the platform assigns them.
     podSecurityContext:
       runAsUser: 10001
       runAsGroup: 10001

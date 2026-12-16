@@ -59,7 +59,7 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
       priorityClassName: {{ $bucketJob.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" (deepCopy $bucketJob.podSecurityContext)) | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" $bucketJob.podSecurityContext "mergeCommon" true) | nindent 8 }}
       serviceAccountName: {{ include "rustfs.serviceAccountName" . }}
       automountServiceAccountToken: false
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
@@ -128,7 +128,7 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
               {{- toYaml . | nindent 12 }}
             {{- end }}
           securityContext:
-            {{- toYaml $bucketJob.securityContext | nindent 12 }}
+            {{- include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" $bucketJob.securityContext) | nindent 12 }}
           resources:
             {{- toYaml $bucketJob.resources | nindent 12 }}
           {{- with $volumeMounts }}
