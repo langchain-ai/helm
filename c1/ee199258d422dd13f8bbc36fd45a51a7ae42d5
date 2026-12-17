@@ -1,0 +1,29 @@
+charts/langsmith/Chart.yaml
+  s_010a1ce9702150::t_9d1f54293f4319 8
+charts/langsmith/README.md
+  s_010a1ce9702150::t_5b4fc712d86071 3,843,2982
+charts/langsmith/templates/_helpers.tpl
+  s_010a1ce9702150::t_7708b3643431fb 2416-2461
+charts/langsmith/templates/ingest-queue/deployment.yaml
+  s_010a1ce9702150::t_8b30cee18093ee 26
+charts/langsmith/tests/ingest_queue_tool_gateway_oauth_env_test.yaml
+  s_010a1ce9702150::t_1f4101c6efb057 1-124
+charts/langsmith/values.yaml
+  s_010a1ce9702150::t_7593cd1a7cb058 3403,4056
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c1ee199258d422dd13f8bbc36fd45a51a7ae42d5",
+  "prompts": {},
+  "sessions": {
+    "s_010a1ce9702150": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e7dbacd3-4eb1-4d89-945d-8f419a220909",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "murugand23 <murugand23@users.noreply.github.com>"
+    }
+  }
+}

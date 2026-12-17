@@ -1,0 +1,33 @@
+charts/langsmith-sandbox/Chart.yaml
+  s_aed69e61711750::t_d67a9009913e8b 8-9
+.github/scripts/check-sandbox-chart-pairing.sh
+  s_aed69e61711750::t_d67a9009913e8b 5-8,69-92
+  s_aed69e61711750::t_2dccef19b90c56 93-94
+charts/langsmith/README.md
+  s_aed69e61711750::t_d67a9009913e8b 3,775,778,781,794,797,804,818-819,822
+charts/langsmith/examples/ingress_config.yaml
+  s_aed69e61711750::t_d67a9009913e8b 16-19,21
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_d67a9009913e8b 9
+  s_aed69e61711750::t_402e7c70945dc7 8
+charts/langsmith-sandbox/README.md
+  s_aed69e61711750::t_d67a9009913e8b 3
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_d67a9009913e8b 68,72,78,82,111,115,119,135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2df00d8e77b6617c3c22393bca70cde8cc328f5a",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}

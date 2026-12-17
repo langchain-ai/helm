@@ -1,0 +1,28 @@
+charts/langsmith-sandbox/README.md
+  s_aed69e61711750::t_85ec9aab9c0991 3
+charts/langsmith/README.md
+  s_aed69e61711750::t_85ec9aab9c0991 3,775,778,781,794,797,804,818-819,822
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_85ec9aab9c0991 68,72,78,82,111,115,119,135
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_85ec9aab9c0991 9
+  s_aed69e61711750::t_f7dba2237e6239 8
+charts/langsmith-sandbox/Chart.yaml
+  s_aed69e61711750::t_85ec9aab9c0991 8-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cee68c38c073bbb19a9707faa9f886cf761c250b",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
