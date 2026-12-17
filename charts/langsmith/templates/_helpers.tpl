@@ -199,6 +199,13 @@ the user or some other secret provisioning mechanism
 {{- end }}
 {{- end }}
 
+{{/*
+Whether LangSmith services read from ClickHouse. False whenever ClickHouse is disabled.
+*/}}
+{{- define "langsmith.clickhouse.queryEnabled" -}}
+{{- and .Values.clickhouse.enabled .Values.clickhouse.query.enabled -}}
+{{- end -}}
+
 {{/* Include these env vars if they aren't defined in .Values.commonEnv */}}
 {{- define "langsmith.conditionalEnvVars" -}}
 - name: X_SERVICE_AUTH_JWT_SECRET
