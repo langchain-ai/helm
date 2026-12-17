@@ -1,4 +1,4 @@
-{{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) .Values.hostBackend.autoscaling.keda.enabled }}
+{{- if and (include "langsmith.hostBackendStandalone" .) .Values.hostBackend.autoscaling.keda.enabled }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:

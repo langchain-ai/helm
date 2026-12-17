@@ -55,7 +55,7 @@ metadata:
     {{- include "langsmith.annotations" $ | nindent 4 }}
 subjects:
   - kind: ServiceAccount
-    name: {{ include "hostBackend.serviceAccountName" $ }}
+    name: {{ include "langsmith.hostApiServiceAccountName" $ }}
     namespace: {{ $releaseNamespace }}
   - kind: ServiceAccount
     name: {{ include "langsmith.hostWorkerServiceAccountName" $ }}

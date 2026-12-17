@@ -65,21 +65,21 @@ images:
   aceBackendImage:
     repository: "docker.io/langchain/langsmith-ace-backend"
     pullPolicy: IfNotPresent
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   backendImage:
     repository: "docker.io/langchain/langsmith-backend"
     pullPolicy: IfNotPresent
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   # Serves both the `insights` and `engine` graphs; insights.enabled and
   # engine.enabled pick which of them run.
   engineInsightsAgentImage:
     repository: "docker.io/langchain/langsmith-insights-engine"
     pullPolicy: IfNotPresent
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   frontendImage:
     repository: "docker.io/langchain/langsmith-frontend"
     pullPolicy: IfNotPresent
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   operatorImage:
     repository: "docker.io/langchain/langgraph-operator"
     pullPolicy: IfNotPresent
@@ -108,15 +108,15 @@ images:
   agentBuilderImage:
     repository: "docker.io/langchain/agent-builder-deep-agent"
     pullPolicy: IfNotPresent
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   pollyAgentImage:
     repository: "docker.io/langchain/langsmith-polly"
     pullPolicy: IfNotPresent
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   smithdbImage:
     repository: "docker.io/langchain/smithdb"
     pullPolicy: IfNotPresent
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   # Cloud SQL Auth Proxy sidecar of the SmithDB migration when smithdb.migration.byocDestination.cloud is gcp.
   cloudSqlProxyImage:
     repository: "gcr.io/cloud-sql-connectors/cloud-sql-proxy"
@@ -132,7 +132,7 @@ images:
     repository: "docker.io/langchain/sandbox-host"
     pullPolicy: IfNotPresent
     # -- Release tag, kept equal to the chart's appVersion and the other LangSmith image tags so the release bump moves them together, including on a Helm upgrade that reuses the previous values. An empty tag also resolves to the appVersion.
-    tag: "0.19.9rc1"
+    tag: "0.19.11rc1"
   # The images the operator gives each agent deployment's Redis and PostgreSQL
   # (operator.templates.redis and operator.templates.db). They follow
   # images.registry like the rest; the tag is the image's own, not the chart's.
@@ -232,8 +232,10 @@ sandboxes:
       metaURL: ""
       # -- IAM authentication provider for the JuiceFS Redis. Valid values: "", "azure" and "gcp". Uses workload identity on sandbox-host and the formatter Job; on GKE, sandbox-host uses hostNetwork and so authenticates as its node's service account.
       iamAuthProvider: ""
-    # -- Existing Secret containing JuiceFS config keys `name`, `metaurl`, `storage`, and `bucket`. For Azure Blob Storage, set `access-key` to the storage account name. Set `secret-key` only for account-key authentication. The formatter Job reads the Secret; sandbox-host receives only `metaurl`. When set, the chart does not create the config Secret and the corresponding values above are ignored. Rotate the Secret name to rerun formatting; roll sandbox-host after changing data in place.
+    # -- Existing Secret containing JuiceFS config keys `name`, `metaurl`, `storage`, and `bucket`. For Azure Blob Storage, set `access-key` to the storage account name. Set `secret-key` only for account-key authentication. The formatter Job reads the Secret; sandbox-host receives only `metaurl`. When set, the chart does not create the config Secret and the corresponding values above are ignored. To apply changed contents, rename the Secret or bump `existingSecretRevision`.
     existingSecretName: ""
+    # -- Set to a new value after changing the contents of `existingSecretName` to rerun the format Job and roll sandbox-host.
+    existingSecretRevision: ""
     hostMount:
       # -- Node host paths used for the JuiceFS cache. Each path is mounted into sandbox-host and combined into one JuiceFS cache-dir option. Back these paths with node-local storage; their contents survive pod rollouts on the same node but not node replacement.
       cacheDirs:
@@ -1191,7 +1193,7 @@ config:
   # -- Salt used to generate the API key. Should be a random string.
   apiKeySalt: ""
   logLevel: "info"
-  # -- Must be 'oauth' for OAuth with PKCE, 'mixed' for basic auth or OAuth without PKCE
+  # -- Must be 'mixed' for both basic auth and OAuth. OAuth also requires oauth.oauthClientSecret.
   authType: ""
   initialOrgAdminEmail: ""
   # -- Initial org name to be provisioned.
@@ -3116,6 +3118,8 @@ frontend:
 hostBackend:
   enabled: false
   name: "host-backend"
+  # -- `unified` serves the host-backend API from the backend pods. `cluster` runs a separate host-backend pod.
+  topology: unified
   containerPort: 1985
   # -- ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/
   rollout:

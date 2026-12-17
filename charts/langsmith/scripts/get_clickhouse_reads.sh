@@ -68,7 +68,7 @@ if [ -z "$clickhouse_url" ]; then
     print_usage_and_exit "ClickHouse URL is required."
 fi
 
-if [[ $clickhouse_url =~ ^clickhouse://([^:]+):([^@]+)@([^:]+):([0-9]+)/([^/]+)$ ]]; then
+if [[ $clickhouse_url =~ ^clickhouse://([^:]+):(.+)@([^:@]+):([0-9]+)/([^/]+)$ ]]; then
     ch_user="${BASH_REMATCH[1]}"
     ch_passwd="${BASH_REMATCH[2]}"
     ch_host="${BASH_REMATCH[3]}"

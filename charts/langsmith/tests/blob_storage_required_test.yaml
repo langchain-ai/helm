@@ -4,7 +4,7 @@ templates:
 set:
   config.existingSecretName: "langsmith-secrets"
   config.oauth.enabled: true
-  config.authType: "oauth"
+  config.authType: mixed
 tests:
   - it: passes with no blob settings, using the in-chart RustFS
     asserts:

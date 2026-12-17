@@ -1,4 +1,6 @@
 suite: agent builder oauth provider org env
+set:
+  hostBackend.topology: cluster
 templates:
   - templates/backend/deployment.yaml
   - templates/host-backend/deployment.yaml

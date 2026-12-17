@@ -1193,6 +1193,7 @@ SmithDB Beacon log export environment.
 
 {{/*
 Common per-process SmithDB env: metrics profile, logging, OpenTelemetry, pod identity, allocator.
+With config.customCa, SmithDB trusts that bundle and the image's own CA certificates.
 Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>).
 */}}
 {{- define "langsmith.smithdb.baseEnv" -}}
@@ -1246,6 +1247,12 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{ include "langsmith.smithdb.beaconEnv" $root }}
 - name: _RJEM_MALLOC_CONF
   value: "prof:true,prof_active:false,lg_prof_sample:19"
+{{- if and $root.Values.config.customCa.secretName $root.Values.config.customCa.secretKey }}
+- name: SSL_CERT_FILE
+  value: /etc/ssl/certs/custom-ca-certificates.crt
+- name: SSL_CERT_DIR
+  value: /etc/ssl/certs
+{{- end }}
 {{- end }}
 
 {{/*
@@ -1419,6 +1426,32 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- else -}}
     {{ default "default" .Values.hostBackend.serviceAccount.name }}
 {{- end -}}
+{{- end -}}
+
+{{/* "true" when the backend pods serve the host-backend API. */}}
+{{- define "langsmith.hostBackendEmbedded" -}}
+{{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (eq .Values.hostBackend.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "langsmith.hostBackendStandalone" -}}
+{{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (ne .Values.hostBackend.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/* The ServiceAccount that gets host-backend's RBAC. */}}
+{{- define "langsmith.hostApiServiceAccountName" -}}
+{{- if include "langsmith.hostBackendEmbedded" . -}}
+{{ include "backend.serviceAccountName" . }}
+{{- else -}}
+{{ include "hostBackend.serviceAccountName" . }}
+{{- end -}}
+{{- end -}}
+
+{{- define "langsmith.hostBackendUrl" -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.hostBackend.service.port }}{{ if include "langsmith.hostBackendEmbedded" . }}/host{{ end }}
 {{- end -}}
 
 {{- define "listener.serviceAccountName" -}}
@@ -1981,6 +2014,25 @@ Extra env vars for polly api-server and queue pods.
 {{- toYaml $out }}
 {{- end -}}
 
+{{/*
+Appends an env var unless the list already sets it, so a value from commonEnv
+or extraEnv wins. Args: env (list), name, value.
+*/}}
+{{- define "langsmith.envDefault" -}}
+{{- $env := .env -}}
+{{- $name := .name -}}
+{{- $found := false -}}
+{{- range $env -}}
+{{- if eq .name $name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- if not $found -}}
+{{- $env = append $env (dict "name" $name "value" .value) -}}
+{{- end -}}
+{{- toYaml $env -}}
+{{- end }}
+
 {{/* Fail on duplicate keys in the inputted list of environment variables */}}
 {{- define "langsmith.detectDuplicates" -}}
 {{- $inputList := . -}}
@@ -2201,7 +2253,9 @@ the Secret name only because Helm cannot safely hash live external Secret data.
 */}}
 {{- define "langsmith.sandboxes.juicefsConfigSecretChecksum" -}}
 {{- if .Values.sandboxes.juicefs.existingSecretName -}}
-{{- printf "existing:%s" (include "langsmith.sandboxes.juicefsConfigSecretName" .) | sha256sum -}}
+{{- $key := printf "existing:%s" (include "langsmith.sandboxes.juicefsConfigSecretName" .) -}}
+{{- with .Values.sandboxes.juicefs.existingSecretRevision }}{{ $key = printf "%s:%s" $key . }}{{ end -}}
+{{- $key | sha256sum -}}
 {{- else -}}
 {{- include "langsmith.sandboxes.juicefsConfigSecretData" . | sha256sum -}}
 {{- end -}}
@@ -2402,7 +2456,7 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 - name: "PORT"
   value: "{{ .Values.fleetTriggerServer.containerPort }}"
 - name: "TRIGGER_SERVER_HOST_API_URL"
-  value: "http://{{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}.{{ $ns }}.svc.{{ $cd }}:{{ .Values.hostBackend.service.port }}"
+  value: {{ include "langsmith.hostBackendUrl" . | quote }}
 {{- if .Values.config.hostname }}
 - name: TRIGGER_SERVER_PUBLIC_URL
   value: {{ include "langsmith.triggerServerPublicUrl" . | quote }}
