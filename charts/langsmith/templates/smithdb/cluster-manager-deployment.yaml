@@ -104,7 +104,7 @@ spec:
             {{- toYaml $resources | nindent 12 }}
           securityContext:
             {{- toYaml .Values.smithdb.clusterManager.deployment.securityContext | nindent 12 }}
-          {{- with concat .Values.commonVolumeMounts .Values.smithdb.clusterManager.deployment.volumeMounts }}
+          {{- with concat .Values.commonVolumeMounts .Values.smithdb.clusterManager.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -130,7 +130,7 @@ spec:
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with concat .Values.commonVolumes .Values.smithdb.clusterManager.deployment.volumes }}
+      {{- with concat .Values.commonVolumes .Values.smithdb.clusterManager.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) }}
       volumes:
         {{- toYaml . | nindent 8 }}
       {{- end }}

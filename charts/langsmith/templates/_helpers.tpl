@@ -1193,6 +1193,7 @@ SmithDB Beacon log export environment.
 
 {{/*
 Common per-process SmithDB env: metrics profile, logging, OpenTelemetry, pod identity, allocator.
+With config.customCa, SmithDB trusts that bundle and the image's own CA certificates.
 Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>).
 */}}
 {{- define "langsmith.smithdb.baseEnv" -}}
@@ -1246,6 +1247,12 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{ include "langsmith.smithdb.beaconEnv" $root }}
 - name: _RJEM_MALLOC_CONF
   value: "prof:true,prof_active:false,lg_prof_sample:19"
+{{- if and $root.Values.config.customCa.secretName $root.Values.config.customCa.secretKey }}
+- name: SSL_CERT_FILE
+  value: /etc/ssl/certs/custom-ca-certificates.crt
+- name: SSL_CERT_DIR
+  value: /etc/ssl/certs
+{{- end }}
 {{- end }}
 
 {{/*
