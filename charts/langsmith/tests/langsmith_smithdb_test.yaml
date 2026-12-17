@@ -2052,3 +2052,32 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: should trust config.customCa in smithdb workloads
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.customCa.secretName: custom-ca
+      config.customCa.secretKey: ca-bundle.crt
+    templates:
+      - smithdb/query-deployment.yaml
+      - smithdb/ingestion-deployment.yaml
+      - smithdb/compaction-deployment.yaml
+      - smithdb/compaction-worker-deployment.yaml
+      - smithdb/cluster-manager-deployment.yaml
+      - smithdb/metastore-migration.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SSL_CERT_FILE, value: /etc/ssl/certs/custom-ca-certificates.crt }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SSL_CERT_DIR, value: /etc/ssl/certs }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: langsmith-custom-ca, mountPath: /etc/ssl/certs/custom-ca-certificates.crt, subPath: ca-certificates.crt, readOnly: true }
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: langsmith-custom-ca
+            secret: { secretName: custom-ca, items: [{ key: ca-bundle.crt, path: ca-certificates.crt }] }
