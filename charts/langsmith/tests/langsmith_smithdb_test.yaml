@@ -803,6 +803,38 @@ tests:
             name: SMITHDB_METASTORE_MIGRATE__METASTORE__USE_SSL
             value: "true"
 
+  - it: should let the metastore migration hook start before the chart creates its Secret
+    values:
+      - ./values/smithdb-enabled.yaml
+    template: smithdb/metastore-migration.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LANGSMITH_LICENSE_KEY
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-langsmith-secrets
+                key: langsmith_license_key
+                optional: true
+
+  - it: should keep the metastore migration license key required with an existing Secret
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-runtime
+    template: smithdb/metastore-migration.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LANGSMITH_LICENSE_KEY
+            valueFrom:
+              secretKeyRef:
+                name: langsmith-runtime
+                key: langsmith_license_key
+                optional: false
+
   - it: should size the generated PVC cache independently of node ephemeral storage
     values:
       - ./values/smithdb-enabled.yaml

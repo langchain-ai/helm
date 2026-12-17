@@ -1,5 +1,13 @@
 {{- if .Values.smithdb.enabled }}
 {{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" (concat .Values.commonEnv .Values.smithdb.commonEnv) "chart" (include "langsmith.smithdb.componentEnv" (dict "root" . "service" "METASTORE_MIGRATE" "displayName" "smithdb-metastore-migrate") | fromYamlArray) "extraEnv" .Values.smithdb.metastoreMigration.job.extraEnv) | fromYamlArray -}}
+{{- /* This pre-install hook runs before the chart creates its Secret, and SmithDB skips Beacon auth without a key. */ -}}
+{{- if not .Values.config.existingSecretName }}
+{{- range $envVars }}
+{{- if and (eq .name "LANGSMITH_LICENSE_KEY") (eq (dig "valueFrom" "secretKeyRef" "name" "" .) (include "langsmith.secretsName" $)) }}
+{{- $_ := set .valueFrom.secretKeyRef "optional" true }}
+{{- end }}
+{{- end }}
+{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
