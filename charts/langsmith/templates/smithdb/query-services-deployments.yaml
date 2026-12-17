@@ -6,7 +6,7 @@
 {{- $displayName := printf "smithdb-%s" $componentValues.name }}
 {{- $clusterManagerServiceTypes := dict "mutations" "mutations" "runRules" "rules_query" "statsQuery" "stats_query" "exportQuery" "export_query" }}
 {{- $resources := include "langsmith.smithdb.resources" (dict "root" $ "component" $component) | fromYaml -}}
-{{- $volumes := concat $.Values.commonVolumes (include "langsmith.smithdb.volumes" (dict "root" $ "component" $component) | fromYamlArray) (include "langsmith.customCaVolumes" $ | fromYamlArray) -}}
+{{- $volumes := concat $.Values.commonVolumes (include "langsmith.smithdb.volumes" (dict "root" $ "component" $component) | fromYamlArray) (include "langsmith.tlsVolumes" $ | fromYamlArray) -}}
 {{- $chartEnv := include "langsmith.smithdb.componentEnv" (dict "root" $ "service" "QUERY" "displayName" $displayName) | fromYamlArray -}}
 {{- if eq $component "runRules" -}}
 {{- $chartEnv = concat $chartEnv (include "langsmith.smithdb.runRulesEnv" $ | fromYamlArray) -}}
@@ -129,7 +129,7 @@ spec:
             {{- toYaml $resources | nindent 12 }}
           securityContext:
             {{- toYaml $componentValues.deployment.securityContext | nindent 12 }}
-          {{- with concat $.Values.commonVolumeMounts $componentValues.deployment.volumeMounts (include "langsmith.customCaVolumeMounts" $ | fromYamlArray) }}
+          {{- with concat $.Values.commonVolumeMounts $componentValues.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" $ | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}

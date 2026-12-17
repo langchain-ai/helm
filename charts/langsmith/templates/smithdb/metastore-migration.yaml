@@ -71,7 +71,7 @@ spec:
             {{- toYaml .Values.smithdb.metastoreMigration.job.resources | nindent 12 }}
           securityContext:
             {{- toYaml .Values.smithdb.metastoreMigration.job.securityContext | nindent 12 }}
-          {{- with concat .Values.commonVolumeMounts .Values.smithdb.metastoreMigration.job.volumeMounts (include "langsmith.customCaVolumeMounts" . | fromYamlArray) }}
+          {{- with concat .Values.commonVolumeMounts .Values.smithdb.metastoreMigration.job.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -97,7 +97,7 @@ spec:
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with concat .Values.commonVolumes .Values.smithdb.metastoreMigration.job.volumes (include "langsmith.customCaVolumes" . | fromYamlArray) }}
+      {{- with concat .Values.commonVolumes .Values.smithdb.metastoreMigration.job.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) }}
       volumes:
         {{- toYaml . | nindent 8 }}
       {{- end }}

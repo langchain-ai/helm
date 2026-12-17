@@ -2113,24 +2113,11 @@ Creates the image reference used for Langsmith deployments. If registry is speci
 
 {{- end -}}
 
-{{- define "langsmith.customCaVolumeMounts" -}}
+{{- define "langsmith.tlsVolumeMounts" -}}
 {{- $mounts := list -}}
 {{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
 {{- $mounts = append $mounts (dict "name" "langsmith-custom-ca" "mountPath" "/etc/ssl/certs/custom-ca-certificates.crt" "subPath" "ca-certificates.crt" "readOnly" true) -}}
 {{- end -}}
-{{ $mounts | toYaml }}
-{{- end -}}
-
-{{- define "langsmith.customCaVolumes" -}}
-{{- $volumes := list -}}
-{{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
-{{- $volumes = append $volumes (dict "name" "langsmith-custom-ca" "secret" (dict "secretName" .Values.config.customCa.secretName "items" (list (dict "key" .Values.config.customCa.secretKey "path" "ca-certificates.crt")))) -}}
-{{- end -}}
-{{ $volumes | toYaml }}
-{{- end -}}
-
-{{- define "langsmith.tlsVolumeMounts" -}}
-{{- $mounts := include "langsmith.customCaVolumeMounts" . | fromYamlArray -}}
 {{- if .Values.redis.external.clientCert.secretName -}}
 {{- $mounts = append $mounts (dict "name" "redis-client-cert" "mountPath" "/etc/redis/certs" "readOnly" true) -}}
 {{- end -}}
@@ -2144,7 +2131,10 @@ Creates the image reference used for Langsmith deployments. If registry is speci
 {{- end -}}
 
 {{- define "langsmith.tlsVolumes" -}}
-{{- $volumes := include "langsmith.customCaVolumes" . | fromYamlArray -}}
+{{- $volumes := list -}}
+{{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
+{{- $volumes = append $volumes (dict "name" "langsmith-custom-ca" "secret" (dict "secretName" .Values.config.customCa.secretName "items" (list (dict "key" .Values.config.customCa.secretKey "path" "ca-certificates.crt")))) -}}
+{{- end -}}
 {{- if .Values.redis.external.clientCert.secretName -}}
 {{- $volumes = append $volumes (dict "name" "redis-client-cert" "secret" (dict "secretName" .Values.redis.external.clientCert.secretName "items" (list (dict "key" .Values.redis.external.clientCert.certSecretKey "path" "client.crt" "mode" 0644) (dict "key" .Values.redis.external.clientCert.keySecretKey "path" "client.key" "mode" 0640)))) -}}
 {{- end -}}
