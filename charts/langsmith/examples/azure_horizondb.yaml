@@ -41,6 +41,12 @@ postgres:
 clickhouse:
   enabled: false
 
+insights:
+  enabled: false
+
+polly:
+  enabled: false
+
 smithdb:
   enabled: true
   langsmith:
