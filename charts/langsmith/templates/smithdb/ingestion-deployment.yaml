@@ -88,7 +88,7 @@ spec:
             {{- toYaml $resources | nindent 12 }}
           securityContext:
             {{- toYaml .Values.smithdb.ingestion.deployment.securityContext | nindent 12 }}
-          {{- with concat .Values.commonVolumeMounts .Values.smithdb.ingestion.deployment.volumeMounts }}
+          {{- with concat .Values.commonVolumeMounts .Values.smithdb.ingestion.deployment.volumeMounts (include "langsmith.customCaVolumeMounts" . | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -114,7 +114,7 @@ spec:
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with concat .Values.commonVolumes (include "langsmith.smithdb.volumes" (dict "root" . "component" "ingestion") | fromYamlArray) }}
+      {{- with concat .Values.commonVolumes (include "langsmith.smithdb.volumes" (dict "root" . "component" "ingestion") | fromYamlArray) (include "langsmith.customCaVolumes" . | fromYamlArray) }}
       volumes:
         {{- toYaml . | nindent 8 }}
       {{- end }}

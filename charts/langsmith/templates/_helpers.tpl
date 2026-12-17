@@ -1193,6 +1193,7 @@ SmithDB Beacon log export environment.
 
 {{/*
 Common per-process SmithDB env: metrics profile, logging, OpenTelemetry, pod identity, allocator.
+With config.customCa, SmithDB trusts that bundle and the image's own CA certificates.
 Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>).
 */}}
 {{- define "langsmith.smithdb.baseEnv" -}}
@@ -1246,6 +1247,12 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{ include "langsmith.smithdb.beaconEnv" $root }}
 - name: _RJEM_MALLOC_CONF
   value: "prof:true,prof_active:false,lg_prof_sample:19"
+{{- if and $root.Values.config.customCa.secretName $root.Values.config.customCa.secretKey }}
+- name: SSL_CERT_FILE
+  value: /etc/ssl/certs/custom-ca-certificates.crt
+- name: SSL_CERT_DIR
+  value: /etc/ssl/certs
+{{- end }}
 {{- end }}
 
 {{/*
@@ -2106,11 +2113,30 @@ Creates the image reference used for Langsmith deployments. If registry is speci
 
 {{- end -}}
 
-{{- define "langsmith.tlsVolumeMounts" -}}
+{{/*
+Volume mounts for the config.customCa bundle. Empty when it is unset.
+*/}}
+{{- define "langsmith.customCaVolumeMounts" -}}
 {{- $mounts := list -}}
 {{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
 {{- $mounts = append $mounts (dict "name" "langsmith-custom-ca" "mountPath" "/etc/ssl/certs/custom-ca-certificates.crt" "subPath" "ca-certificates.crt" "readOnly" true) -}}
 {{- end -}}
+{{ $mounts | toYaml }}
+{{- end -}}
+
+{{/*
+Volumes for the config.customCa bundle. Empty when it is unset.
+*/}}
+{{- define "langsmith.customCaVolumes" -}}
+{{- $volumes := list -}}
+{{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
+{{- $volumes = append $volumes (dict "name" "langsmith-custom-ca" "secret" (dict "secretName" .Values.config.customCa.secretName "items" (list (dict "key" .Values.config.customCa.secretKey "path" "ca-certificates.crt")))) -}}
+{{- end -}}
+{{ $volumes | toYaml }}
+{{- end -}}
+
+{{- define "langsmith.tlsVolumeMounts" -}}
+{{- $mounts := include "langsmith.customCaVolumeMounts" . | fromYamlArray -}}
 {{- if .Values.redis.external.clientCert.secretName -}}
 {{- $mounts = append $mounts (dict "name" "redis-client-cert" "mountPath" "/etc/redis/certs" "readOnly" true) -}}
 {{- end -}}
@@ -2124,10 +2150,7 @@ Creates the image reference used for Langsmith deployments. If registry is speci
 {{- end -}}
 
 {{- define "langsmith.tlsVolumes" -}}
-{{- $volumes := list -}}
-{{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
-{{- $volumes = append $volumes (dict "name" "langsmith-custom-ca" "secret" (dict "secretName" .Values.config.customCa.secretName "items" (list (dict "key" .Values.config.customCa.secretKey "path" "ca-certificates.crt")))) -}}
-{{- end -}}
+{{- $volumes := include "langsmith.customCaVolumes" . | fromYamlArray -}}
 {{- if .Values.redis.external.clientCert.secretName -}}
 {{- $volumes = append $volumes (dict "name" "redis-client-cert" "secret" (dict "secretName" .Values.redis.external.clientCert.secretName "items" (list (dict "key" .Values.redis.external.clientCert.certSecretKey "path" "client.crt" "mode" 0644) (dict "key" .Values.redis.external.clientCert.keySecretKey "path" "client.key" "mode" 0640)))) -}}
 {{- end -}}
