@@ -203,7 +203,7 @@ the user or some other secret provisioning mechanism
 Whether LangSmith services read from ClickHouse. False whenever ClickHouse is disabled.
 */}}
 {{- define "langsmith.clickhouse.queryEnabled" -}}
-{{- and .Values.clickhouse.enabled .Values.clickhouse.query.enabled -}}
+{{- and .Values.clickhouse.enabled (dig "enabled" true (.Values.clickhouse.query | default dict)) -}}
 {{- end -}}
 
 {{/* Include these env vars if they aren't defined in .Values.commonEnv */}}
