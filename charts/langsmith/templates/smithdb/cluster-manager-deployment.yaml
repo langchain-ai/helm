@@ -46,7 +46,7 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.smithdb.clusterManager.deployment.terminationGracePeriodSeconds }}
       securityContext:
-        {{- toYaml .Values.smithdb.clusterManager.deployment.podSecurityContext | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.clusterManager.deployment.podSecurityContext) | nindent 8 }}
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "clusterManager") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
@@ -103,7 +103,7 @@ spec:
           resources:
             {{- toYaml $resources | nindent 12 }}
           securityContext:
-            {{- toYaml .Values.smithdb.clusterManager.deployment.securityContext | nindent 12 }}
+            {{- include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.smithdb.clusterManager.deployment.securityContext) | nindent 12 }}
           {{- with concat .Values.commonVolumeMounts .Values.smithdb.clusterManager.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}

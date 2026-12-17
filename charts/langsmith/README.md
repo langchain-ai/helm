@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.37](https://img.shields.io/badge/Version-0.19.0--rc.37-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.11rc1](https://img.shields.io/badge/AppVersion-0.19.11rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.38](https://img.shields.io/badge/Version-0.19.0--rc.38-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.11rc1](https://img.shields.io/badge/AppVersion-0.19.11rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -903,6 +903,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
+| openshift.adaptSecurityContext | string | `"auto"` | How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. OpenShift's default restricted-v2 SCC assigns these IDs from a namespace range and rejects pods that request other IDs. auto: on OpenShift (the cluster serves security.openshift.io/v1), leave runAsUser, runAsGroup, and fsGroup out of these pods so OpenShift assigns them. Helm only sees that API when it reads the cluster's API list (helm install, helm upgrade, --dry-run=server, Argo CD). `helm template` and client-side `helm install --dry-run` do not, so auto renders the IDs and OpenShift rejects the pods. force: always leave them out; use this on OpenShift when you render without the cluster's API list, or pass `--api-versions security.openshift.io/v1` instead. disabled: render the IDs as set. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |
 | polly.apiServer.autoscaling.keda.cooldownPeriod | int | `300` |  |
 | polly.apiServer.autoscaling.keda.enabled | bool | `false` |  |
