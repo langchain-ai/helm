@@ -1,0 +1,39 @@
+charts/langsmith/templates/smithdb/pdbs.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 2
+charts/langsmith/values.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 1951-1955
+charts/langsmith/README.md
+  s_3bd28852ae1029::t_1f287ac280f862 80,92,1348-1402
+charts/langsmith/templates/smithdb/query-services-hpas.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 2
+charts/langsmith/templates/validate.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 51,580,687,716
+charts/langsmith/templates/smithdb/query-services-deployments.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 2,7
+charts/langsmith/tests/langsmith_smithdb_query_services_test.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 26,30,59-68,194,209-212,238,256-258,274-275
+charts/langsmith/templates/smithdb/services.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 2
+charts/langsmith/README.md.gotmpl
+  s_3bd28852ae1029::t_1f287ac280f862 76,88
+charts/langsmith/templates/_helpers.tpl
+  s_3bd28852ae1029::t_1f287ac280f862 865
+charts/langsmith/templates/config-map.yaml
+  s_3bd28852ae1029::t_1f287ac280f862 115-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1ba4327e0c76da863a9125a0f5df74f794b0736e",
+  "prompts": {},
+  "sessions": {
+    "s_3bd28852ae1029": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bee42fa-477d-48bf-9bad-2f4a149efb81",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "ben11211 <nagengast@langchain.dev>"
+    }
+  }
+}

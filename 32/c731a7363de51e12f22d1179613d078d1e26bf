@@ -1,0 +1,24 @@
+charts/langsmith/templates/_helpers.tpl
+  s_a4f506e1a1c40f::t_6a41d2dc8a02a5 1447
+charts/langsmith/tests/agent_gateway_test.yaml
+  s_a4f506e1a1c40f::t_da978683d8c87a 204
+  s_a4f506e1a1c40f::t_d698d7d490a9e1 250
+  s_a4f506e1a1c40f::t_ee42f48b5283d0 221
+  s_a4f506e1a1c40f::t_4632103a130f3e 100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "32c731a7363de51e12f22d1179613d078d1e26bf",
+  "prompts": {},
+  "sessions": {
+    "s_a4f506e1a1c40f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac528a8c-a020-49de-95f0-8ad1e8207c85",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "Brian Vander Schaaf <brian@langchain.dev>"
+    }
+  }
+}

@@ -1,0 +1,60 @@
+charts/mission-control/Chart.yaml
+  h_165b1a46d63d52 7-8
+charts/mission-control/README.md
+  h_165b1a46d63d52 3,9-21,89,146-149,155,170,173
+charts/mission-control/README.md.gotmpl
+  h_165b1a46d63d52 9-21,89
+charts/mission-control/examples/install-mode.yaml
+  h_165b1a46d63d52 1-29
+charts/mission-control/install-script.sh
+  h_165b1a46d63d52 56,139,331-335,340,353-358
+charts/mission-control/templates/NOTES.txt
+  h_165b1a46d63d52 4-9,26-42
+charts/mission-control/templates/_helpers.tpl
+  h_165b1a46d63d52 127-134,165-203,218-297
+charts/mission-control/templates/backend/_role-rules.tpl
+  h_165b1a46d63d52 1-171
+charts/mission-control/templates/backend/cluster-role.yaml
+  h_165b1a46d63d52 10-11,33,113,123-134
+charts/mission-control/templates/backend/role-binding.yaml
+  h_165b1a46d63d52 1
+charts/mission-control/templates/backend/role-langsmith-namespace.yaml
+  h_165b1a46d63d52 1-45
+charts/mission-control/templates/backend/role.yaml
+  h_165b1a46d63d52 1,14
+charts/mission-control/templates/backend/service-account.yaml
+  h_165b1a46d63d52 14-15
+charts/mission-control/templates/backend/setup-token-secret.yaml
+  h_165b1a46d63d52 1-2
+charts/mission-control/templates/backend/statefulset.yaml
+  h_165b1a46d63d52 31,39-40,42,50,62-81,118-121,133-134,136,138,140,142,144,146,148,150,152,154,156,158-165
+charts/mission-control/templates/frontend/deployment.yaml
+  h_165b1a46d63d52 36-39,41,49-50,52-54,56
+charts/mission-control/tests/image_registry_test.yaml
+  h_165b1a46d63d52 1-44
+charts/mission-control/tests/mode_test.yaml
+  h_165b1a46d63d52 1-413
+charts/mission-control/tests/pod_service_account_test.yaml
+  h_165b1a46d63d52 25-37
+charts/mission-control/tests/release_name_and_strict_setup_test.yaml
+  h_165b1a46d63d52 1-67
+charts/mission-control/tests/security_context_test.yaml
+  h_165b1a46d63d52 1-49
+charts/mission-control/tests/service_account_test.yaml
+  h_165b1a46d63d52 12-17
+charts/mission-control/tests/sso_test.yaml
+  h_165b1a46d63d52 1-66
+charts/mission-control/values.yaml
+  h_165b1a46d63d52 32-51,150-152,156-158,209-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "59c2484ca6037237588ae3ae893bc4df6131d15f",
+  "prompts": {},
+  "humans": {
+    "h_165b1a46d63d52": {
+      "author": "gdibben <gethin.dibben@langchain.dev>"
+    }
+  }
+}

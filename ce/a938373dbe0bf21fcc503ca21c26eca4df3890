@@ -1,0 +1,46 @@
+charts/langgraph-cloud/README.md.gotmpl
+  s_aed69e61711750::t_ff07b83063d1cc 62-79,102,195
+charts/langsmith/templates/_helpers.tpl
+  s_aed69e61711750::t_ff07b83063d1cc 2307-2312,2318-2321
+charts/langgraph-cloud/tests/postgres_secret_test.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 1-44
+charts/langsmith/README.md
+  s_aed69e61711750::t_ff07b83063d1cc 126-147,158,1989,2851
+  s_aed69e61711750::t_c15ee01861e546 3
+charts/langsmith/tests/operator_rbac_scope_test.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 1-118
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 1129,3492
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_ffef585609b84d 8
+charts/langgraph-cloud/templates/postgres/secrets.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 16
+charts/langgraph-cloud/values.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 267-268
+charts/langgraph-cloud/Chart.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 8
+charts/langsmith/README.md.gotmpl
+  s_aed69e61711750::t_ff07b83063d1cc 123-144,155
+charts/langsmith/templates/operator/rbac.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 32-40,117,119,218
+charts/langsmith/tests/deployment_namespaces_test.yaml
+  s_aed69e61711750::t_ff07b83063d1cc 131,133-140,149-158
+charts/langgraph-cloud/README.md
+  s_aed69e61711750::t_ff07b83063d1cc 3,62-79,102,195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cea938373dbe0bf21fcc503ca21c26eca4df3890",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}

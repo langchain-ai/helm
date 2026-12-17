@@ -1,0 +1,43 @@
+charts/mission-control/README.md
+  s_250a5d37104c21::t_244f7e00eadd91 110,118,157,164
+charts/mission-control/templates/_helpers.tpl
+  s_250a5d37104c21::t_063a09fa3eb3da 249,252-265,267,269-270,279,290
+charts/mission-control/templates/_validate.tpl
+  s_250a5d37104c21::t_63671b719d548a 1-40
+charts/mission-control/templates/backend/_env.tpl
+  s_250a5d37104c21::t_de2d2ffa719d15 1-132
+charts/mission-control/templates/backend/jwt-secret.yaml
+  s_250a5d37104c21::t_4363059f576416 5
+charts/mission-control/templates/backend/revoked-sessions-secret.yaml
+  s_250a5d37104c21::t_520a234b0958bc 3
+charts/mission-control/templates/backend/setup-token-secret.yaml
+  s_250a5d37104c21::t_bb15d9bc161c85 2
+charts/mission-control/templates/backend/statefulset.yaml
+  s_250a5d37104c21::t_6adcfcb56be091 1,40-42,58-60
+charts/mission-control/templates/frontend/deployment.yaml
+  s_250a5d37104c21::t_ef8b4bc1937be1 39-40,52-53
+charts/mission-control/templates/validate.yaml
+  s_250a5d37104c21::t_86557c2e399546 1-12
+charts/mission-control/tests/security_context_test.yaml
+  s_250a5d37104c21::t_9ebcf0b08c02b3 42,49-50,52-56
+charts/mission-control/tests/validate_test.yaml
+  s_250a5d37104c21::t_915bfc6466bd2f 1-119
+charts/mission-control/values.yaml
+  s_250a5d37104c21::t_93e7221e5fe14b 167-181,225-239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ade2518a38098840bcc873489a97b6aa9e4d754e",
+  "prompts": {},
+  "sessions": {
+    "s_250a5d37104c21": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_250a5d37104c21",
+        "model": "unknown"
+      },
+      "human_author": "gdibben <gethin.dibben@langchain.dev>"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+charts/mission-control/README.md
+  s_f55ac34504e6cc::t_6c675ea0167d51 113,130
+charts/mission-control/templates/_helpers.tpl
+  s_f55ac34504e6cc::t_e7d989afb2946d 135-149
+charts/mission-control/templates/backend/_role-rules.tpl
+  s_f55ac34504e6cc::t_dede6e447855cc 84-88
+charts/mission-control/templates/backend/jwt-secret.yaml
+  s_f55ac34504e6cc::t_d85dc431e23a7a 1-25
+charts/mission-control/templates/backend/revoked-sessions-secret.yaml
+  s_f55ac34504e6cc::t_e9372464fcddb8 1-17
+charts/mission-control/templates/backend/statefulset.yaml
+  s_f55ac34504e6cc::t_cc98e690e34b16 108-118
+charts/mission-control/tests/security_context_test.yaml
+  s_f55ac34504e6cc::t_02923687bc380a 27-30
+charts/mission-control/tests/session_secrets_test.yaml
+  s_f55ac34504e6cc::t_56d86f88a890fb 1-109
+charts/mission-control/values.yaml
+  s_f55ac34504e6cc::t_d633a03159a819 73-76,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20c736f25d375430c8bbc7e52c4625e312a5439e",
+  "prompts": {},
+  "sessions": {
+    "s_f55ac34504e6cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_f55ac34504e6cc",
+        "model": "unknown"
+      },
+      "human_author": "gdibben <gethin.dibben@langchain.dev>"
+    }
+  }
+}
