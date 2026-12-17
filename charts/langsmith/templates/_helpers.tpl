@@ -2113,9 +2113,6 @@ Creates the image reference used for Langsmith deployments. If registry is speci
 
 {{- end -}}
 
-{{/*
-Volume mounts for the config.customCa bundle. Empty when it is unset.
-*/}}
 {{- define "langsmith.customCaVolumeMounts" -}}
 {{- $mounts := list -}}
 {{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
@@ -2124,9 +2121,6 @@ Volume mounts for the config.customCa bundle. Empty when it is unset.
 {{ $mounts | toYaml }}
 {{- end -}}
 
-{{/*
-Volumes for the config.customCa bundle. Empty when it is unset.
-*/}}
 {{- define "langsmith.customCaVolumes" -}}
 {{- $volumes := list -}}
 {{- if and .Values.config.customCa.secretName .Values.config.customCa.secretKey -}}
