@@ -33,10 +33,13 @@ charts/langsmith/tests/langsmith_openshift_security_context_test.yaml
   s_ff339c1327cab1::t_09445d7761f9c7 1-222
 charts/langsmith/README.md
   s_ff339c1327cab1::t_7272535237a834 906
+  s_ff339c1327cab1::t_d33d16d0687d05 3
 charts/langsmith/templates/validate.yaml
   s_ff339c1327cab1::t_08557e01bacab7 41-42
 charts/langsmith/templates/smithdb/metastore-migration.yaml
   s_ff339c1327cab1::t_8977b1452d471b 52,73
+charts/langsmith/Chart.yaml
+  s_ff339c1327cab1::t_d33d16d0687d05 8
 ---
 {
   "schema_version": "authorship/3.0.0",
