@@ -1382,7 +1382,7 @@ config:
   observability:
     tracing:
       enabled: false
-      # Replace this with the endpoint of your trace collector. If you are using the LangSmith Observability helm chart, this will be the endpoint of the OTEL Gateway collector.
+      # Set this to the OTLP endpoint of your trace collector.
       endpoint: ""
       # -- Use TLS for OTLP export.
       useTls: true
