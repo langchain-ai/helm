@@ -1,0 +1,71 @@
+# LangSmith on AKS with Azure HorizonDB for the LangSmith database and the SmithDB metastore.
+#
+# HorizonDB is wire-compatible PostgreSQL, so the chart connects to it like any external Postgres.
+# Before installing, configure the HorizonDB cluster:
+#   - PostgreSQL 18. The SmithDB metastore requires 18 or later, and HorizonDB cannot upgrade
+#     major versions in place.
+#   - A parameter group attached to the cluster's pool. HorizonDB blocks every extension until
+#     it is allow-listed:
+#       azure.extensions = btree_gin,btree_gist,citext,ltree,pgcrypto,pg_trgm,vector,pg_stat_statements
+#       shared_preload_libraries = pg_stat_statements
+#   - max_connections sized for every LangSmith pod's connection pool. HorizonDB has no built-in
+#     PgBouncer, and the default is low (128 at 2 vCores). Medium-tier replica counts peaked at
+#     about 90 connections in testing, so raise it (25 to 5000) before scaling past medium.
+#   - Private Link. HorizonDB does not support VNet injection: create a private endpoint for the
+#     cluster's read-write endpoint in the AKS VNet and link the privatelink.horizondb.azure.com
+#     private DNS zone to it.
+#   - Empty databases for LangSmith and the SmithDB metastore, such as langsmith and smithdb.
+#
+# Always connect to the cluster's read-write endpoint:
+#   <cluster>.rw.<id>.<region>.horizondb.azure.com
+config:
+  langsmithLicenseKey: "YOUR_LICENSE_KEY"
+  apiKeySalt: "YOUR_API_KEY_SALT"
+  authType: "mixed"
+  basicAuth:
+    enabled: true
+    initialOrgAdminEmail: "youremail@corp.dev"
+    initialOrgAdminPassword: "TestLangSmith123!"
+    jwtSecret: "YOUR_JWT_SECRET"
+
+postgres:
+  external:
+    enabled: true
+    # Or put the connection URL in a Secret and set existingSecretName.
+    connectionUrl: "USER:PASSWORD@CLUSTER.rw.ID.REGION.horizondb.azure.com:5432/langsmith?sslmode=require"
+    # Microsoft Entra workload identity also works: HorizonDB accepts tokens for the same
+    # ossrdbms-aad scope as Azure Database for PostgreSQL. Enable Entra authentication on the
+    # cluster, add the managed identity as an Entra administrator, then set:
+    # iamAuthProvider: "azure"
+
+clickhouse:
+  enabled: false
+
+insights:
+  enabled: false
+
+polly:
+  enabled: false
+
+smithdb:
+  enabled: true
+  langsmith:
+    ingestion:
+      enabled: true
+    query:
+      enabled: true
+  config:
+    # The Secret holds the metastore host (the same read-write endpoint), database, username and password.
+    existingSecretName: "smithdb-metastore"
+    metastore:
+      hostSecretKey: "smithdb_metastore_db_host"
+      databaseSecretKey: "smithdb_metastore_db_name"
+      usernameSecretKey: "smithdb_metastore_db_username"
+      passwordSecretKey: "smithdb_metastore_db_password"
+      port: "5432"
+      useSsl: true
+    objectStore:
+      type: "azure"
+      bucket: "smithdb"
+      azure:
+        accountName: "YOUR_STORAGE_ACCOUNT"
