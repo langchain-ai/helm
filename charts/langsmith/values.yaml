@@ -2820,9 +2820,12 @@ clickhouse:
   # workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned.
   #
   # To move off ClickHouse, keep this enabled and first stop only its queries with
-  # CLICKHOUSE_QUERY_ENABLED=false in commonEnv. Disable it after Settings > Instance shows
-  # 7 days with no reads.
+  # clickhouse.query.enabled=false. Disable it after Settings > Instance shows 7 days with no reads.
   enabled: true
+  query:
+    # -- Read from ClickHouse. Applies only while clickhouse.enabled is true. Set false to stop
+    # ClickHouse queries while ingestion continues; requires smithdb.langsmith.query.enabled.
+    enabled: true
   name: "clickhouse"
   disableSecretCreation: false
   config:

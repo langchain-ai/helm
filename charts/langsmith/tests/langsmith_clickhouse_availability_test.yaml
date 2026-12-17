@@ -112,3 +112,18 @@ tests:
       - equal:
           path: data.CLICKHOUSE_QUERY_ENABLED
           value: "true"
+
+  - it: should stop ClickHouse queries while ingestion continues
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      clickhouse.query.enabled: false
+    template: config-map.yaml
+    asserts:
+      - equal:
+          path: data.CLICKHOUSE_INGESTION_ENABLED
+          value: "true"
+      - equal:
+          path: data.CLICKHOUSE_QUERY_ENABLED
+          value: "false"
+

@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.18.32](https://img.shields.io/badge/Version-0.18.32-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026121700](https://img.shields.io/badge/AppVersion-0.18.2026121700-informational?style=flat-square)
+![Version: 0.18.33](https://img.shields.io/badge/Version-0.18.33-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026121700](https://img.shields.io/badge/AppVersion-0.18.2026121700-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -2280,7 +2280,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | clickhouse.containerHttpPort | int | `8123` |  |
 | clickhouse.containerNativePort | int | `9000` |  |
 | clickhouse.disableSecretCreation | bool | `false` |  |
-| clickhouse.enabled | bool | `true` | Enable ClickHouse for ingestion and queries. Keep enabled when using external ClickHouse.  WARNING: Disabling ClickHouse or switching to an external instance DELETES the chart-managed workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned.  To move off ClickHouse, keep this enabled and first stop only its queries with CLICKHOUSE_QUERY_ENABLED=false in commonEnv. Disable it after Settings > Instance shows 7 days with no reads. |
+| clickhouse.enabled | bool | `true` | Enable ClickHouse for ingestion and queries. Keep enabled when using external ClickHouse.  WARNING: Disabling ClickHouse or switching to an external instance DELETES the chart-managed workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned.  To move off ClickHouse, keep this enabled and first stop only its queries with clickhouse.query.enabled=false. Disable it after Settings > Instance shows 7 days with no reads. |
 | clickhouse.external.clientCert.certSecretKey | string | `"tls.crt"` |  |
 | clickhouse.external.clientCert.keySecretKey | string | `"tls.key"` |  |
 | clickhouse.external.clientCert.secretName | string | `""` |  |
@@ -2308,6 +2308,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | clickhouse.pdb.enabled | bool | `false` |  |
 | clickhouse.pdb.labels | object | `{}` |  |
 | clickhouse.pdb.minAvailable | int | `1` |  |
+| clickhouse.query.enabled | bool | `true` | Read from ClickHouse. Applies only while clickhouse.enabled is true. Set false to stop ClickHouse queries while ingestion continues; requires smithdb.langsmith.query.enabled. |
 | clickhouse.service.annotations | object | `{}` |  |
 | clickhouse.service.httpPort | int | `8123` |  |
 | clickhouse.service.labels | object | `{}` |  |
