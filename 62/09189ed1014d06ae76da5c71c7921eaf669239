@@ -1,0 +1,44 @@
+charts/langsmith/templates/smithdb/metastore-migration.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 74,100
+charts/langsmith/templates/_helpers.tpl
+  s_d804d25d8b7aa0::t_7c4f080d4a4772 1250-1252,1255,2116-2119,2124-2139,2153
+  s_d804d25d8b7aa0::t_4c924dba6433db 1253-1254
+  s_d804d25d8b7aa0::t_7259c2ee31bc24 1196
+charts/langsmith/templates/smithdb/migration-job.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 330,356
+charts/langsmith/Chart.yaml
+  s_d804d25d8b7aa0::t_62d4e3f5bb320b 8
+charts/langsmith/templates/smithdb/compaction-worker-deployment.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 96,122
+charts/langsmith/templates/smithdb/unified-deployment.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 3,129
+charts/langsmith/templates/smithdb/compaction-deployment.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 101,127
+charts/langsmith/templates/smithdb/ingestion-deployment.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 91,117
+charts/langsmith/templates/smithdb/query-deployment.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 3,113
+charts/langsmith/templates/smithdb/cluster-manager-deployment.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 107,133
+charts/langsmith/templates/smithdb/query-services-deployments.yaml
+  s_d804d25d8b7aa0::t_75c16696bca48b 9,132
+charts/langsmith/tests/langsmith_smithdb_custom_ca_test.yaml
+  s_d804d25d8b7aa0::t_142a36b6a7da78 27-31,33,50-54,72,87-91
+  s_d804d25d8b7aa0::t_d3a029abca6534 1-26,32,34-49,55-71,73-86,92-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6209189ed1014d06ae76da5c71c7921eaf669239",
+  "prompts": {},
+  "sessions": {
+    "s_d804d25d8b7aa0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1117b662-633e-4a50-90b0-fd205e5f15d8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "ben11211 <nagengast@langchain.dev>"
+    }
+  }
+}

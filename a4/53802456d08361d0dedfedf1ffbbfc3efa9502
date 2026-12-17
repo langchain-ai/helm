@@ -1,0 +1,21 @@
+charts/langsmith/values.yaml
+  s_17ef81db192b82::t_41d6ec075f64c3 54-57
+charts/langsmith/README.md
+  s_17ef81db192b82::t_0a080de1c3c0e0 906
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a453802456d08361d0dedfedf1ffbbfc3efa9502",
+  "prompts": {},
+  "sessions": {
+    "s_17ef81db192b82": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ce0fbd79-7e20-4f55-91e7-754d695e8271",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Steffen Hausmann <steffen@langchain.dev>"
+    }
+  }
+}
