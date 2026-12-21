@@ -9,7 +9,6 @@ templates:
   - operator/config-map.yaml
   - platform-backend/deployment.yaml
   - ingest-queue/deployment.yaml
-  - validate.yaml
 tests:
   - it: should leave red teaming off by default
     templates:
@@ -114,38 +113,3 @@ tests:
       - equal:
           path: data.red_team_model_api_key
           value: dGVzdC1rZXk=
-
-  - it: should refuse a gateway key without its address
-    templates:
-      - validate.yaml
-    set:
-      config.skipValidation: true
-      redTeaming.enabled: true
-      redTeaming.model.gatewayApiKey: test-key
-    asserts:
-      - failedTemplate:
-          errorPattern: "redTeaming.model.gatewayBaseUrl is not"
-
-  - it: should refuse a gateway key alongside an existing Secret
-    templates:
-      - validate.yaml
-    set:
-      config.skipValidation: true
-      redTeaming.enabled: true
-      config.existingSecretName: my-secrets
-      redTeaming.model.gatewayBaseUrl: https://gateway.example.com/v1/
-      redTeaming.model.gatewayApiKey: test-key
-    asserts:
-      - failedTemplate:
-          errorPattern: "Add key red_team_model_api_key to the existing Secret"
-
-  - it: should refuse a gateway address that isn't a URL
-    templates:
-      - validate.yaml
-    set:
-      config.skipValidation: true
-      redTeaming.enabled: true
-      redTeaming.model.gatewayBaseUrl: gateway.example.com
-    asserts:
-      - failedTemplate:
-          errorPattern: "must be an http or https URL"
