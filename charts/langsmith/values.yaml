@@ -658,7 +658,8 @@ redTeaming:
     name: ""
     # -- OpenAI-compatible base URL of your own model gateway, ending in the path Chat
     # Completions is under (such as https://gateway.example.com/v1/). Used when the
-    # organization selects the openai_gateway provider; set it with gatewayApiKey.
+    # organization selects the openai_gateway provider, or selects no model provider at all,
+    # as on an install without Engine; set it with gatewayApiKey.
     gatewayBaseUrl: ""
     # -- Key for gatewayBaseUrl, sent as a bearer token. With config.existingSecretName, add
     # the key red_team_model_api_key to that Secret instead.
