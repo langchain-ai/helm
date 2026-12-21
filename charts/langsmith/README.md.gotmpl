@@ -57,6 +57,20 @@ Things worth planning for before you enable it:
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
+## Red teaming
+
+Red teaming is off by default. With `redTeaming.enabled=true`, workspaces can attack this install's LangSmith Deployments (`config.deployment.enabled`) with adversarial conversations and see the issues found. Runs go from the ingest-queue worker to the deployment's address, so `redTeaming.allowPrivateAddresses` (on by default) lets them reach deployments on your own network; loopback and cloud metadata addresses stay blocked.
+
+**Models.** Red teaming writes attacks and judges replies with the model provider an organization admin selects under **Settings > Engine > Model providers**: `openai`, `azure`, `bedrock` or `openai_gateway`.
+
+| Provider | What the chart needs |
+|----------|----------------------|
+| `openai`, `azure` | Nothing. `redTeaming.model.name` picks the model (for Azure OpenAI, the deployment's name); it defaults to `gpt-6.1-terra`. |
+| `openai_gateway` | `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey` for your OpenAI-compatible gateway, and `redTeaming.model.name` for the model it serves. |
+| `bedrock` | `redTeaming.model.bedrockModel`, a model id or inference profile served on Bedrock's OpenAI-compatible API, such as `openai.gpt-oss-120b`. |
+
+Hosted models often decline to write attacks. We recommend an open model, such as Kimi, served through `openai_gateway` or Bedrock.
+
 ## Observability dashboards
 
 For tabbed Datadog and Grafana dashboards and component collection examples, see the [LangSmith observability bundle](examples/langsmith-observability/README.md). Import these definitions into your own monitoring instance. The standalone Classic-format SmithDB Grafana dashboard is available in the same bundle. All dashboard downloads now live in this bundle.

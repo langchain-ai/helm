@@ -1041,6 +1041,23 @@ template and GitOps renders, so those skip this check. */ -}}
 {{- $seenWorkloadIdentity = append $seenWorkloadIdentity . }}
 {{- end }}
 
+{{- /* Red teaming's model gateway needs both its address and its key. */ -}}
+{{- if .Values.redTeaming.enabled }}
+{{- $rtModel := .Values.redTeaming.model | default dict }}
+{{- if and .Values.config.existingSecretName $rtModel.gatewayApiKey }}
+{{- fail "redTeaming.model.gatewayApiKey cannot be used when config.existingSecretName is set. Add key red_team_model_api_key to the existing Secret instead." }}
+{{- end }}
+{{- if and $rtModel.gatewayApiKey (not $rtModel.gatewayBaseUrl) }}
+{{- fail "redTeaming.model.gatewayApiKey is set but redTeaming.model.gatewayBaseUrl is not: set the OpenAI-compatible base URL the key is for, such as https://gateway.example.com/v1/." }}
+{{- end }}
+{{- if and $rtModel.gatewayBaseUrl (not (regexMatch "^https?://" $rtModel.gatewayBaseUrl)) }}
+{{- fail (printf "redTeaming.model.gatewayBaseUrl is %q: it must be an http or https URL." $rtModel.gatewayBaseUrl) }}
+{{- end }}
+{{- if lt (int .Values.redTeaming.maxRunningRuns) 0 }}
+{{- fail "redTeaming.maxRunningRuns must be 0 (no limit) or more." }}
+{{- end }}
+{{- end }}
+
 {{- /* Validate agent feature (fleet/insights/polly) configuration */ -}}
 {{- $anyAgentEnabled := or .Values.fleet.enabled .Values.insights.enabled .Values.polly.enabled }}
 {{- $allPgUrls := list }}

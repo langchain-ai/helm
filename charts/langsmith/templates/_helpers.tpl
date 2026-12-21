@@ -2512,6 +2512,39 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- end }}
 {{- end -}}
 
+{{/*
+Red teaming's smith-go settings, for platform-backend (the API) and ingest-queue (the
+worker that sends attacks). The worker reaches the API through GO_ENDPOINT.
+*/}}
+{{- define "langsmith.redTeaming.smithGoEnv" -}}
+{{- if .Values.redTeaming.enabled }}
+- name: RED_TEAMING_ENABLED
+  value: "true"
+- name: SSRF_ALLOW_PRIVATE_IPS_RED_TEAM
+  value: {{ .Values.redTeaming.allowPrivateAddresses | quote }}
+- name: RED_TEAM_MAX_RUNNING_RUNS
+  value: {{ .Values.redTeaming.maxRunningRuns | quote }}
+{{- with .Values.redTeaming.model.name }}
+- name: RED_TEAM_MODEL
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.redTeaming.model.gatewayBaseUrl }}
+- name: RED_TEAM_MODEL_BASE_URL
+  value: {{ . | quote }}
+{{- end }}
+- name: RED_TEAM_MODEL_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "langsmith.secretsName" . }}
+      key: red_team_model_api_key
+      optional: true
+{{- with .Values.redTeaming.model.bedrockModel }}
+- name: RED_TEAM_BEDROCK_MODEL
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
 {{/* Namespaces outside the release namespace that LangSmith Deployments may be placed in, comma-separated. */}}
 {{- define "langsmith.deploymentNamespaces" -}}
 {{- $release := .Values.namespace | default .Release.Namespace -}}

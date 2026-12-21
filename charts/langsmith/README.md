@@ -61,6 +61,20 @@ Things worth planning for before you enable it:
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
+## Red teaming
+
+Red teaming is off by default. With `redTeaming.enabled=true`, workspaces can attack this install's LangSmith Deployments (`config.deployment.enabled`) with adversarial conversations and see the issues found. Runs go from the ingest-queue worker to the deployment's address, so `redTeaming.allowPrivateAddresses` (on by default) lets them reach deployments on your own network; loopback and cloud metadata addresses stay blocked.
+
+**Models.** Red teaming writes attacks and judges replies with the model provider an organization admin selects under **Settings > Engine > Model providers**: `openai`, `azure`, `bedrock` or `openai_gateway`.
+
+| Provider | What the chart needs |
+|----------|----------------------|
+| `openai`, `azure` | Nothing. `redTeaming.model.name` picks the model (for Azure OpenAI, the deployment's name); it defaults to `gpt-6.1-terra`. |
+| `openai_gateway` | `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey` for your OpenAI-compatible gateway, and `redTeaming.model.name` for the model it serves. |
+| `bedrock` | `redTeaming.model.bedrockModel`, a model id or inference profile served on Bedrock's OpenAI-compatible API, such as `openai.gpt-oss-120b`. |
+
+Hosted models often decline to write attacks. We recommend an open model, such as Kimi, served through `openai_gateway` or Bedrock.
+
 ## Observability dashboards
 
 For tabbed Datadog and Grafana dashboards and component collection examples, see the [LangSmith observability bundle](examples/langsmith-observability/README.md). Import these definitions into your own monitoring instance. The standalone Classic-format SmithDB Grafana dashboard is available in the same bundle. All dashboard downloads now live in this bundle.
@@ -1097,6 +1111,13 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | polly.redis.statefulSet.volumeMounts | list | `[]` |  |
 | polly.redis.statefulSet.volumes | list | `[]` |  |
 | preInstallManifests | list | `[]` | annotations, ExternalSecret-only validation, idempotency rules, and caveats. Example: preInstallManifests:   - apiVersion: external-secrets.io/v1beta1     kind: ExternalSecret     metadata:       name: langsmith-app     spec:       refreshInterval: 1h       secretStoreRef:         name: vault-backend         kind: ClusterSecretStore       target:         name: langsmith-app-secret         creationPolicy: Orphan       data:         - secretKey: langsmith_license_key           remoteRef:             key: secret/langsmith/app             property: langsmith_license_key |
+| redTeaming.allowPrivateAddresses | bool | `true` | Let red teaming send its requests to private addresses. Deployments on this install usually resolve to addresses on your own network, so leave it on unless they don't. Loopback and cloud metadata addresses stay blocked either way. |
+| redTeaming.enabled | bool | `false` | Enable red teaming: workspaces can attack their LangSmith Deployments with adversarial conversations and get the issues found. See the Red teaming section of this README. |
+| redTeaming.maxRunningRuns | int | `2` | Most red team runs in progress at once across the install. 0 is no limit; each workspace still runs one run at a time. |
+| redTeaming.model.bedrockModel | string | `""` | Model id or inference profile red teaming uses on the organization's Amazon Bedrock provider, on Bedrock's OpenAI-compatible API, such as openai.gpt-oss-120b. Bedrock isn't used for red teaming without it. |
+| redTeaming.model.gatewayApiKey | string | `""` | Key for gatewayBaseUrl, sent as a bearer token. With config.existingSecretName, add the key red_team_model_api_key to that Secret instead. |
+| redTeaming.model.gatewayBaseUrl | string | `""` | OpenAI-compatible base URL of your own model gateway, ending in the path Chat Completions is under (such as https://gateway.example.com/v1/). Used when the organization selects the openai_gateway provider; set it with gatewayApiKey. |
+| redTeaming.model.name | string | `""` | Model red teaming calls on the organization's selected openai, azure or openai_gateway model provider (Settings > Engine > Model providers), as that provider names it: for Azure OpenAI, the deployment's name. Empty is gpt-6.1-terra. On a gateway, name the open model it serves, such as a Kimi model, which declines fewer attack requests. |
 | rustfs.accessKey | string | `"langsmith"` | RustFS access key. Ignored when existingSecretName is set. |
 | rustfs.accessKeySecretKey | string | `"access_key"` |  |
 | rustfs.bucketJob.affinity | object | `{}` |  |
