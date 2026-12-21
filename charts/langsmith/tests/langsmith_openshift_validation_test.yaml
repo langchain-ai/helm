@@ -35,3 +35,24 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: 'openshift.adaptSecurityContext must be auto, force, or disabled, not "sometimes"'
+
+  - it: rejects a requiredSCC that is not a string
+    set:
+      openshift.requiredSCC: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "openshift.requiredSCC must be a string, such as restricted-v2, or empty, not true"
+  - it: rejects a requiredSCC that is not a string even when validation is skipped
+    set:
+      config.skipValidation: true
+      openshift.requiredSCC: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "openshift.requiredSCC must be a string, such as restricted-v2, or empty, not true"
+  - it: accepts an empty requiredSCC
+    set:
+      config.skipValidation: true
+      openshift.requiredSCC: ""
+    asserts:
+      - hasDocuments:
+          count: 0

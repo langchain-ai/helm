@@ -43,6 +43,7 @@ spec:
         {{- end }}
       annotations:
         {{- include "langsmith.commonPodAnnotations" . | nindent 8 }}
+        {{- with include "langsmith.openshift.podAnnotations" (dict "root" $ "annotations" .Values.smithdb.metastoreMigration.job.podAnnotations) }}{{ . | nindent 8 }}{{- end }}
         {{- with .Values.smithdb.metastoreMigration.job.podAnnotations }}
           {{- toYaml . | nindent 8 }}
         {{- end }}

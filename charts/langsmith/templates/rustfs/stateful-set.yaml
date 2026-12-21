@@ -34,6 +34,7 @@ spec:
     metadata:
       annotations:
         {{- include "langsmith.commonPodAnnotations" . | nindent 8 }}
+        {{- with include "langsmith.openshift.podAnnotations" (dict "root" $ "annotations" .Values.rustfs.statefulSet.annotations) }}{{ . | nindent 8 }}{{- end }}
         {{- with .Values.rustfs.statefulSet.annotations }}
           {{- toYaml . | nindent 8 }}
         {{- end }}

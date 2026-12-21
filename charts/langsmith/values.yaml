@@ -57,6 +57,13 @@ openshift:
   # cluster's API list, or pass `--api-versions security.openshift.io/v1` instead. disabled: render the IDs as set.
   # When the IDs are left out, SmithDB pods also get commonPodSecurityContext.
   adaptSecurityContext: auto
+  # -- The SCC that SmithDB, RustFS, and the SmithDB taskdb Postgres require when openshift.adaptSecurityContext
+  # leaves out their IDs. The chart sets the pod annotation openshift.io/required-scc, so OpenShift 4.14 and later
+  # admit these pods only with this SCC. Without it, OpenShift picks a higher-priority SCC that the service account may
+  # use, such as anyuid. anyuid assigns no user ID or fsGroup, so these pods would not start or could not write to their
+  # volumes. Set to "" to leave the annotation out. To require another SCC for one component, set
+  # openshift.io/required-scc in that component's pod annotations.
+  requiredSCC: restricted-v2
 # -- Common DNS configuration applied to all pods. Reduces DNS query amplification in Kubernetes by
 # -- ensuring service FQDNs (which have 4 dots) are resolved directly without search domain expansion.
 # -- Set to null to disable and use Kubernetes defaults (ndots: 5).

@@ -40,6 +40,8 @@ AWS Marketplace Helm template verification).
 {{- end -}}
 {{- /* Fails on a value other than auto, force, or disabled. */ -}}
 {{- $_ := include "langsmith.openshift.adaptSecurityContext" . -}}
+{{- /* Fails when openshift.requiredSCC is not a string. */ -}}
+{{- $_ = include "langsmith.openshift.requiredSCC" . -}}
 {{- if not (has .Values.smithdb.resourceTier (list "small" "medium" "large")) -}}
 {{- fail "smithdb.resourceTier must be one of: small, medium, large." -}}
 {{- end -}}

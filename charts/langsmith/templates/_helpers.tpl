@@ -287,6 +287,39 @@ Usage: {{ include "langsmith.openshift.containerSecurityContext" (dict "root" $ 
 {{- end -}}
 
 {{/*
+Returns the SCC from openshift.requiredSCC, or "" when it is empty. Fails when it is not a string.
+Usage: {{ include "langsmith.openshift.requiredSCC" . }}
+*/}}
+{{- define "langsmith.openshift.requiredSCC" -}}
+{{- $scc := (.Values.openshift | default dict).requiredSCC | default "" -}}
+{{- if not (kindIs "string" $scc) -}}
+{{- fail (printf "openshift.requiredSCC must be a string, such as restricted-v2, or empty, not %v" $scc) -}}
+{{- end -}}
+{{- $scc -}}
+{{- end -}}
+
+{{/*
+Renders the pod annotation openshift.io/required-scc when langsmith.openshift.adaptSecurityContext is true
+and openshift.requiredSCC is set. OpenShift 4.14 and later then admit the pod only with that SCC. Without it,
+a higher-priority SCC that the service account may use, such as anyuid, wins over restricted-v2. anyuid
+assigns no user ID or fsGroup, so pods that left their IDs out would not start or could not write to their
+volumes. Renders nothing when commonPodAnnotations or the component's annotations already set the key, so
+users can choose another SCC and the key is never duplicated.
+Usage: {{- with include "langsmith.openshift.podAnnotations" (dict "root" $ "annotations" .Values.smithdb.query.deployment.annotations) }}{{ . | nindent 8 }}{{- end }}
+Use with, not a bare include, so that nothing (not even an empty line) is rendered when there is no annotation:
+the Job names hash their rendered pod template.
+*/}}
+{{- define "langsmith.openshift.podAnnotations" -}}
+{{- $key := "openshift.io/required-scc" -}}
+{{- $scc := include "langsmith.openshift.requiredSCC" .root -}}
+{{- if and $scc (include "langsmith.openshift.adaptSecurityContext" .root) -}}
+{{- if not (or (hasKey (.root.Values.commonPodAnnotations | default dict) $key) (hasKey (.annotations | default dict) $key)) -}}
+{{ $key }}: {{ $scc | quote }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Common DNS configuration for all pods. When commonDnsConfig is set, it will be applied to all pods.
 */}}
 {{- define "langsmith.dnsConfig" -}}

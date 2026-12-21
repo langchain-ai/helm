@@ -347,3 +347,367 @@ tests:
           path: spec.template.spec.securityContext
           value:
             fsGroup: 1001
+
+  - it: requires the restricted-v2 SCC for SmithDB, RustFS, and taskdb pods on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/ingestion-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-worker-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/cluster-manager-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: requires the restricted-v2 SCC for the unified SmithDB pod on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+
+  - it: requires the SCC with force, without the OpenShift security API
+    set:
+      openshift.adaptSecurityContext: force
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/ingestion-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-worker-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/cluster-manager-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not require an SCC when the cluster does not serve the OpenShift security API
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not require an SCC with disabled, even on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.adaptSecurityContext: disabled
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not require an SCC when requiredSCC is empty
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.requiredSCC: ""
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: requires the SCC set in requiredSCC
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.requiredSCC: nonroot-v2
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/ingestion-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/compaction-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/compaction-worker-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/cluster-manager-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: keeps the SCC from a component's pod annotations
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.query.deployment.annotations:
+        openshift.io/required-scc: custom-scc
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: custom-scc
+
+  - it: keeps the SCC from commonPodAnnotations
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      commonPodAnnotations:
+        openshift.io/required-scc: custom-scc
+    template: rustfs/stateful-set.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: custom-scc

@@ -31,6 +31,7 @@ spec:
     metadata:
       annotations:
         {{- include "langsmith.commonPodAnnotations" . | nindent 8 }}
+        {{- with include "langsmith.openshift.podAnnotations" (dict "root" $ "annotations" .Values.smithdb.ingestion.deployment.annotations) }}{{ . | nindent 8 }}{{- end }}
         {{- with .Values.smithdb.ingestion.deployment.annotations }}
           {{- toYaml . | nindent 8 }}
         {{- end }}
