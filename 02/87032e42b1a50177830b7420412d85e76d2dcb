@@ -1,0 +1,32 @@
+charts/langsmith-sandbox/README.md
+  s_aed69e61711750::t_6ca2e19e4b34e1 3
+charts/langsmith/templates/smithdb/metastore-migration.yaml
+  s_aed69e61711750::t_6ca2e19e4b34e1 3-10
+charts/langsmith/Chart.yaml
+  s_aed69e61711750::t_6ca2e19e4b34e1 8
+  s_aed69e61711750::t_fad1261f1b2e3f 9
+charts/langsmith/README.md
+  s_aed69e61711750::t_6ca2e19e4b34e1 3,787,790,793,806,809,816,830-831,834
+charts/langsmith/tests/langsmith_smithdb_test.yaml
+  s_aed69e61711750::t_6ca2e19e4b34e1 806-837
+charts/langsmith-sandbox/Chart.yaml
+  s_aed69e61711750::t_6ca2e19e4b34e1 8-9
+charts/langsmith/values.yaml
+  s_aed69e61711750::t_6ca2e19e4b34e1 68,72,78,82,111,115,119,135,1385
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0287032e42b1a50177830b7420412d85e76d2dcb",
+  "prompts": {},
+  "sessions": {
+    "s_aed69e61711750": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "867ebd73-1e11-4130-bd94-37bf81be397d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Kiewan Villatel <kiewan@langchain.dev>"
+    }
+  }
+}
