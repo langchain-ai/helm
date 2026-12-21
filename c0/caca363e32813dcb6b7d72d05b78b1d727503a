@@ -1,0 +1,59 @@
+charts/langsmith/templates/smithdb/query-services-deployments.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 71,131
+charts/langsmith/templates/smithdb/migration-job.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 70,329
+charts/langsmith/templates/smithdb/cluster-manager-deployment.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 49,106
+charts/langsmith/templates/smithdb/compaction-worker-deployment.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 50,95
+charts/langsmith/templates/rustfs/stateful-set.yaml
+  s_ff339c1327cab1::t_b18e312fe8a2b0 56,112
+charts/langsmith/templates/smithdb/taskdb-postgres-statefulset.yaml
+  s_ff339c1327cab1::t_b18e312fe8a2b0 59,112
+charts/langsmith/templates/_helpers.tpl
+  s_ff339c1327cab1::t_29069221f5df99 240-284
+charts/langsmith/templates/smithdb/query-deployment.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 58,112
+charts/langsmith/values.yaml
+  s_ff339c1327cab1::t_0122ef5c0a0f0e 50-56
+  s_ff339c1327cab1::t_faf68c91114cb9 4267-4268
+charts/langsmith/templates/smithdb/compaction-deployment.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 49,100
+charts/langsmith/templates/rustfs/bucket-job.yaml
+  s_ff339c1327cab1::t_b18e312fe8a2b0 62,131
+charts/langsmith/templates/smithdb/ingestion-deployment.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 53,90
+charts/langsmith/tests/langsmith_openshift_validation_test.yaml
+  s_ff339c1327cab1::t_4c35a7d17b094b 1-6,9,12,14,22-37
+  s_ff339c1327cab1::t_a0274e8d8219c2 7-8
+  s_ff339c1327cab1::t_d2ba4c1dfaaf9a 10-11,13,15-21
+charts/langsmith/templates/smithdb/unified-deployment.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 53,128
+charts/langsmith/tests/langsmith_openshift_security_context_test.yaml
+  s_ff339c1327cab1::t_09445d7761f9c7 1-222
+charts/langsmith/README.md
+  s_ff339c1327cab1::t_7272535237a834 906
+  s_ff339c1327cab1::t_d33d16d0687d05 3
+charts/langsmith/templates/validate.yaml
+  s_ff339c1327cab1::t_08557e01bacab7 41-42
+charts/langsmith/templates/smithdb/metastore-migration.yaml
+  s_ff339c1327cab1::t_8977b1452d471b 60,81
+charts/langsmith/Chart.yaml
+  s_ff339c1327cab1::t_d33d16d0687d05 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0caca363e32813dcb6b7d72d05b78b1d727503a",
+  "prompts": {},
+  "sessions": {
+    "s_ff339c1327cab1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85984cd9-0994-4f40-b57f-c6fe2a9982c9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
