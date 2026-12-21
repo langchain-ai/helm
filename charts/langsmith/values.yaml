@@ -3906,6 +3906,16 @@ queue:
       canary:
         steps:
           - setWeight: 100
+  instanceHealth:
+    persistence:
+      # -- Enable a shared volume for queue instance health snapshots. Requires ReadWriteMany storage with file locking.
+      enabled: false
+      # -- Reuse a ReadWriteMany claim in the queue namespace instead of creating one.
+      existingClaim: ""
+      # -- Storage class for the generated claim. Empty uses the cluster default, which must support ReadWriteMany.
+      storageClassName: ""
+      # -- Requested capacity for the generated claim. Does not change the snapshot file size limit.
+      size: 1Gi
   deployment:
     # -- Maximum Redis connections per pod. Keep replicas x this value below your Redis maxclients.
     redisMaxConnections: 250
