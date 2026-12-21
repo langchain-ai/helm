@@ -2542,3 +2542,7 @@ deployment namespaces, so the operator gets no cluster-wide access.
 {{- $watch | uniq | join "," -}}
 {{- end -}}
 
+
+{{- define "langsmith.queueInstanceHealthClaimName" -}}
+{{- .Values.queue.instanceHealth.persistence.existingClaim | default (printf "%s-%s-instance-health" (include "langsmith.fullname" .) .Values.queue.name) -}}
+{{- end -}}

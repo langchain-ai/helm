@@ -22,6 +22,22 @@ Set `fleetToolServer.enabled=false` to skip it, for example on air-gapped instal
 
 **Upgrading:** installs that previously ran without Fleet or Agent Builder gain a `fleet-tool-server` Deployment, Service, and ServiceAccount (plus an HPA and PodDisruptionBudget if `fleetToolServer.autoscaling` or `fleetToolServer.pdb` is enabled). Set `fleetToolServer.enabled=false` before upgrading if you do not want it.
 
+## Shared instance health snapshots
+
+Instance health snapshot storage is opt-in. Enable it with a `ReadWriteMany` StorageClass that supports file locking, or supply an existing `ReadWriteMany` PVC in the queue namespace:
+
+```yaml
+queue:
+  instanceHealth:
+    persistence:
+      enabled: true
+      storageClassName: your-rwx-storage-class
+      size: 1Gi
+      # existingClaim: your-rwx-claim
+```
+
+The queue replicas must run with the same UID and be able to write to the mount root. The worker creates a private `snapshots` subdirectory and keeps a rolling file capped at 32 MiB regardless of claim size. This requires a LangSmith version that supports local instance health snapshots. Changes to the requested size of an existing claim require a StorageClass that supports expansion. Disabling the setting removes the mount and any chart-managed claim; it does not delete an existing claim you supplied.
+
 ## Sandboxes
 
 Sandboxes support two deployment topologies:
@@ -3275,6 +3291,10 @@ separate service.
 | queue.deployment.topologySpreadConstraints | list | `[]` |  |
 | queue.deployment.volumeMounts | list | `[]` |  |
 | queue.deployment.volumes | list | `[]` |  |
+| queue.instanceHealth.persistence.enabled | bool | `false` | Enable a shared volume for queue instance health snapshots. Requires ReadWriteMany storage with file locking. |
+| queue.instanceHealth.persistence.existingClaim | string | `""` | Reuse a ReadWriteMany claim in the queue namespace instead of creating one. |
+| queue.instanceHealth.persistence.size | string | `"1Gi"` | Requested capacity for the generated claim. Does not change the snapshot file size limit. |
+| queue.instanceHealth.persistence.storageClassName | string | `""` | Storage class for the generated claim. Empty uses the cluster default, which must support ReadWriteMany. |
 | queue.name | string | `"queue"` |  |
 | queue.pdb.annotations | object | `{}` |  |
 | queue.pdb.enabled | bool | `false` |  |
