@@ -1,0 +1,6 @@
+# Sets the SmithDB query security contexts to null, as a user values file can.
+smithdb:
+  query:
+    deployment:
+      podSecurityContext: null
+      securityContext: null

@@ -258,7 +258,8 @@ context (component values take precedence). Set mergeCommonOnOpenShift to merge 
 langsmith.openshift.adaptSecurityContext is true. SmithDB uses this: its image names its user instead of a
 numeric UID, so a common runAsNonRoot without runAsUser would stop it from starting, but on OpenShift the
 SCC always assigns a numeric UID. When langsmith.openshift.adaptSecurityContext is true, runAsUser,
-runAsGroup, and fsGroup are left out. Inputs are copied, so .Values is never changed.
+runAsGroup, and fsGroup are left out. Inputs are copied, so .Values is never changed. A null context that
+stays empty renders as null, as toYaml did before, so the rendered pod template (and Job names) do not change.
 Usage: {{ include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.podSecurityContext "mergeCommonOnOpenShift" true) }}
 */}}
 {{- define "langsmith.openshift.podSecurityContext" -}}
@@ -270,12 +271,16 @@ Usage: {{ include "langsmith.openshift.podSecurityContext" (dict "root" $ "conte
 {{- if $adapt -}}
 {{- $context = omit $context "runAsUser" "runAsGroup" "fsGroup" -}}
 {{- end -}}
+{{- if and (kindIs "invalid" .context) (empty $context) -}}
+{{- toYaml .context -}}
+{{- else -}}
 {{- toYaml $context -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
 Renders a container security context. When langsmith.openshift.adaptSecurityContext is true,
-runAsUser and runAsGroup are left out.
+runAsUser and runAsGroup are left out. A null context that stays empty renders as null.
 Usage: {{ include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.securityContext) }}
 */}}
 {{- define "langsmith.openshift.containerSecurityContext" -}}
@@ -283,7 +288,11 @@ Usage: {{ include "langsmith.openshift.containerSecurityContext" (dict "root" $ 
 {{- if include "langsmith.openshift.adaptSecurityContext" .root -}}
 {{- $context = omit $context "runAsUser" "runAsGroup" -}}
 {{- end -}}
+{{- if and (kindIs "invalid" .context) (empty $context) -}}
+{{- toYaml .context -}}
+{{- else -}}
 {{- toYaml $context -}}
+{{- end -}}
 {{- end -}}
 
 {{/*

@@ -51,10 +51,11 @@ openshift:
   # -- How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. OpenShift's default restricted-v2
   # SCC assigns these IDs from a namespace range and rejects pods that request other IDs. auto: on OpenShift (the
   # cluster serves security.openshift.io/v1), leave runAsUser, runAsGroup, and fsGroup out of these pods so OpenShift
-  # assigns them. Helm only sees that API when it reads the cluster's API list (helm install, helm upgrade,
-  # --dry-run=server, Argo CD). `helm template` and client-side `helm install --dry-run` do not, so auto renders the IDs
-  # and OpenShift rejects the pods. force: always leave them out; use this on OpenShift when you render without the
-  # cluster's API list, or pass `--api-versions security.openshift.io/v1` instead. disabled: render the IDs as set.
+  # assigns them. Helm only sees that API when it reads the cluster's API list (helm install, helm upgrade, Argo CD).
+  # `helm template` and Helm 4's `--dry-run=client` do not, so auto renders the IDs and OpenShift rejects the pods.
+  # force: always leave them out; use this on OpenShift when you render without the cluster's API list, or pass
+  # `--api-versions security.openshift.io/v1` instead. Use force only on OpenShift: other clusters do not assign the
+  # IDs, so RustFS does not start and SmithDB cannot write to its volumes. disabled: render the IDs as set.
   # When the IDs are left out, SmithDB pods also get commonPodSecurityContext.
   adaptSecurityContext: auto
   # -- The SCC that SmithDB, RustFS, and the SmithDB taskdb Postgres require when openshift.adaptSecurityContext

@@ -322,16 +322,92 @@ tests:
           value:
             runAsNonRoot: true
 
+  # The SmithDB image names its user instead of a numeric UID, so a common runAsNonRoot would stop it from
+  # starting. Check every SmithDB pod, so that a template that always merges the common context fails a test.
   - it: does not merge commonPodSecurityContext into SmithDB pods off OpenShift
     set:
       commonPodSecurityContext:
         runAsNonRoot: true
-    template: smithdb/query-deployment.yaml
+        seccompProfile:
+          type: RuntimeDefault
     asserts:
-      - equal:
-          path: spec.template.spec.securityContext
-          value:
-            fsGroup: 1001
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not merge commonPodSecurityContext into the unified SmithDB pod off OpenShift
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
 
   - it: does not merge commonPodSecurityContext into SmithDB pods on OpenShift with disabled
     capabilities:
@@ -341,12 +417,140 @@ tests:
       openshift.adaptSecurityContext: disabled
       commonPodSecurityContext:
         runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not merge commonPodSecurityContext into the unified SmithDB pod on OpenShift with disabled
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.adaptSecurityContext: disabled
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+
+  - it: renders a null security context as null off OpenShift
+    values:
+      - ./values/smithdb-enabled.yaml
+      - ./values/smithdb-null-security-context.yaml
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value: null
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value: null
+
+  - it: renders a null security context as null on OpenShift when there is nothing to merge
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    values:
+      - ./values/smithdb-enabled.yaml
+      - ./values/smithdb-null-security-context.yaml
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value: null
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value: null
+
+  - it: merges commonPodSecurityContext into a null SmithDB security context on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    values:
+      - ./values/smithdb-enabled.yaml
+      - ./values/smithdb-null-security-context.yaml
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
     template: smithdb/query-deployment.yaml
     asserts:
       - equal:
           path: spec.template.spec.securityContext
           value:
-            fsGroup: 1001
+            runAsNonRoot: true
 
   - it: requires the restricted-v2 SCC for SmithDB, RustFS, and taskdb pods on OpenShift
     capabilities:
