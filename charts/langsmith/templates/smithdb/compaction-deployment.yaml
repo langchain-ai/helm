@@ -46,7 +46,7 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.smithdb.compaction.deployment.terminationGracePeriodSeconds }}
       securityContext:
-        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.compaction.deployment.podSecurityContext) | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.compaction.deployment.podSecurityContext "mergeCommonOnOpenShift" true) | nindent 8 }}
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "compaction") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}

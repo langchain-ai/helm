@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.39](https://img.shields.io/badge/Version-0.19.0--rc.39-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.40](https://img.shields.io/badge/Version-0.19.0--rc.40-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -231,7 +231,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | commonInitContainers | list | `[]` | Common init containers added to all deployments/statefulsets except for the playground/aceBackend services (which are sandboxed). |
 | commonLabels | object | `{}` | Labels that will be applied to all resources created by the chart |
 | commonPodAnnotations | object | `{}` | Annotations that will be applied to all pods created by the chart |
-| commonPodSecurityContext | object | `{}` | Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence). |
+| commonPodSecurityContext | object | `{}` | Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence). SmithDB pods get it only when openshift.adaptSecurityContext leaves out the IDs. |
 | commonVolumeMounts | list | `[]` | Common volume mounts added to all deployments/statefulsets except for the playground/aceBackend services (which are sandboxed). |
 | commonVolumes | list | `[]` | Common volumes added to all deployments/statefulsets except for the playground/aceBackend services (which are sandboxed). |
 | engine.enabled | bool | `false` | Enable the LangSmith Engine. See the Engine section of this README for what it requires. |
@@ -903,7 +903,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
-| openshift.adaptSecurityContext | string | `"auto"` | How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. OpenShift's default restricted-v2 SCC assigns these IDs from a namespace range and rejects pods that request other IDs. auto: on OpenShift (the cluster serves security.openshift.io/v1), leave runAsUser, runAsGroup, and fsGroup out of these pods so OpenShift assigns them. Helm only sees that API when it reads the cluster's API list (helm install, helm upgrade, --dry-run=server, Argo CD). `helm template` and client-side `helm install --dry-run` do not, so auto renders the IDs and OpenShift rejects the pods. force: always leave them out; use this on OpenShift when you render without the cluster's API list, or pass `--api-versions security.openshift.io/v1` instead. disabled: render the IDs as set. |
+| openshift.adaptSecurityContext | string | `"auto"` | How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. OpenShift's default restricted-v2 SCC assigns these IDs from a namespace range and rejects pods that request other IDs. auto: on OpenShift (the cluster serves security.openshift.io/v1), leave runAsUser, runAsGroup, and fsGroup out of these pods so OpenShift assigns them. Helm only sees that API when it reads the cluster's API list (helm install, helm upgrade, --dry-run=server, Argo CD). `helm template` and client-side `helm install --dry-run` do not, so auto renders the IDs and OpenShift rejects the pods. force: always leave them out; use this on OpenShift when you render without the cluster's API list, or pass `--api-versions security.openshift.io/v1` instead. disabled: render the IDs as set. When the IDs are left out, SmithDB pods also get commonPodSecurityContext. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |
 | polly.apiServer.autoscaling.keda.cooldownPeriod | int | `300` |  |
 | polly.apiServer.autoscaling.keda.enabled | bool | `false` |  |

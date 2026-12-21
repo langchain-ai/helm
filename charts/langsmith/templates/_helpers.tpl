@@ -254,16 +254,20 @@ true
 
 {{/*
 Renders a pod security context. Set mergeCommon to merge commonPodSecurityContext under the component
-context (component values take precedence). When langsmith.openshift.adaptSecurityContext is true,
-runAsUser, runAsGroup, and fsGroup are left out. Inputs are copied, so .Values is never changed.
-Usage: {{ include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.podSecurityContext) }}
+context (component values take precedence). Set mergeCommonOnOpenShift to merge it only when
+langsmith.openshift.adaptSecurityContext is true. SmithDB uses this: its image names its user instead of a
+numeric UID, so a common runAsNonRoot without runAsUser would stop it from starting, but on OpenShift the
+SCC always assigns a numeric UID. When langsmith.openshift.adaptSecurityContext is true, runAsUser,
+runAsGroup, and fsGroup are left out. Inputs are copied, so .Values is never changed.
+Usage: {{ include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.podSecurityContext "mergeCommonOnOpenShift" true) }}
 */}}
 {{- define "langsmith.openshift.podSecurityContext" -}}
 {{- $context := deepCopy (.context | default dict) -}}
-{{- if .mergeCommon -}}
+{{- $adapt := include "langsmith.openshift.adaptSecurityContext" .root -}}
+{{- if or .mergeCommon (and .mergeCommonOnOpenShift $adapt) -}}
 {{- $context = merge $context (deepCopy (.root.Values.commonPodSecurityContext | default dict)) -}}
 {{- end -}}
-{{- if include "langsmith.openshift.adaptSecurityContext" .root -}}
+{{- if $adapt -}}
 {{- $context = omit $context "runAsUser" "runAsGroup" "fsGroup" -}}
 {{- end -}}
 {{- toYaml $context -}}

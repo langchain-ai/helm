@@ -57,7 +57,7 @@ spec:
       priorityClassName: {{ .Values.smithdb.metastoreMigration.job.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.metastoreMigration.job.podSecurityContext) | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.metastoreMigration.job.podSecurityContext "mergeCommonOnOpenShift" true) | nindent 8 }}
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "metastoreMigration") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}

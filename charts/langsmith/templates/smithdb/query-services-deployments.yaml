@@ -68,7 +68,7 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ $componentValues.deployment.terminationGracePeriodSeconds }}
       securityContext:
-        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" $componentValues.deployment.podSecurityContext) | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" $componentValues.deployment.podSecurityContext "mergeCommonOnOpenShift" true) | nindent 8 }}
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" $) }}
       automountServiceAccountToken: {{ $.Values.smithdb.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" $ | nindent 6 }}
