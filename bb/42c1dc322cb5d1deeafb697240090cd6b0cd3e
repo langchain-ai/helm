@@ -1,0 +1,27 @@
+charts/langsmith/Chart.yaml
+  s_5b3afa4b5fa66f::t_aea6ce3e44139d 8
+charts/langsmith/README.md
+  s_5b3afa4b5fa66f::t_bf5bc24980a8cb 3
+charts/langsmith/templates/_helpers.tpl
+  s_5b3afa4b5fa66f::t_1208878720c621 206
+charts/langsmith/templates/validate.yaml
+  s_5b3afa4b5fa66f::t_f4f75696a82faf 23
+charts/langsmith/tests/langsmith_clickhouse_availability_test.yaml
+  s_5b3afa4b5fa66f::t_4f7dc799b7a184 130-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb42c1dc322cb5d1deeafb697240090cd6b0cd3e",
+  "prompts": {},
+  "sessions": {
+    "s_5b3afa4b5fa66f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "590f7db2-cb91-45dd-b503-cac3940b5914",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "ben11211 <nagengast@langchain.dev>"
+    }
+  }
+}

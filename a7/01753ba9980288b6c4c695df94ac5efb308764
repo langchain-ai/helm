@@ -1,0 +1,19 @@
+charts/langsmith/tests/langsmith_smithdb_validation_test.yaml
+  s_d804d25d8b7aa0::t_7c2e39960e4d32 240-241,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a701753ba9980288b6c4c695df94ac5efb308764",
+  "prompts": {},
+  "sessions": {
+    "s_d804d25d8b7aa0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1117b662-633e-4a50-90b0-fd205e5f15d8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "ben11211 <nagengast@langchain.dev>"
+    }
+  }
+}
