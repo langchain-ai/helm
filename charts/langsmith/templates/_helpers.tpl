@@ -240,6 +240,11 @@ Usage: {{ include "langsmith.podSecurityContext" (dict "Values" .Values "compone
 {{/*
 Returns "true" when pods that pin user and group IDs must leave them out so OpenShift can assign them
 from the namespace range (restricted-v2 SCC). See openshift.adaptSecurityContext in values.yaml.
+auto checks .Capabilities, which lists the cluster's APIs only when Helm reads them from the cluster (helm install
+and helm upgrade, also with --dry-run on Helm 3 and --dry-run=server on Helm 4, and Argo CD). helm template and
+--dry-run=client on Helm 4 do not, so auto renders the IDs there; use force or --api-versions security.openshift.io/v1.
+force on a cluster that does not assign IDs leaves RustFS unable to start (its image names its user, which
+runAsNonRoot cannot check) and SmithDB unable to write to its volumes.
 Usage: {{ if include "langsmith.openshift.adaptSecurityContext" . }}
 */}}
 {{- define "langsmith.openshift.adaptSecurityContext" -}}

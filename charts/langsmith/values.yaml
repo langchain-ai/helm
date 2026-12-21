@@ -48,22 +48,13 @@ commonInitContainers: []
 # -- Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence). SmithDB pods get it only when openshift.adaptSecurityContext leaves out the IDs.
 commonPodSecurityContext: {}
 openshift:
-  # -- How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. OpenShift's default restricted-v2
-  # SCC assigns these IDs from a namespace range and rejects pods that request other IDs. auto: on OpenShift (the
-  # cluster serves security.openshift.io/v1), leave runAsUser, runAsGroup, and fsGroup out of these pods so OpenShift
-  # assigns them. Helm only sees that API when it reads the cluster's API list (helm install, helm upgrade, Argo CD).
-  # `helm template` and Helm 4's `--dry-run=client` do not, so auto renders the IDs and OpenShift rejects the pods.
-  # force: always leave them out; use this on OpenShift when you render without the cluster's API list, or pass
-  # `--api-versions security.openshift.io/v1` instead. Use force only on OpenShift: other clusters do not assign the
-  # IDs, so RustFS does not start and SmithDB cannot write to its volumes. disabled: render the IDs as set.
-  # When the IDs are left out, SmithDB pods also get commonPodSecurityContext.
+  # -- How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. auto: leave runAsUser,
+  # runAsGroup, and fsGroup out when the cluster serves security.openshift.io/v1, so OpenShift's restricted-v2 SCC
+  # assigns them. force: always leave them out (OpenShift only, for example with helm template). disabled: render
+  # the IDs as set. See https://docs.langchain.com/langsmith/self-host-smithdb-infrastructure#openshift
   adaptSecurityContext: auto
-  # -- The SCC that SmithDB, RustFS, and the SmithDB taskdb Postgres require when openshift.adaptSecurityContext
-  # leaves out their IDs. The chart sets the pod annotation openshift.io/required-scc, so OpenShift 4.14 and later
-  # admit these pods only with this SCC. Without it, OpenShift picks a higher-priority SCC that the service account may
-  # use, such as anyuid. anyuid assigns no user ID or fsGroup, so these pods would not start or could not write to their
-  # volumes. Set to "" to leave the annotation out. To require another SCC for one component, set
-  # openshift.io/required-scc in that component's pod annotations.
+  # -- The SCC these pods require (pod annotation openshift.io/required-scc) when their IDs are left out, so that
+  # a higher-priority SCC such as anyuid cannot admit them. Set to "" to leave the annotation out.
   requiredSCC: restricted-v2
 # -- Common DNS configuration applied to all pods. Reduces DNS query amplification in Kubernetes by
 # -- ensuring service FQDNs (which have 4 dots) are resolved directly without search domain expansion.
