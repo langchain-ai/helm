@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.39](https://img.shields.io/badge/Version-0.19.0--rc.39-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.40](https://img.shields.io/badge/Version-0.19.0--rc.40-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -231,7 +231,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | commonInitContainers | list | `[]` | Common init containers added to all deployments/statefulsets except for the playground/aceBackend services (which are sandboxed). |
 | commonLabels | object | `{}` | Labels that will be applied to all resources created by the chart |
 | commonPodAnnotations | object | `{}` | Annotations that will be applied to all pods created by the chart |
-| commonPodSecurityContext | object | `{}` | Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence). |
+| commonPodSecurityContext | object | `{}` | Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence). SmithDB pods get it only when openshift.adaptSecurityContext leaves out the IDs. |
 | commonVolumeMounts | list | `[]` | Common volume mounts added to all deployments/statefulsets except for the playground/aceBackend services (which are sandboxed). |
 | commonVolumes | list | `[]` | Common volumes added to all deployments/statefulsets except for the playground/aceBackend services (which are sandboxed). |
 | engine.enabled | bool | `false` | Enable the LangSmith Engine. See the Engine section of this README for what it requires. |
@@ -903,6 +903,8 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
+| openshift.adaptSecurityContext | string | `"auto"` | How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. auto: leave runAsUser, runAsGroup, and fsGroup out when the cluster serves security.openshift.io/v1, so OpenShift's restricted-v2 SCC assigns them. force: always leave them out (OpenShift only, for example with helm template). disabled: render the IDs as set. See https://docs.langchain.com/langsmith/self-host-smithdb-infrastructure#openshift |
+| openshift.requiredSCC | string | `"restricted-v2"` | The SCC these pods require (pod annotation openshift.io/required-scc) when their IDs are left out, so that a higher-priority SCC such as anyuid cannot admit them. Set to "" to leave the annotation out. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |
 | polly.apiServer.autoscaling.keda.cooldownPeriod | int | `300` |  |
 | polly.apiServer.autoscaling.keda.enabled | bool | `false` |  |

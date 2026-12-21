@@ -38,6 +38,10 @@ AWS Marketplace Helm template verification).
 {{- if not (kindIs "bool" (.Values.config.deployment.podIdentityEnabled | default false)) -}}
 {{- fail "config.deployment.podIdentityEnabled must be a boolean. Do not quote true or false." -}}
 {{- end -}}
+{{- /* Fails on a value other than auto, force, or disabled. */ -}}
+{{- $_ := include "langsmith.openshift.adaptSecurityContext" . -}}
+{{- /* Fails when openshift.requiredSCC is not a string. */ -}}
+{{- $_ = include "langsmith.openshift.requiredSCC" . -}}
 {{- if not (has .Values.smithdb.resourceTier (list "small" "medium" "large")) -}}
 {{- fail "smithdb.resourceTier must be one of: small, medium, large." -}}
 {{- end -}}

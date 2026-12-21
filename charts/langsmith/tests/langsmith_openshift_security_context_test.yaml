@@ -1,0 +1,917 @@
+suite: OpenShift security context adaptation
+templates:
+  - smithdb/query-deployment.yaml
+  - smithdb/ingestion-deployment.yaml
+  - smithdb/compaction-deployment.yaml
+  - smithdb/compaction-worker-deployment.yaml
+  - smithdb/cluster-manager-deployment.yaml
+  - smithdb/unified-deployment.yaml
+  - smithdb/query-services-deployments.yaml
+  - smithdb/metastore-migration.yaml
+  - smithdb/migration-job.yaml
+  - smithdb/taskdb-postgres-statefulset.yaml
+  - rustfs/stateful-set.yaml
+  - rustfs/bucket-job.yaml
+release:
+  name: langsmith
+  namespace: langsmith
+values:
+  - ./values/smithdb-enabled.yaml
+set:
+  smithdb.langsmith.migration.enabled: true
+  smithdb.migration.taskdb.postgres.enabled: true
+  smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+  smithdb.mutations.enabled: true
+  smithdb.runRules.enabled: true
+  smithdb.statsQuery.enabled: true
+  smithdb.exportQuery.enabled: true
+tests:
+  - it: leaves pinned IDs out of SmithDB pods when the cluster serves the OpenShift security API
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: leaves pinned IDs out of the unified SmithDB pod on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+
+  - it: leaves pinned IDs out of RustFS on OpenShift and keeps the other hardening
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: keeps the pinned IDs when the cluster does not serve the OpenShift security API
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            fsGroup: 10001
+        template: rustfs/stateful-set.yaml
+
+  - it: leaves pinned IDs out with force, without the OpenShift security API
+    set:
+      openshift.adaptSecurityContext: force
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsUser
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+        template: rustfs/stateful-set.yaml
+
+  - it: keeps the pinned IDs with disabled, even on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.adaptSecurityContext: disabled
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1001
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 10001
+        template: rustfs/stateful-set.yaml
+
+  - it: leaves out IDs that users set, and keeps their other settings, on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.query.deployment.podSecurityContext:
+        fsGroup: 1001
+        runAsUser: 1234
+        runAsGroup: 1234
+        seccompProfile:
+          type: RuntimeDefault
+      smithdb.query.deployment.securityContext:
+        runAsUser: 1234
+        runAsGroup: 1234
+        allowPrivilegeEscalation: false
+      smithdb.migration.taskdb.postgres.statefulSet.podSecurityContext:
+        runAsUser: 999
+        fsGroup: 999
+      smithdb.migration.taskdb.postgres.statefulSet.securityContext:
+        runAsUser: 999
+        readOnlyRootFilesystem: false
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value: {}
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            readOnlyRootFilesystem: false
+        template: smithdb/taskdb-postgres-statefulset.yaml
+
+  - it: merges commonPodSecurityContext into RustFS and leaves its IDs out on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      commonPodSecurityContext:
+        runAsUser: 2000
+        seccompProfile:
+          type: RuntimeDefault
+    template: rustfs/stateful-set.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+
+  # SmithDB pods take commonPodSecurityContext only when the OpenShift adaptation is on. The SmithDB image
+  # names its user (appuser) instead of a numeric UID, so a common runAsNonRoot without runAsUser would stop
+  # it from starting. On OpenShift the SCC always assigns a numeric UID.
+  - it: merges commonPodSecurityContext into SmithDB pods and leaves the IDs out on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        fsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/ingestion-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/compaction-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/compaction-worker-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/cluster-manager-deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: merges commonPodSecurityContext into the unified SmithDB pod on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        fsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+
+  - it: merges commonPodSecurityContext into SmithDB pods with force, without the OpenShift security API
+    set:
+      openshift.adaptSecurityContext: force
+      commonPodSecurityContext:
+        runAsNonRoot: true
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+
+  # The SmithDB image names its user instead of a numeric UID, so a common runAsNonRoot would stop it from
+  # starting. Check every SmithDB pod, so that a template that always merges the common context fails a test.
+  - it: does not merge commonPodSecurityContext into SmithDB pods off OpenShift
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not merge commonPodSecurityContext into the unified SmithDB pod off OpenShift
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+
+  - it: does not merge commonPodSecurityContext into SmithDB pods on OpenShift with disabled
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.adaptSecurityContext: disabled
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not merge commonPodSecurityContext into the unified SmithDB pod on OpenShift with disabled
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.adaptSecurityContext: disabled
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext.runAsNonRoot
+      - notExists:
+          path: spec.template.spec.securityContext.seccompProfile
+
+  - it: renders a null security context as null off OpenShift
+    values:
+      - ./values/smithdb-enabled.yaml
+      - ./values/smithdb-null-security-context.yaml
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value: null
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value: null
+
+  - it: renders a null security context as null on OpenShift when there is nothing to merge
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    values:
+      - ./values/smithdb-enabled.yaml
+      - ./values/smithdb-null-security-context.yaml
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value: null
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value: null
+
+  - it: merges commonPodSecurityContext into a null SmithDB security context on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    values:
+      - ./values/smithdb-enabled.yaml
+      - ./values/smithdb-null-security-context.yaml
+    set:
+      commonPodSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+
+  - it: requires the restricted-v2 SCC for SmithDB, RustFS, and taskdb pods on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/ingestion-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-worker-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/cluster-manager-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: requires the restricted-v2 SCC for the unified SmithDB pod on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.topology: unified
+    template: smithdb/unified-deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+
+  - it: requires the SCC with force, without the OpenShift security API
+    set:
+      openshift.adaptSecurityContext: force
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/ingestion-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/compaction-worker-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/cluster-manager-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: restricted-v2
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not require an SCC when the cluster does not serve the OpenShift security API
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not require an SCC with disabled, even on OpenShift
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.adaptSecurityContext: disabled
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: does not require an SCC when requiredSCC is empty
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.requiredSCC: ""
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/ingestion-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/compaction-worker-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/cluster-manager-deployment.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/query-services-deployments.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/stateful-set.yaml
+      - notExists:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: requires the SCC set in requiredSCC
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      openshift.requiredSCC: nonroot-v2
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/query-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/ingestion-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/compaction-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/compaction-worker-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/cluster-manager-deployment.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/query-services-deployments.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/metastore-migration.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/migration-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: smithdb/taskdb-postgres-statefulset.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: rustfs/stateful-set.yaml
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: nonroot-v2
+        template: rustfs/bucket-job.yaml
+        documentSelector:
+          path: kind
+          value: Job
+
+  - it: keeps the SCC from a component's pod annotations
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      smithdb.query.deployment.annotations:
+        openshift.io/required-scc: custom-scc
+    template: smithdb/query-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: custom-scc
+
+  - it: keeps the SCC from commonPodAnnotations
+    capabilities:
+      apiVersions:
+        - security.openshift.io/v1
+    set:
+      commonPodAnnotations:
+        openshift.io/required-scc: custom-scc
+    template: rustfs/stateful-set.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["openshift.io/required-scc"]
+          value: custom-scc

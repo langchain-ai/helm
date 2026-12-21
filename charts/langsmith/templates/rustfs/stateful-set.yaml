@@ -34,6 +34,7 @@ spec:
     metadata:
       annotations:
         {{- include "langsmith.commonPodAnnotations" . | nindent 8 }}
+        {{- with include "langsmith.openshift.podAnnotations" (dict "root" $ "annotations" .Values.rustfs.statefulSet.annotations) }}{{ . | nindent 8 }}{{- end }}
         {{- with .Values.rustfs.statefulSet.annotations }}
           {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -53,7 +54,7 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.rustfs.statefulSet.terminationGracePeriodSeconds }}
       securityContext:
-        {{- include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" .Values.rustfs.statefulSet.podSecurityContext) | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.rustfs.statefulSet.podSecurityContext "mergeCommon" true) | nindent 8 }}
       serviceAccountName: {{ include "rustfs.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.rustfs.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
@@ -109,7 +110,7 @@ spec:
           resources:
             {{- toYaml .Values.rustfs.statefulSet.resources | nindent 12 }}
           securityContext:
-            {{- toYaml .Values.rustfs.statefulSet.securityContext | nindent 12 }}
+            {{- include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.rustfs.statefulSet.securityContext) | nindent 12 }}
           {{- with .Values.rustfs.statefulSet.lifecycle }}
           lifecycle:
             {{- toYaml . | nindent 12 }}

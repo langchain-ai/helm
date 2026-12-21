@@ -45,8 +45,17 @@ commonVolumes: []
 commonVolumeMounts: []
 # -- Common init containers added to all deployments/statefulsets except for the playground/aceBackend services (which are sandboxed).
 commonInitContainers: []
-# -- Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence).
+# -- Common pod security context applied to all pods. Component-specific podSecurityContext values will be merged on top of this (component values take precedence). SmithDB pods get it only when openshift.adaptSecurityContext leaves out the IDs.
 commonPodSecurityContext: {}
+openshift:
+  # -- How SmithDB, RustFS, and the SmithDB taskdb Postgres set user and group IDs. auto: leave runAsUser,
+  # runAsGroup, and fsGroup out when the cluster serves security.openshift.io/v1, so OpenShift's restricted-v2 SCC
+  # assigns them. force: always leave them out (OpenShift only, for example with helm template). disabled: render
+  # the IDs as set. See https://docs.langchain.com/langsmith/self-host-smithdb-infrastructure#openshift
+  adaptSecurityContext: auto
+  # -- The SCC these pods require (pod annotation openshift.io/required-scc) when their IDs are left out, so that
+  # a higher-priority SCC such as anyuid cannot admit them. Set to "" to leave the annotation out.
+  requiredSCC: restricted-v2
 # -- Common DNS configuration applied to all pods. Reduces DNS query amplification in Kubernetes by
 # -- ensuring service FQDNs (which have 4 dots) are resolved directly without search domain expansion.
 # -- Set to null to disable and use Kubernetes defaults (ndots: 5).
@@ -4257,8 +4266,8 @@ rustfs:
     labels: {}
     annotations: {}
     # The RustFS image runs as the named user rustfs (uid/gid 10001). runAsUser lets Kubernetes verify
-    # runAsNonRoot, and fsGroup makes the data volume writable. On platforms that assign UIDs (such as
-    # OpenShift's restricted SCC), set these keys to null so the platform's values apply.
+    # runAsNonRoot, and fsGroup makes the data volume writable. On OpenShift, openshift.adaptSecurityContext
+    # leaves the IDs out so the platform assigns them.
     podSecurityContext:
       runAsUser: 10001
       runAsGroup: 10001

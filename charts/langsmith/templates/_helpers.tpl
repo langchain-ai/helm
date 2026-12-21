@@ -238,6 +238,102 @@ Usage: {{ include "langsmith.podSecurityContext" (dict "Values" .Values "compone
 {{- end -}}
 
 {{/*
+Returns "true" when pods that pin user and group IDs must leave them out so OpenShift can assign them
+from the namespace range (restricted-v2 SCC). See openshift.adaptSecurityContext in values.yaml.
+auto checks .Capabilities, which lists the cluster's APIs only when Helm reads them from the cluster (helm install
+and helm upgrade, also with --dry-run on Helm 3 and --dry-run=server on Helm 4, and Argo CD). helm template and
+--dry-run=client on Helm 4 do not, so auto renders the IDs there; use force or --api-versions security.openshift.io/v1.
+force on a cluster that does not assign IDs leaves RustFS unable to start (its image names its user, which
+runAsNonRoot cannot check) and SmithDB unable to write to its volumes.
+Usage: {{ if include "langsmith.openshift.adaptSecurityContext" . }}
+*/}}
+{{- define "langsmith.openshift.adaptSecurityContext" -}}
+{{- $mode := dig "adaptSecurityContext" "auto" (.Values.openshift | default dict) | toString -}}
+{{- if not (has $mode (list "auto" "force" "disabled")) -}}
+{{- fail (printf "openshift.adaptSecurityContext must be auto, force, or disabled, not %q" $mode) -}}
+{{- end -}}
+{{- if or (eq $mode "force") (and (eq $mode "auto") (.Capabilities.APIVersions.Has "security.openshift.io/v1")) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Renders a pod security context. Set mergeCommon to merge commonPodSecurityContext under the component
+context (component values take precedence). Set mergeCommonOnOpenShift to merge it only when
+langsmith.openshift.adaptSecurityContext is true. SmithDB uses this: its image names its user instead of a
+numeric UID, so a common runAsNonRoot without runAsUser would stop it from starting, but on OpenShift the
+SCC always assigns a numeric UID. When langsmith.openshift.adaptSecurityContext is true, runAsUser,
+runAsGroup, and fsGroup are left out. Inputs are copied, so .Values is never changed. A null context that
+stays empty renders as null, as toYaml did before, so the rendered pod template (and Job names) do not change.
+Usage: {{ include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.podSecurityContext "mergeCommonOnOpenShift" true) }}
+*/}}
+{{- define "langsmith.openshift.podSecurityContext" -}}
+{{- $context := deepCopy (.context | default dict) -}}
+{{- $adapt := include "langsmith.openshift.adaptSecurityContext" .root -}}
+{{- if or .mergeCommon (and .mergeCommonOnOpenShift $adapt) -}}
+{{- $context = merge $context (deepCopy (.root.Values.commonPodSecurityContext | default dict)) -}}
+{{- end -}}
+{{- if $adapt -}}
+{{- $context = omit $context "runAsUser" "runAsGroup" "fsGroup" -}}
+{{- end -}}
+{{- if and (kindIs "invalid" .context) (empty $context) -}}
+{{- toYaml .context -}}
+{{- else -}}
+{{- toYaml $context -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Renders a container security context. When langsmith.openshift.adaptSecurityContext is true,
+runAsUser and runAsGroup are left out. A null context that stays empty renders as null.
+Usage: {{ include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.smithdb.query.deployment.securityContext) }}
+*/}}
+{{- define "langsmith.openshift.containerSecurityContext" -}}
+{{- $context := deepCopy (.context | default dict) -}}
+{{- if include "langsmith.openshift.adaptSecurityContext" .root -}}
+{{- $context = omit $context "runAsUser" "runAsGroup" -}}
+{{- end -}}
+{{- if and (kindIs "invalid" .context) (empty $context) -}}
+{{- toYaml .context -}}
+{{- else -}}
+{{- toYaml $context -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Returns the SCC from openshift.requiredSCC, or "" when it is empty. Fails when it is not a string.
+Usage: {{ include "langsmith.openshift.requiredSCC" . }}
+*/}}
+{{- define "langsmith.openshift.requiredSCC" -}}
+{{- $scc := (.Values.openshift | default dict).requiredSCC | default "" -}}
+{{- if not (kindIs "string" $scc) -}}
+{{- fail (printf "openshift.requiredSCC must be a string, such as restricted-v2, or empty, not %v" $scc) -}}
+{{- end -}}
+{{- $scc -}}
+{{- end -}}
+
+{{/*
+Renders the pod annotation openshift.io/required-scc when langsmith.openshift.adaptSecurityContext is true
+and openshift.requiredSCC is set. OpenShift 4.14 and later then admit the pod only with that SCC. Without it,
+a higher-priority SCC that the service account may use, such as anyuid, wins over restricted-v2. anyuid
+assigns no user ID or fsGroup, so pods that left their IDs out would not start or could not write to their
+volumes. Renders nothing when commonPodAnnotations or the component's annotations already set the key, so
+users can choose another SCC and the key is never duplicated.
+Usage: {{- with include "langsmith.openshift.podAnnotations" (dict "root" $ "annotations" .Values.smithdb.query.deployment.annotations) }}{{ . | nindent 8 }}{{- end }}
+Use with, not a bare include, so that nothing (not even an empty line) is rendered when there is no annotation:
+the Job names hash their rendered pod template.
+*/}}
+{{- define "langsmith.openshift.podAnnotations" -}}
+{{- $key := "openshift.io/required-scc" -}}
+{{- $scc := include "langsmith.openshift.requiredSCC" .root -}}
+{{- if and $scc (include "langsmith.openshift.adaptSecurityContext" .root) -}}
+{{- if not (or (hasKey (.root.Values.commonPodAnnotations | default dict) $key) (hasKey (.annotations | default dict) $key)) -}}
+{{ $key }}: {{ $scc | quote }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Common DNS configuration for all pods. When commonDnsConfig is set, it will be applied to all pods.
 */}}
 {{- define "langsmith.dnsConfig" -}}

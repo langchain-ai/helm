@@ -29,6 +29,7 @@ spec:
     metadata:
       annotations:
         {{- include "langsmith.commonPodAnnotations" . | nindent 8 }}
+        {{- with include "langsmith.openshift.podAnnotations" (dict "root" $ "annotations" .Values.smithdb.compactionWorker.deployment.annotations) }}{{ . | nindent 8 }}{{- end }}
         {{- with .Values.smithdb.compactionWorker.deployment.annotations }}
           {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -47,7 +48,7 @@ spec:
       priorityClassName: {{ .Values.smithdb.compactionWorker.deployment.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- toYaml .Values.smithdb.compactionWorker.deployment.podSecurityContext | nindent 8 }}
+        {{- include "langsmith.openshift.podSecurityContext" (dict "root" $ "context" .Values.smithdb.compactionWorker.deployment.podSecurityContext "mergeCommonOnOpenShift" true) | nindent 8 }}
       serviceAccountName: {{ include "langsmith.smithdb.serviceAccountName" (dict "root" . "component" "compaction") }}
       automountServiceAccountToken: {{ .Values.smithdb.serviceAccount.automountServiceAccountToken }}
       terminationGracePeriodSeconds: {{ .Values.smithdb.compactionWorker.deployment.terminationGracePeriodSeconds }}
@@ -92,7 +93,7 @@ spec:
           resources:
             {{- toYaml $resources | nindent 12 }}
           securityContext:
-            {{- toYaml .Values.smithdb.compactionWorker.deployment.securityContext | nindent 12 }}
+            {{- include "langsmith.openshift.containerSecurityContext" (dict "root" $ "context" .Values.smithdb.compactionWorker.deployment.securityContext) | nindent 12 }}
           {{- with concat .Values.commonVolumeMounts .Values.smithdb.compactionWorker.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}
