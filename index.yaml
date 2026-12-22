@@ -2280,6 +2280,24 @@ entries:
     - https://github.com/langchain-ai/helm/releases/download/langsmith-0.19.0-rc.1/langsmith-0.19.0-rc.1.tgz
     version: 0.19.0-rc.1
   - apiVersion: v2
+    appVersion: 0.18.2026122200
+    created: "2026-12-22T21:55:37.181842184Z"
+    dependencies:
+    - name: langsmith-sandbox
+      repository: file://../langsmith-sandbox
+      version: '>=0.18.0-0 <0.19.0-0'
+    description: Helm chart to deploy the langsmith application and all services it
+      depends on.
+    digest: ffa36fe4fcc43f25976aa7a9e2de42cce1645da19bf868eb831b348f4623247b
+    maintainers:
+    - email: ankush@langchain.dev
+      name: Ankush
+    name: langsmith
+    type: application
+    urls:
+    - https://github.com/langchain-ai/helm/releases/download/langsmith-0.18.38/langsmith-0.18.38.tgz
+    version: 0.18.38
+  - apiVersion: v2
     appVersion: 0.18.2026122100
     created: "2026-12-21T21:56:19.142299891Z"
     dependencies:
@@ -14912,6 +14930,20 @@ entries:
     - https://github.com/langchain-ai/helm/releases/download/langsmith-sandbox-0.19.0-rc.1/langsmith-sandbox-0.19.0-rc.1.tgz
     version: 0.19.0-rc.1
   - apiVersion: v2
+    appVersion: 0.18.2026122200
+    created: "2026-12-22T21:55:37.399794192Z"
+    description: Helm chart to deploy the LangSmith sandbox runtime in a dedicated
+      Kubernetes cluster.
+    digest: 28b931e0fda18b7c788b4cae1d4c4fc55ed7225b5dcaf29b71b90042103fe997
+    maintainers:
+    - email: ankush@langchain.dev
+      name: Ankush
+    name: langsmith-sandbox
+    type: application
+    urls:
+    - https://github.com/langchain-ai/helm/releases/download/langsmith-sandbox-0.18.29/langsmith-sandbox-0.18.29.tgz
+    version: 0.18.29
+  - apiVersion: v2
     appVersion: 0.18.2026122100
     created: "2026-12-21T21:56:19.32432792Z"
     description: Helm chart to deploy the LangSmith sandbox runtime in a dedicated
@@ -15647,4 +15679,4 @@ entries:
     urls:
     - https://github.com/langchain-ai/helm/releases/download/open-gpts-0.1.0/open-gpts-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-22T21:28:51.796805409Z"
+generated: "2026-12-22T21:55:37.403473616Z"
