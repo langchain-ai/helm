@@ -1,0 +1,128 @@
+suite: sandbox-host FIPS settings
+templates:
+  - validate.yaml
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+  - frontend/config-map.yaml
+  - backend/deployment.yaml
+  - platform-backend/deployment.yaml
+  - ingest-queue/deployment.yaml
+  - sandboxes/sandbox-host-deployment.yaml
+tests:
+  - it: should deny non-TLS egress in FIPS mode by default
+    values:
+      - ./values/sandboxes-enabled.yaml
+    template: sandboxes/sandbox-host-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+            value: deny
+
+  - it: should pass nonTLSEgress to every host pool
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    set:
+      sandboxes.sandboxHost.fips.nonTLSEgress: allow
+    template: sandboxes/sandbox-host-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+            value: allow
+
+  - it: should reject an unknown nonTLSEgress value
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.sandboxHost.fips.nonTLSEgress: permit
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: 'sandboxes.sandboxHost.fips.nonTLSEgress "permit" is not supported. Valid values are "deny" and "allow".'
+
+  - it: should reject SANDBOX_HOST_FIPS_NON_TLS_EGRESS in extraEnv
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.sandboxHost.deployment.extraEnv:
+        - name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+          value: allow
+    template: sandboxes/sandbox-host-deployment.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "Duplicate keys detected: [SANDBOX_HOST_FIPS_NON_TLS_EGRESS]"
+
+  - it: should reject a service-auth secret shorter than 14 bytes
+    set: &chartManaged
+      config.langsmithLicenseKey: test-license
+      config.apiKeySalt: test-api-key-salt
+      config.oauth.enabled: true
+      config.authType: mixed
+      sandboxes.enabled: true
+      sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
+      sandboxes.callbackSigningJwk: test-callback-jwk
+      sandboxes.juicefs.redis.metaURL: redis://langsmith-redis.default.svc.cluster.local:6379/1
+      sandboxes.juicefs.bucket: https://langsmith-sandboxes-test.s3.us-west-2.amazonaws.com
+      images.sandboxHostImage.repository: example.com/langsmith/sandbox-host
+      images.sandboxHostImage.tag: test-sandbox-host
+      insights.encryptionKey: test-insights-encryption-key
+      polly.encryptionKey: test-polly-encryption-key
+      sandboxes.serviceAuth.secret: 13-bytes-long
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxes.serviceAuth.secret must be at least 14 bytes long: sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits. Generate one with: openssl rand -base64 32"
+
+  - it: should accept a 14-byte service-auth secret
+    set:
+      <<: *chartManaged
+      sandboxes.serviceAuth.secret: 14-bytes-long!
+      sandboxes.serviceAuth.previousSecret: 14-bytes-prev!
+    template: validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should reject a previous service-auth secret shorter than 14 bytes
+    set:
+      <<: *chartManaged
+      sandboxes.serviceAuth.secret: test-sandbox-service-auth
+      sandboxes.serviceAuth.previousSecret: short
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxes.serviceAuth.previousSecret must be at least 14 bytes long: sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits."
+
+  - it: should reject a short API key salt while it is the service-auth secret
+    set:
+      <<: *chartManaged
+      sandboxes.serviceAuth.secret: ""
+      config.apiKeySalt: short-salt
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.apiKeySalt is shorter than 14 bytes and is the sandbox service-auth secret while sandboxes.serviceAuth.secret is empty: sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits. Set sandboxes.serviceAuth.secret to a dedicated random value of at least 14 bytes, for example from openssl rand -base64 32. Do not change config.apiKeySalt, which also salts existing API keys."
+
+  - it: should not check a short API key salt once a dedicated secret is set
+    set:
+      <<: *chartManaged
+      config.apiKeySalt: short-salt
+      sandboxes.serviceAuth.secret: test-sandbox-service-auth
+    template: validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should not check secrets without sandboxes
+    set:
+      <<: *chartManaged
+      sandboxes.enabled: false
+      config.apiKeySalt: short-salt
+    template: validate.yaml
+    asserts:
+      - notFailedTemplate: {}

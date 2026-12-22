@@ -43,6 +43,7 @@
 {{- end -}}
 {{- end -}}
 {{- include "langsmithSandbox.validatePools" (dict "sandboxHost" .Values.sandboxHost "juicefs" .Values.juicefs "prefix" "sandboxHost" "name" (include "langsmithSandbox.sandboxHostFullname" .)) -}}
+{{- include "langsmithSandbox.validateFips" (dict "sandboxHost" .Values.sandboxHost "prefix" "sandboxHost") -}}
 {{- $juicefsRedisIamAuthProvider := toString (.Values.juicefs.redis.iamAuthProvider | default "") -}}
 {{- if not (has $juicefsRedisIamAuthProvider (list "" "azure" "gcp")) -}}
 {{- fail (printf "juicefs.redis.iamAuthProvider %q is not supported. Valid values are \"\", \"azure\" and \"gcp\"." $juicefsRedisIamAuthProvider) -}}

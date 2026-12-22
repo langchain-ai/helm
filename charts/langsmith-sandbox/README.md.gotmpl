@@ -59,6 +59,12 @@ sandboxHost:
 - Upgrade in this order: the `langsmith` release with `sandboxes.guestArchitecture` set, then this chart, and enable the pool only after every existing host runs the new version.
 - To remove a pool, set `enabled: false` or delete its entry. Never delete a pool's Deployment with `--cascade=orphan`: the default Deployment's selector also matches the pool's ReplicaSet and would adopt it.
 
+### FIPS mode
+
+When sandbox-host runs in FIPS 140 mode, TLS from sandboxes leaves on sandbox-host's own TLS. `sandboxHost.fips.nonTLSEgress` decides what happens to egress that cannot: SSH and other non-TLS protocols, STARTTLS upgrades, server-first protocols, and connections that send no TLS ClientHello within 250ms. `deny`, the default, closes them before dialing; `allow` passes them through on the sandbox's own crypto, for example for SSH to git hosts. Outside FIPS mode the setting is ignored.
+
+In FIPS mode sandbox-host also refuses to start when the service-auth secret, or the previous one during a rotation, is shorter than 14 bytes (112 bits). This chart reads them from `config.existingSecretName`, so it cannot check them at render time.
+
 ## Requirements
 
 ### Every cloud
@@ -73,7 +79,7 @@ sandboxHost:
   - Sandbox nodes must reach `config.endpoint` on its port through every load balancer allowlist and egress firewall, and reach the JuiceFS Redis and object storage.
 - **`config.endpoint`:** `https://<LangSmith hostname>[/<base path>]/api`.
 - **Secrets:** create a minimal Secret in the sandbox namespace and set `config.existingSecretName`. Never copy the whole LangSmith application Secret. It holds:
-  - the sandbox service-auth secret under `serviceAuth.secretKey` (default `sandbox_service_auth_secret`). Use a dedicated random value, never the LangSmith `api_key_salt`, which signs LangSmith's other service calls; the `langsmith` chart refuses `sandboxes.external.enabled` without one. Its value must equal the control plane's: `sandbox_service_auth_secret` in the `langsmith` chart's managed Secret, or the key `sandboxes.serviceAuth.secretKey` names in your `config.existingSecretName`. During a rotation, also set `serviceAuth.previousSecretKey`.
+  - the sandbox service-auth secret under `serviceAuth.secretKey` (default `sandbox_service_auth_secret`). Use a dedicated random value of at least 14 bytes, never the LangSmith `api_key_salt`, which signs LangSmith's other service calls; the `langsmith` chart refuses `sandboxes.external.enabled` without one. Its value must equal the control plane's: `sandbox_service_auth_secret` in the `langsmith` chart's managed Secret, or the key `sandboxes.serviceAuth.secretKey` names in your `config.existingSecretName`. During a rotation, also set `serviceAuth.previousSecretKey`.
   - the callback signing JWK under `config.callbackSigningJwkSecretKey`, identical to the control plane's. It is an Ed25519 private JWK; one way to generate it with OpenSSL:
 
     ```bash

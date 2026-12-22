@@ -150,6 +150,23 @@ langsmithSandbox.validatePools: fails on a malformed sandboxHost.pools.
 {{- end -}}
 {{- end -}}
 
+{{- /* langsmithSandbox.fipsNonTLSEgress: a sandboxHost block's fips.nonTLSEgress, `deny` when unset. */ -}}
+{{- define "langsmithSandbox.fipsNonTLSEgress" -}}
+{{- ((.fips | default dict).nonTLSEgress | default "deny") | toString -}}
+{{- end -}}
+
+{{- /*
+langsmithSandbox.validateFips: fails on a malformed sandboxHost.fips block.
+  sandboxHost  the default host's values block
+  prefix       the sandboxHost block's values path, for messages
+*/ -}}
+{{- define "langsmithSandbox.validateFips" -}}
+{{- $nonTLSEgress := include "langsmithSandbox.fipsNonTLSEgress" .sandboxHost -}}
+{{- if not (has $nonTLSEgress (list "deny" "allow")) -}}
+{{- fail (printf "%s.fips.nonTLSEgress %q is not supported. Valid values are \"deny\" and \"allow\"." .prefix $nonTLSEgress) -}}
+{{- end -}}
+{{- end -}}
+
 {{- /*
 langsmithSandbox.render.hostDeployment
 
@@ -171,6 +188,7 @@ langsmithSandbox.render.hostDeployment
     egressProxy          {secretName, key, noProxy}
     internalEndpoint
     deploymentName
+    fipsNonTLSEgress     `deny` or `allow`
     extra                list (common env, then the host's extraEnv)
   extraVolumeMounts, extraVolumes   lists appended after the fixed ones
   juicefsConfigSecretName, proxyCaSecretName
@@ -317,6 +335,10 @@ spec:
               value: {{ $env.internalEndpoint | quote }}
             - name: SANDBOX_HOST_DEPLOYMENT_NAME
               value: {{ $env.deploymentName | quote }}
+            {{- /* Read only in FIPS mode: what happens to egress that cannot
+            leave on sandbox-host's TLS. Any other value stops sandbox-host. */}}
+            - name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+              value: {{ $env.fipsNonTLSEgress | quote }}
             - name: SANDBOX_HOST_TERMINATION_GRACE_SECONDS
               value: {{ $d.terminationGracePeriodSeconds | quote }}
             - name: SANDBOX_HOST_JUICEFS_META_URL_FILE

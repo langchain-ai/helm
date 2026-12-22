@@ -1,0 +1,51 @@
+suite: sandbox-host FIPS settings
+templates:
+  - validate.yaml
+  - sandbox-host-deployment.yaml
+tests:
+  - it: should deny non-TLS egress in FIPS mode by default
+    values:
+      - ./values/enabled.yaml
+    template: sandbox-host-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+            value: deny
+
+  - it: should pass nonTLSEgress to every host pool
+    values:
+      - ./values/enabled.yaml
+      - ./values/pools.yaml
+    set:
+      sandboxHost.fips.nonTLSEgress: allow
+    template: sandbox-host-deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+            value: allow
+
+  - it: should reject an unknown nonTLSEgress value
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.fips.nonTLSEgress: permit
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: 'sandboxHost.fips.nonTLSEgress "permit" is not supported. Valid values are "deny" and "allow".'
+
+  - it: should reject SANDBOX_HOST_FIPS_NON_TLS_EGRESS in commonEnv
+    values:
+      - ./values/enabled.yaml
+    set:
+      commonEnv:
+        - name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+          value: allow
+    template: sandbox-host-deployment.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "Duplicate keys detected: [SANDBOX_HOST_FIPS_NON_TLS_EGRESS]"
