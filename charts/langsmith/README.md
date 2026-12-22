@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.18.37](https://img.shields.io/badge/Version-0.18.37-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026122100](https://img.shields.io/badge/AppVersion-0.18.2026122100-informational?style=flat-square)
+![Version: 0.18.38](https://img.shields.io/badge/Version-0.18.38-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.2026122100](https://img.shields.io/badge/AppVersion-0.18.2026122100-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -1958,6 +1958,7 @@ To rotate the RSA key, append the new key after the old one and upgrade: it is p
 | config.langsmithLicenseKey | string | `""` |  |
 | config.llmAuthProxyIssuer | string | `""` | Optional issuer (iss claim) for tokens minted by the LLM auth proxy. Maps to LLM_AUTH_PROXY_ISSUER. Must match the jwtIssuer configured in the auth proxy chart. Left empty by default (not emitted); set it when using the LLM auth proxy. |
 | config.logLevel | string | `"info"` |  |
+| config.modelInvocationPermissionsEnabled | bool | `false` | Require model invocation permissions before issuing new model credentials across this installation. Requires a LangSmith backend image that supports this setting. Existing credentials are not revoked. |
 | config.oauth.enabled | bool | `false` |  |
 | config.oauth.oauthClientId | string | `""` |  |
 | config.oauth.oauthClientSecret | string | `""` | Client secret requires authType to be 'mixed' and hostname to be present |

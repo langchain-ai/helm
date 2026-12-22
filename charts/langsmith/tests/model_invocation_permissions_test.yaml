@@ -1,0 +1,29 @@
+suite: Model invocation permissions opt-in
+templates:
+  - templates/platform-backend/deployment.yaml
+set:
+  config.blobStorage.bucketName: "langsmith-test"
+  insights.enabled: false
+  polly.enabled: false
+  config.langsmithLicenseKey: "lic"
+  config.apiKeySalt: "salt"
+  config.oauth.enabled: true
+  config.authType: "mixed"
+tests:
+  - it: leaves model invocation permissions unchanged by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: FF_MODEL_INVOCATION_PERMISSIONS_ENABLED
+          any: true
+
+  - it: enables model invocation permissions on platform-backend
+    set:
+      config.modelInvocationPermissionsEnabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: FF_MODEL_INVOCATION_PERMISSIONS_ENABLED
+            value: "true"
