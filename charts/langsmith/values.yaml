@@ -1282,6 +1282,8 @@ config:
   # LLM_AUTH_PROXY_ISSUER. Must match the jwtIssuer configured in the auth proxy chart.
   # Left empty by default (not emitted); set it when using the LLM auth proxy.
   llmAuthProxyIssuer: ""
+  # -- Require model invocation permissions before issuing new model credentials across this installation. Requires a LangSmith backend image that supports this setting. Existing credentials are not revoked.
+  modelInvocationPermissionsEnabled: false
   # -- TTL configuration
   # Optional. Used to set TTLS for longlived and shortlived objects.
   ttl:

@@ -13,6 +13,10 @@
 # Tool Gateway (managed tools) is served in-process by the platform backend.
 - name: MANAGED_TOOLS_EMBEDDED
   value: "true"
+{{- if .Values.config.modelInvocationPermissionsEnabled }}
+- name: FF_MODEL_INVOCATION_PERMISSIONS_ENABLED
+  value: "true"
+{{- end }}
 {{- with .Values.config.basePath }}
 - name: DOCS_PREFIX
   value: /{{ . }}/api
