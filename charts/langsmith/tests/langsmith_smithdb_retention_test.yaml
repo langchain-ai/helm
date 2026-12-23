@@ -100,7 +100,7 @@ tests:
         notExists:
           path: spec.template.spec.containers[0].env[?(@.name == "SMITHDB_COMPACTION_WORKER__EXECUTOR__LONG_TERM_RETENTION")]
 
-  - it: should give the migration Job the same retention as the backend
+  - it: should give the migration Job the same retention as query and compaction
     values:
       - ./values/smithdb-enabled.yaml
     set:
@@ -113,8 +113,8 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: TRACE_TIER_TTL_DURATION_SEC_MAP
-            value: '{ "longlived": 2592000, "shortlived": 1209600 }'
+            name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+            value: "2592000s"
 
   - it: should let the operator's retention replace the chart's on the migration Job
     values:
@@ -124,20 +124,20 @@ tests:
       smithdb.langsmith.query.enabled: false
       smithdb.migration.taskdb.postgres.auth.password: taskdb-password
       smithdb.migration.job.extraEnv:
-        - name: TRACE_TIER_TTL_DURATION_SEC_MAP
-          value: '{ "longlived": 7776000, "shortlived": 1209600 }'
+        - name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+          value: "7776000s"
     template: smithdb/migration-job.yaml
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: TRACE_TIER_TTL_DURATION_SEC_MAP
-            value: '{ "longlived": 7776000, "shortlived": 1209600 }'
+            name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+            value: "7776000s"
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: TRACE_TIER_TTL_DURATION_SEC_MAP
-            value: '{ "longlived": 34560000, "shortlived": 1209600 }'
+            name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+            value: "34560000s"
 
   - it: should omit the retention from the migration Job when chart TTL configuration is disabled
     values:
@@ -150,7 +150,7 @@ tests:
     template: smithdb/migration-job.yaml
     asserts:
       - notExists:
-          path: spec.template.spec.containers[0].env[?(@.name == "TRACE_TIER_TTL_DURATION_SEC_MAP")]
+          path: spec.template.spec.containers[0].env[?(@.name == "SMITHDB_MIGRATION__LONG_TERM_RETENTION")]
 
   - it: should render the allowed days and keep the long-lived retention
     values:

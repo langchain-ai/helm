@@ -42,7 +42,7 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
 {{- $componentEnv := ternary (include "langsmith.smithdb.migration.byocComponentEnv" .) (include "langsmith.smithdb.componentEnv" (dict "root" . "service" "MIGRATION" "displayName" "smithdb-migration")) $byocDestination -}}
 {{- $chartEnv := $componentEnv | fromYamlArray -}}
 {{- if .Values.config.ttl.enabled -}}
-{{- $chartEnv = append $chartEnv (dict "name" "TRACE_TIER_TTL_DURATION_SEC_MAP" "value" (include "langsmith.traceTierTtls" .)) -}}
+{{- $chartEnv = append $chartEnv (dict "name" "SMITHDB_MIGRATION__LONG_TERM_RETENTION" "value" (printf "%ss" (toString .Values.config.ttl.ttl_period_seconds.longlived))) -}}
 {{- end -}}
 {{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" (concat .Values.commonEnv .Values.smithdb.commonEnv) "chart" $chartEnv "extraEnv" .Values.smithdb.migration.job.extraEnv) | fromYamlArray -}}
 {{- $blobStorage := include "langsmith.blobStorage.config" . | fromYaml -}}
