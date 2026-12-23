@@ -101,6 +101,10 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
           env:
             - name: SMITHDB_MIGRATION__HTTP_PORT
               value: {{ .Values.smithdb.migration.containerPort | quote }}
+            {{- if .Values.config.ttl.enabled }}
+            - name: TRACE_TIER_TTL_DURATION_SEC_MAP
+              value: {{ include "langsmith.traceTierTtls" . | quote }}
+            {{- end }}
             {{- with (index (default (dict) .Values.smithdb.migration.job.resources.limits) "cpu") }}
             - name: SMITHDB_MIGRATION__WORKER_POOL__NUM_WORKERS
               value: {{ include "langsmith.smithdb.migrationNumWorkers" . | quote }}

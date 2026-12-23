@@ -271,6 +271,13 @@ Allowed long-lived days as JSON. Fails at render time on values the backend refu
 {{- end -}}
 
 {{/*
+Long-lived and short-lived retention in seconds, as JSON.
+*/}}
+{{- define "langsmith.traceTierTtls" -}}
+{ "longlived": {{ .Values.config.ttl.ttl_period_seconds.longlived }}, "shortlived": {{ .Values.config.ttl.ttl_period_seconds.shortlived }} }
+{{- end -}}
+
+{{/*
 Template containing common environment variables that are used by several services.
 */}}
 {{- define "langsmith.commonEnv" -}}
@@ -493,7 +500,7 @@ Template containing common environment variables that are used by several servic
 {{- fail (printf "config.ttl.ttl_period_seconds.longlived: %v is above the 36500-day maximum (3153600000 seconds)" .Values.config.ttl.ttl_period_seconds.longlived) }}
 {{- end }}
 - name: TRACE_TIER_TTL_DURATION_SEC_MAP
-  value: "{ \"longlived\": {{ .Values.config.ttl.ttl_period_seconds.longlived }}, \"shortlived\": {{ .Values.config.ttl.ttl_period_seconds.shortlived }} }"
+  value: {{ include "langsmith.traceTierTtls" . | quote }}
 {{- if .Values.config.ttl.longlivedAllowedDays }}
 - name: LONGLIVED_TTL_ALLOWED_DAYS
   value: {{ include "langsmith.longlivedAllowedDays" . | quote }}

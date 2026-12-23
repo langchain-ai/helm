@@ -12,6 +12,7 @@ templates:
   - smithdb/query-services-deployments.yaml
   - smithdb/compaction-deployment.yaml
   - smithdb/compaction-worker-deployment.yaml
+  - smithdb/migration-job.yaml
 tests:
   - it: should render the existing 400-day chart default with a duration suffix
     values:
@@ -98,6 +99,35 @@ tests:
       - template: smithdb/compaction-worker-deployment.yaml
         notExists:
           path: spec.template.spec.containers[0].env[?(@.name == "SMITHDB_COMPACTION_WORKER__EXECUTOR__LONG_TERM_RETENTION")]
+
+  - it: should give the migration Job the same retention as the backend
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.ttl_period_seconds.longlived: "2592000"
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+    template: smithdb/migration-job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRACE_TIER_TTL_DURATION_SEC_MAP
+            value: '{ "longlived": 2592000, "shortlived": 1209600 }'
+
+  - it: should omit the retention from the migration Job when chart TTL configuration is disabled
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.enabled: false
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+    template: smithdb/migration-job.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "TRACE_TIER_TTL_DURATION_SEC_MAP")]
 
   - it: should render the allowed days and keep the long-lived retention
     values:
