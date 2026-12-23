@@ -1262,6 +1262,8 @@ config:
 
   oauth:
     enabled: false
+    # -- Existing Kubernetes Secret in the LangSmith namespace with oauth_client_id, oauth_client_secret, and oauth_issuer_url. Leave empty to use the core LangSmith Secret. Do not set inline OAuth credentials when using this option.
+    existingSecretName: ""
     oauthClientId: ""
     # -- Client secret requires authType to be 'mixed' and hostname to be present
     oauthClientSecret: ""

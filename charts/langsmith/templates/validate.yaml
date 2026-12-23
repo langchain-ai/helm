@@ -298,6 +298,15 @@ lookup is empty under helm template and GitOps renders, so those skip this check
 {{- fail "Basic auth and OAuth are both enabled. Please enable only one." -}}
 {{- end -}}
 
+{{- if and .Values.config.oauth.enabled .Values.config.oauth.existingSecretName -}}
+{{- if eq .Values.config.oauth.existingSecretName (include "langsmith.secretsName" .) -}}
+{{- fail "config.oauth.existingSecretName must differ from the core LangSmith Secret name. Leave it unset to use one Secret for both." -}}
+{{- end -}}
+{{- if or .Values.config.oauth.oauthClientId .Values.config.oauth.oauthClientSecret .Values.config.oauth.oauthIssuerUrl -}}
+{{- fail "When config.oauth.existingSecretName is set, omit config.oauth.oauthClientId, config.oauth.oauthClientSecret, and config.oauth.oauthIssuerUrl. Set oauth_client_id, oauth_client_secret, and oauth_issuer_url in the referenced Secret instead." -}}
+{{- end -}}
+{{- end -}}
+
 {{- /* Validate langsmithLicenseKey and apikeysalt are set */ -}}
 {{- if not .Values.config.existingSecretName -}}
 {{- if not .Values.config.apiKeySalt -}}

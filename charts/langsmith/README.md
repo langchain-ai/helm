@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.39](https://img.shields.io/badge/Version-0.19.0--rc.39-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.40](https://img.shields.io/badge/Version-0.19.0--rc.40-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -2030,6 +2030,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | config.llmAuthProxyIssuer | string | `""` | Optional issuer (iss claim) for tokens minted by the LLM auth proxy. Maps to LLM_AUTH_PROXY_ISSUER. Must match the jwtIssuer configured in the auth proxy chart. Left empty by default (not emitted); set it when using the LLM auth proxy. |
 | config.logLevel | string | `"info"` |  |
 | config.oauth.enabled | bool | `false` |  |
+| config.oauth.existingSecretName | string | `""` | Existing Kubernetes Secret in the LangSmith namespace with oauth_client_id, oauth_client_secret, and oauth_issuer_url. Leave empty to use the core LangSmith Secret. Do not set inline OAuth credentials when using this option. |
 | config.oauth.oauthClientId | string | `""` |  |
 | config.oauth.oauthClientSecret | string | `""` | Client secret requires authType to be 'mixed' and hostname to be present |
 | config.oauth.oauthIssuerUrl | string | `""` |  |
