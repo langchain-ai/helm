@@ -59,7 +59,7 @@ tests:
       - failedTemplate:
           errorMessage: "Duplicate keys detected: [SANDBOX_HOST_FIPS_NON_TLS_EGRESS]"
 
-  - it: should reject a service-auth secret shorter than 14 bytes
+  - it: should render a short service-auth secret with fips.enabled off
     set: &chartManaged
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
@@ -75,54 +75,106 @@ tests:
       insights.encryptionKey: test-insights-encryption-key
       polly.encryptionKey: test-polly-encryption-key
       sandboxes.serviceAuth.secret: 13-bytes-long
+      sandboxes.serviceAuth.previousSecret: short
+    template: validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should render a short API key salt with fips.enabled off
+    set:
+      <<: *chartManaged
+      sandboxes.serviceAuth.secret: ""
+      sandboxes.serviceAuth.previousSecret: ""
+      config.apiKeySalt: short-salt
+    template: validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should reject a service-auth secret shorter than 14 bytes with fips.enabled
+    set:
+      <<: *chartManaged
+      sandboxes.sandboxHost.fips.enabled: true
+      sandboxes.serviceAuth.previousSecret: ""
     template: validate.yaml
     asserts:
       - failedTemplate:
-          errorMessage: "sandboxes.serviceAuth.secret must be at least 14 bytes long: sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits. Generate one with: openssl rand -base64 32"
+          errorMessage: "sandboxes.serviceAuth.secret must be at least 14 bytes long: with sandboxes.sandboxHost.fips.enabled, sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits. Generate one with: openssl rand -base64 32"
 
-  - it: should accept a 14-byte service-auth secret
+  - it: should accept 14-byte service-auth secrets with fips.enabled
     set:
       <<: *chartManaged
+      sandboxes.sandboxHost.fips.enabled: true
       sandboxes.serviceAuth.secret: 14-bytes-long!
       sandboxes.serviceAuth.previousSecret: 14-bytes-prev!
     template: validate.yaml
     asserts:
       - notFailedTemplate: {}
 
-  - it: should reject a previous service-auth secret shorter than 14 bytes
+  - it: should reject a previous service-auth secret shorter than 14 bytes with fips.enabled
     set:
       <<: *chartManaged
+      sandboxes.sandboxHost.fips.enabled: true
       sandboxes.serviceAuth.secret: test-sandbox-service-auth
-      sandboxes.serviceAuth.previousSecret: short
     template: validate.yaml
     asserts:
       - failedTemplate:
-          errorMessage: "sandboxes.serviceAuth.previousSecret must be at least 14 bytes long: sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits."
+          errorMessage: "sandboxes.serviceAuth.previousSecret must be at least 14 bytes long: with sandboxes.sandboxHost.fips.enabled, sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits."
 
-  - it: should reject a short API key salt while it is the service-auth secret
+  - it: should reject a short API key salt while it is the service-auth secret with fips.enabled
     set:
       <<: *chartManaged
+      sandboxes.sandboxHost.fips.enabled: true
       sandboxes.serviceAuth.secret: ""
+      sandboxes.serviceAuth.previousSecret: ""
       config.apiKeySalt: short-salt
     template: validate.yaml
     asserts:
       - failedTemplate:
-          errorMessage: "config.apiKeySalt is shorter than 14 bytes and is the sandbox service-auth secret while sandboxes.serviceAuth.secret is empty: sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits. Set sandboxes.serviceAuth.secret to a dedicated random value of at least 14 bytes, for example from openssl rand -base64 32. Do not change config.apiKeySalt, which also salts existing API keys."
+          errorMessage: "config.apiKeySalt is shorter than 14 bytes and is the sandbox service-auth secret while sandboxes.serviceAuth.secret is empty: with sandboxes.sandboxHost.fips.enabled, sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits. Set sandboxes.serviceAuth.secret to a dedicated random value of at least 14 bytes, for example from openssl rand -base64 32. Do not change config.apiKeySalt, which also salts existing API keys."
 
   - it: should not check a short API key salt once a dedicated secret is set
     set:
       <<: *chartManaged
+      sandboxes.sandboxHost.fips.enabled: true
       config.apiKeySalt: short-salt
       sandboxes.serviceAuth.secret: test-sandbox-service-auth
+      sandboxes.serviceAuth.previousSecret: ""
     template: validate.yaml
     asserts:
       - notFailedTemplate: {}
 
-  - it: should not check secrets without sandboxes
+  - it: should not check secrets kept in an existing Secret
+    values:
+      - ./values/sandboxes-enabled.yaml
     set:
-      <<: *chartManaged
-      sandboxes.enabled: false
+      sandboxes.sandboxHost.fips.enabled: true
       config.apiKeySalt: short-salt
     template: validate.yaml
     asserts:
       - notFailedTemplate: {}
+
+  - it: should reject a non-boolean fips.enabled
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.sandboxHost.fips.enabled: "false"
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: sandboxes.sandboxHost.fips.enabled must be true or false.
+
+  - it: should not set any environment variable or change the image for fips.enabled
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.sandboxHost.fips.enabled: true
+    template: sandboxes/sandbox-host-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example.com/langsmith/sandbox-host:test-sandbox-host
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_FIPS_ENABLED
+            value: "true"

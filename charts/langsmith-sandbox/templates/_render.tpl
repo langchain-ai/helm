@@ -161,6 +161,10 @@ langsmithSandbox.validateFips: fails on a malformed sandboxHost.fips block.
   prefix       the sandboxHost block's values path, for messages
 */ -}}
 {{- define "langsmithSandbox.validateFips" -}}
+{{- $fips := .sandboxHost.fips | default dict -}}
+{{- if and (hasKey $fips "enabled") (not (kindIs "bool" $fips.enabled)) -}}
+{{- fail (printf "%s.fips.enabled must be true or false." .prefix) -}}
+{{- end -}}
 {{- $nonTLSEgress := include "langsmithSandbox.fipsNonTLSEgress" .sandboxHost -}}
 {{- if not (has $nonTLSEgress (list "deny" "allow")) -}}
 {{- fail (printf "%s.fips.nonTLSEgress %q is not supported. Valid values are \"deny\" and \"allow\"." .prefix $nonTLSEgress) -}}

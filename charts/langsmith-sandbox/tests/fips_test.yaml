@@ -49,3 +49,29 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "Duplicate keys detected: [SANDBOX_HOST_FIPS_NON_TLS_EGRESS]"
+
+  - it: should accept fips.enabled without changing the image or env
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.fips.enabled: true
+    template: sandbox-host-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: example.com/langsmith/sandbox-host:test-sandbox-host
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_FIPS_NON_TLS_EGRESS
+            value: deny
+
+  - it: should reject a non-boolean fips.enabled
+    values:
+      - ./values/enabled.yaml
+    set:
+      sandboxHost.fips.enabled: "true"
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: sandboxHost.fips.enabled must be true or false.
