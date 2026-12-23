@@ -69,11 +69,11 @@ Red teaming is off by default. With `redTeaming.enabled=true`, workspaces can at
 
 | Provider | What the chart needs |
 |----------|----------------------|
-| `openai`, `azure` | Nothing. `redTeaming.model.name` picks the model (for Azure OpenAI, the deployment's name); it defaults to `gpt-6.1-terra`. |
+| `openai`, `azure` | `redTeaming.model.name`, the model to call (for Azure OpenAI, the deployment's name). |
 | `openai_gateway` | `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey` for your OpenAI-compatible gateway, and `redTeaming.model.name` for the model it serves. |
 | `bedrock` | `redTeaming.model.bedrockModel`, a model id or inference profile served on Bedrock's OpenAI-compatible API, such as `openai.gpt-oss-120b`. |
 
-When the organization selects none of these, as on an install without Engine, red teaming uses the gateway in `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey` if both are set. With neither a selection nor a gateway, red teaming has no model: runs send their attacks as written and leave every finding for review.
+When the organization selects none of these, as on an install without Engine, red teaming uses the gateway in `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey`, with the model in `redTeaming.model.name`. All three are needed: `redTeaming.model.name` has no default, and without it red teaming doesn't use the gateway or an `openai`, `azure` or `openai_gateway` provider. With no usable provider or gateway, red teaming has no model: runs send their attacks as written and leave every finding for review.
 
 Hosted models often decline to write attacks. We recommend an open model, such as Kimi, served through `openai_gateway` or Bedrock.
 
@@ -1118,8 +1118,8 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | redTeaming.maxRunningRuns | int | `2` | Most red team runs in progress at once across the install. 0 is no limit; each workspace still runs one run at a time. |
 | redTeaming.model.bedrockModel | string | `""` | Model id or inference profile red teaming uses on the organization's Amazon Bedrock provider, on Bedrock's OpenAI-compatible API, such as openai.gpt-oss-120b. Bedrock isn't used for red teaming without it. |
 | redTeaming.model.gatewayApiKey | string | `""` | Key for gatewayBaseUrl, sent as a bearer token. With config.existingSecretName, add the key red_team_model_api_key to that Secret instead. |
-| redTeaming.model.gatewayBaseUrl | string | `""` | OpenAI-compatible base URL of your own model gateway, ending in the path Chat Completions is under (such as https://gateway.example.com/v1/). Used when the organization selects the openai_gateway provider, or selects no model provider at all, as on an install without Engine; set it with gatewayApiKey. |
-| redTeaming.model.name | string | `""` | Model red teaming calls on the organization's selected openai, azure or openai_gateway model provider (Settings > Engine > Model providers), as that provider names it: for Azure OpenAI, the deployment's name. Empty is gpt-6.1-terra. On a gateway, name the open model it serves, such as a Kimi model, which declines fewer attack requests. |
+| redTeaming.model.gatewayBaseUrl | string | `""` | OpenAI-compatible base URL of your own model gateway, ending in the path Chat Completions is under (such as https://gateway.example.com/v1/). Used when the organization selects the openai_gateway provider, or selects no model provider at all, as on an install without Engine; set it with gatewayApiKey and name. |
+| redTeaming.model.name | string | `""` | Model red teaming calls on the organization's selected openai, azure or openai_gateway model provider (Settings > Engine > Model providers), as that provider names it: for Azure OpenAI, the deployment's name. Required for those providers and for gatewayBaseUrl: with it empty, red teaming doesn't use them. On a gateway, name the open model it serves, such as a Kimi model, which declines fewer attack requests. |
 | rustfs.accessKey | string | `"langsmith"` | RustFS access key. Ignored when existingSecretName is set. |
 | rustfs.accessKeySecretKey | string | `"access_key"` |  |
 | rustfs.bucketJob.affinity | object | `{}` |  |
