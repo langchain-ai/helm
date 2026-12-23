@@ -104,7 +104,7 @@ tests:
     values:
       - ./values/smithdb-enabled.yaml
     set:
-      config.ttl.ttl_period_seconds.longlived: "2592000"
+      config.ttl.ttl_period_seconds.longlived: 2592000
       smithdb.langsmith.migration.enabled: true
       smithdb.langsmith.query.enabled: false
       smithdb.migration.taskdb.postgres.auth.password: taskdb-password
