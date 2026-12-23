@@ -1,0 +1,115 @@
+suite: red teaming
+templates:
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+  - frontend/config-map.yaml
+  - operator/config-map.yaml
+  - platform-backend/deployment.yaml
+  - ingest-queue/deployment.yaml
+tests:
+  - it: should leave red teaming off by default
+    templates:
+      - platform-backend/deployment.yaml
+      - ingest-queue/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAMING_ENABLED
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_MODEL_API_KEY
+          any: true
+
+  - it: should turn red teaming on in the API and the worker
+    templates:
+      - platform-backend/deployment.yaml
+      - ingest-queue/deployment.yaml
+    set:
+      redTeaming.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAMING_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SSRF_ALLOW_PRIVATE_IPS_RED_TEAM
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_MAX_RUNNING_RUNS
+            value: "2"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_MODEL_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-langsmith-secrets
+                key: red_team_model_api_key
+                optional: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_MODEL
+          any: true
+
+  - it: should pass the model settings to smith-go
+    templates:
+      - platform-backend/deployment.yaml
+      - ingest-queue/deployment.yaml
+    set:
+      redTeaming.enabled: true
+      redTeaming.allowPrivateAddresses: false
+      redTeaming.maxRunningRuns: 0
+      redTeaming.model.name: accounts/example/models/kimi
+      redTeaming.model.gatewayBaseUrl: https://gateway.example.com/v1/
+      redTeaming.model.gatewayApiKey: test-key
+      redTeaming.model.bedrockModel: openai.gpt-oss-120b
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SSRF_ALLOW_PRIVATE_IPS_RED_TEAM
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_MAX_RUNNING_RUNS
+            value: "0"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_MODEL
+            value: accounts/example/models/kimi
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_MODEL_BASE_URL
+            value: https://gateway.example.com/v1/
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RED_TEAM_BEDROCK_MODEL
+            value: openai.gpt-oss-120b
+
+  - it: should keep the gateway key in the chart's Secret
+    templates:
+      - secrets.yaml
+    set:
+      redTeaming.enabled: true
+      redTeaming.model.gatewayBaseUrl: https://gateway.example.com/v1/
+      redTeaming.model.gatewayApiKey: test-key
+    asserts:
+      - equal:
+          path: data.red_team_model_api_key
+          value: dGVzdC1rZXk=

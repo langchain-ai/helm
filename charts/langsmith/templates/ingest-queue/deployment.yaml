@@ -4,6 +4,7 @@
 - name: "QUEUE_PORT"
   value: {{ .Values.ingestQueue.containerPort | quote }}
 {{ include "langsmith.engine.smithGoEnv" . }}
+{{ include "langsmith.redTeaming.smithGoEnv" . }}
 {{- if .Values.sandboxes.enabled }}
 - name: SANDBOX_QUEUE_PRIORITY
   value: "1"

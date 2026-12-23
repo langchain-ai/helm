@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.39](https://img.shields.io/badge/Version-0.19.0--rc.39-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.40](https://img.shields.io/badge/Version-0.19.0--rc.40-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -60,6 +60,22 @@ Things worth planning for before you enable it:
 **Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox hosts run on `linux/amd64` or `linux/arm64` nodes; to run both, see [Sandbox host pools](#sandbox-host-pools). A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
+
+## Red teaming
+
+Red teaming is off by default. With `redTeaming.enabled=true`, workspaces can attack this install's LangSmith Deployments (`config.deployment.enabled`) with adversarial conversations and see the issues found. Runs go from the ingest-queue worker to the deployment's address, so `redTeaming.allowPrivateAddresses` (on by default) lets them reach deployments on your own network; loopback and cloud metadata addresses stay blocked.
+
+**Models.** Red teaming writes attacks and judges replies with the model provider an organization admin selects under **Settings > Engine > Model providers**: `openai`, `azure`, `bedrock` or `openai_gateway`.
+
+| Provider | What the chart needs |
+|----------|----------------------|
+| `openai`, `azure` | `redTeaming.model.name`, the model to call (for Azure OpenAI, the deployment's name). |
+| `openai_gateway` | `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey` for your OpenAI-compatible gateway, and `redTeaming.model.name` for the model it serves. |
+| `bedrock` | `redTeaming.model.bedrockModel`, a model id or inference profile served on Bedrock's OpenAI-compatible API, such as `openai.gpt-oss-120b`. |
+
+When the organization selects none of these, as on an install without Engine, red teaming uses the gateway in `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey`, with the model in `redTeaming.model.name`. All three are needed: `redTeaming.model.name` has no default, and without it red teaming doesn't use the gateway or an `openai`, `azure` or `openai_gateway` provider. With no usable provider or gateway, red teaming has no model, and starting a run is refused with what to set up.
+
+Hosted models often decline to write attacks. We recommend an open model, such as Kimi, served through `openai_gateway` or Bedrock.
 
 ## Observability dashboards
 
@@ -1097,6 +1113,13 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | polly.redis.statefulSet.volumeMounts | list | `[]` |  |
 | polly.redis.statefulSet.volumes | list | `[]` |  |
 | preInstallManifests | list | `[]` | annotations, ExternalSecret-only validation, idempotency rules, and caveats. Example: preInstallManifests:   - apiVersion: external-secrets.io/v1beta1     kind: ExternalSecret     metadata:       name: langsmith-app     spec:       refreshInterval: 1h       secretStoreRef:         name: vault-backend         kind: ClusterSecretStore       target:         name: langsmith-app-secret         creationPolicy: Orphan       data:         - secretKey: langsmith_license_key           remoteRef:             key: secret/langsmith/app             property: langsmith_license_key |
+| redTeaming.allowPrivateAddresses | bool | `true` | Let red teaming send its requests to private addresses. Deployments on this install usually resolve to addresses on your own network, so leave it on unless they don't. Loopback and cloud metadata addresses stay blocked either way. |
+| redTeaming.enabled | bool | `false` | Enable red teaming: workspaces can attack their LangSmith Deployments with adversarial conversations and get the issues found. See the Red teaming section of this README. |
+| redTeaming.maxRunningRuns | int | `2` | Most red team runs in progress at once across the install. 0 is no limit; each workspace still runs one run at a time. |
+| redTeaming.model.bedrockModel | string | `""` | Model id or inference profile red teaming uses on the organization's Amazon Bedrock provider, on Bedrock's OpenAI-compatible API, such as openai.gpt-oss-120b. Bedrock isn't used for red teaming without it. |
+| redTeaming.model.gatewayApiKey | string | `""` | Key for gatewayBaseUrl, sent as a bearer token. With config.existingSecretName, add the key red_team_model_api_key to that Secret instead. |
+| redTeaming.model.gatewayBaseUrl | string | `""` | OpenAI-compatible base URL of your own model gateway, ending in the path Chat Completions is under (such as https://gateway.example.com/v1/). Used when the organization selects the openai_gateway provider, or selects no model provider at all, as on an install without Engine; set it with gatewayApiKey and name. |
+| redTeaming.model.name | string | `""` | Model red teaming calls on the organization's selected openai, azure or openai_gateway model provider (Settings > Engine > Model providers), as that provider names it: for Azure OpenAI, the deployment's name. Required for those providers and for gatewayBaseUrl: with it empty, red teaming doesn't use them. On a gateway, name the open model it serves, such as a Kimi model, which declines fewer attack requests. |
 | rustfs.accessKey | string | `"langsmith"` | RustFS access key. Ignored when existingSecretName is set. |
 | rustfs.accessKeySecretKey | string | `"access_key"` |  |
 | rustfs.bucketJob.affinity | object | `{}` |  |

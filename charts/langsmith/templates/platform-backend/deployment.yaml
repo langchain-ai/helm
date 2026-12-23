@@ -26,6 +26,7 @@
       key: langsmith_signing_jwks
       optional: true
 {{ include "langsmith.engine.smithGoEnv" . }}
+{{ include "langsmith.redTeaming.smithGoEnv" . }}
 {{- if .Values.sandboxes.enabled }}
 - name: CUSTOM_APPS_SERVICE_SANDBOXES_ENABLED
   value: "true"
