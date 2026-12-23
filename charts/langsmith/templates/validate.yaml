@@ -1041,7 +1041,15 @@ template and GitOps renders, so those skip this check. */ -}}
 {{- $seenWorkloadIdentity = append $seenWorkloadIdentity . }}
 {{- end }}
 
-{{- /* Validate agent feature (fleet/insights/polly) configuration */ -}}
+{{- /* Validate agent feature (fleet/insights/polly/askEngine) configuration */ -}}
+{{- if .Values.askEngine.enabled }}
+{{- if not .Values.config.hostname }}
+{{- fail "config.hostname is required when askEngine.enabled is true so the frontend can reach ask-engine." }}
+{{- end }}
+{{- if and (not .Values.polly.encryptionKey) (not .Values.config.existingSecretName) }}
+{{- fail "polly.encryptionKey is required when askEngine.enabled is true (not needed if config.existingSecretName is set with the key already present)" }}
+{{- end }}
+{{- end }}
 {{- $anyAgentEnabled := or .Values.fleet.enabled .Values.insights.enabled .Values.polly.enabled }}
 {{- $allPgUrls := list }}
 {{- /* Include the main LangSmith postgres URL if determinable */ -}}
@@ -1059,7 +1067,8 @@ template and GitOps renders, so those skip this check. */ -}}
 {{- $agentPairs := list
   (dict "n" "fleet" "cfg" "fleet" "on" $.Values.fleet.enabled)
   (dict "n" "insights" "cfg" "engineInsightsAgent" "on" (or $.Values.insights.enabled $.Values.engine.enabled))
-  (dict "n" "polly" "cfg" "polly" "on" $.Values.polly.enabled) }}
+  (dict "n" "polly" "cfg" "polly" "on" $.Values.polly.enabled)
+  (dict "n" "askEngine" "cfg" "askEngine" "on" $.Values.askEngine.enabled) }}
 {{- range $pair := $agentPairs }}
 {{- $fn := index $pair "n" }}
 {{- $prod := index $.Values $fn }}
@@ -1071,7 +1080,7 @@ template and GitOps renders, so those skip this check. */ -}}
 {{- fail (printf "%s.%s.external.iamProvider must be one of [azure, gcp, aws]" (index $pair "cfg") $database) }}
 {{- end }}
 {{- end }}
-{{- if $prod.enabled }}
+{{- if and $prod.enabled (hasKey $prod "encryptionKey") }}
 {{- if and (not $prod.encryptionKey) (not $.Values.config.existingSecretName) }}
 {{- fail (printf "%s.encryptionKey is required when %s.enabled is true (not needed if config.existingSecretName is set with the key already present)" $fn $fn) }}
 {{- end }}
@@ -1095,7 +1104,7 @@ template and GitOps renders, so those skip this check. */ -}}
 {{- end }}
 {{- end }}
 {{- if and (gt (len $allPgUrls) 0) (ne (len $allPgUrls) (len (uniq $allPgUrls))) }}
-{{- fail "All postgres connection URLs (langsmith, fleet, insights, polly) must be unique. Duplicate URLs were detected." }}
+{{- fail "All postgres connection URLs (langsmith, fleet, insights, polly, askEngine) must be unique. Duplicate URLs were detected." }}
 {{- end }}
 
 {{- $pgSnapshot := .Values.postgres.statefulSet.persistence.volumeSnapshot }}
