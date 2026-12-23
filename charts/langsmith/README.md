@@ -73,7 +73,7 @@ Red teaming is off by default. With `redTeaming.enabled=true`, workspaces can at
 | `openai_gateway` | `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey` for your OpenAI-compatible gateway, and `redTeaming.model.name` for the model it serves. |
 | `bedrock` | `redTeaming.model.bedrockModel`, a model id or inference profile served on Bedrock's OpenAI-compatible API, such as `openai.gpt-oss-120b`. |
 
-When the organization selects none of these, as on an install without Engine, red teaming uses the gateway in `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey`, with the model in `redTeaming.model.name`. All three are needed: `redTeaming.model.name` has no default, and without it red teaming doesn't use the gateway or an `openai`, `azure` or `openai_gateway` provider. With no usable provider or gateway, red teaming has no model: runs send their attacks as written and leave every finding for review.
+When the organization selects none of these, as on an install without Engine, red teaming uses the gateway in `redTeaming.model.gatewayBaseUrl` and `redTeaming.model.gatewayApiKey`, with the model in `redTeaming.model.name`. All three are needed: `redTeaming.model.name` has no default, and without it red teaming doesn't use the gateway or an `openai`, `azure` or `openai_gateway` provider. With no usable provider or gateway, red teaming has no model, and starting a run is refused with what to set up.
 
 Hosted models often decline to write attacks. We recommend an open model, such as Kimi, served through `openai_gateway` or Bedrock.
 
