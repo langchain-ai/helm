@@ -40,7 +40,11 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
 {{- define "langsmith.smithdb.migration.podTemplate" }}
 {{- $byocDestination := .Values.smithdb.migration.byocDestination.enabled -}}
 {{- $componentEnv := ternary (include "langsmith.smithdb.migration.byocComponentEnv" .) (include "langsmith.smithdb.componentEnv" (dict "root" . "service" "MIGRATION" "displayName" "smithdb-migration")) $byocDestination -}}
-{{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" (concat .Values.commonEnv .Values.smithdb.commonEnv) "chart" ($componentEnv | fromYamlArray) "extraEnv" .Values.smithdb.migration.job.extraEnv) | fromYamlArray -}}
+{{- $chartEnv := $componentEnv | fromYamlArray -}}
+{{- if .Values.config.ttl.enabled -}}
+{{- $chartEnv = append $chartEnv (dict "name" "TRACE_TIER_TTL_DURATION_SEC_MAP" "value" (include "langsmith.traceTierTtls" .)) -}}
+{{- end -}}
+{{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" (concat .Values.commonEnv .Values.smithdb.commonEnv) "chart" $chartEnv "extraEnv" .Values.smithdb.migration.job.extraEnv) | fromYamlArray -}}
 {{- $blobStorage := include "langsmith.blobStorage.config" . | fromYaml -}}
 {{- $smithdbObjectStore := .Values.smithdb.config.objectStore -}}
 {{- $smithdbObjectStoreType := lower (default "s3" $smithdbObjectStore.type) }}
@@ -101,10 +105,6 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
           env:
             - name: SMITHDB_MIGRATION__HTTP_PORT
               value: {{ .Values.smithdb.migration.containerPort | quote }}
-            {{- if .Values.config.ttl.enabled }}
-            - name: TRACE_TIER_TTL_DURATION_SEC_MAP
-              value: {{ include "langsmith.traceTierTtls" . | quote }}
-            {{- end }}
             {{- with (index (default (dict) .Values.smithdb.migration.job.resources.limits) "cpu") }}
             - name: SMITHDB_MIGRATION__WORKER_POOL__NUM_WORKERS
               value: {{ include "langsmith.smithdb.migrationNumWorkers" . | quote }}

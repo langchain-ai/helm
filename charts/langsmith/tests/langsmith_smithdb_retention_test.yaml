@@ -116,6 +116,29 @@ tests:
             name: TRACE_TIER_TTL_DURATION_SEC_MAP
             value: '{ "longlived": 2592000, "shortlived": 1209600 }'
 
+  - it: should let the operator's retention replace the chart's on the migration Job
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+      smithdb.migration.job.extraEnv:
+        - name: TRACE_TIER_TTL_DURATION_SEC_MAP
+          value: '{ "longlived": 7776000, "shortlived": 1209600 }'
+    template: smithdb/migration-job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRACE_TIER_TTL_DURATION_SEC_MAP
+            value: '{ "longlived": 7776000, "shortlived": 1209600 }'
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRACE_TIER_TTL_DURATION_SEC_MAP
+            value: '{ "longlived": 34560000, "shortlived": 1209600 }'
+
   - it: should omit the retention from the migration Job when chart TTL configuration is disabled
     values:
       - ./values/smithdb-enabled.yaml
