@@ -116,7 +116,8 @@ images:
   askEngineImage:
     repository: "docker.io/langchain/langsmith-ask-engine"
     pullPolicy: IfNotPresent
-    tag: "0.19.12rc1"
+    # -- Release tag. Empty resolves to the chart's appVersion.
+    tag: ""
   smithdbImage:
     repository: "docker.io/langchain/smithdb"
     pullPolicy: IfNotPresent

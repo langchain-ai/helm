@@ -961,7 +961,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | images.agentBuilderImage.tag | string | `"0.19.12rc1"` |  |
 | images.askEngineImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.askEngineImage.repository | string | `"docker.io/langchain/langsmith-ask-engine"` |  |
-| images.askEngineImage.tag | string | `"0.19.12rc1"` |  |
+| images.askEngineImage.tag | string | `""` | Release tag. Empty resolves to the chart's appVersion. |
 | images.backendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.backendImage.repository | string | `"docker.io/langchain/langsmith-backend"` |  |
 | images.backendImage.tag | string | `"0.19.12rc1"` |  |
