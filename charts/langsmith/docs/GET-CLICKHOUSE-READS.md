@@ -10,7 +10,7 @@ On BYOC, use it to find the callers that still read ClickHouse and migrate them.
 
 1. Move LangSmith to SmithDB: follow the [SmithDB install guide](https://docs.langchain.com/langsmith/self-host-smithdb-install) through step 6, which switches queries to SmithDB.
 2. Migrate every caller listed on **Deprecated API Usage**, in each workspace's settings, until it shows none.
-3. Set `CLICKHOUSE_QUERY_ENABLED=false` in `commonEnv`. Before that, LangSmith's own jobs and UI read ClickHouse on purpose, so this script always reports reads.
+3. Set `clickhouse.query.enabled: false`. Before that, LangSmith's own jobs and UI read ClickHouse on purpose, so this script always reports reads.
 4. Wait for 7 days with no reads, then set `clickhouse.enabled: false`.
 
 ### Prerequisites
