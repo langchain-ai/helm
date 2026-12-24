@@ -70,7 +70,7 @@ data:
   # panics at startup without it for any authType other than "none".
   AUTH_ENDPOINT: "http://{{ include "langsmith.fullname" . }}-{{ .Values.platformBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.platformBackend.service.port }}"
   CLICKHOUSE_INGESTION_ENABLED: {{ .Values.clickhouse.enabled | quote }}
-  CLICKHOUSE_QUERY_ENABLED: {{ .Values.clickhouse.enabled | quote }}
+  CLICKHOUSE_QUERY_ENABLED: {{ include "langsmith.clickhouse.queryEnabled" . | quote }}
   SMITHDB_INGESTION_ENABLED: {{ .Values.smithdb.langsmith.ingestion.enabled | quote }}
   SMITHDB_QUERY_ENABLED: {{ .Values.smithdb.langsmith.query.enabled | quote }}
   {{- $smithdbUnified := include "langsmith.smithdb.unifiedTopology" . }}

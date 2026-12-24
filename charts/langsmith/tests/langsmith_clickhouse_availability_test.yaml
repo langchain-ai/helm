@@ -112,3 +112,27 @@ tests:
       - equal:
           path: data.CLICKHOUSE_QUERY_ENABLED
           value: "true"
+
+  - it: should stop ClickHouse queries while ingestion continues
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      clickhouse.query.enabled: false
+    template: config-map.yaml
+    asserts:
+      - equal:
+          path: data.CLICKHOUSE_INGESTION_ENABLED
+          value: "true"
+      - equal:
+          path: data.CLICKHOUSE_QUERY_ENABLED
+          value: "false"
+
+  # helm upgrade --reuse-values keeps the previous release's values, which have no clickhouse.query.
+  - it: should keep ClickHouse queries enabled without clickhouse.query
+    set:
+      clickhouse.query: null
+    template: config-map.yaml
+    asserts:
+      - equal:
+          path: data.CLICKHOUSE_QUERY_ENABLED
+          value: "true"

@@ -20,6 +20,9 @@ AWS Marketplace Helm template verification).
 {{- if not (kindIs "bool" .Values.clickhouse.enabled) -}}
 {{- fail "clickhouse.enabled must be a boolean. Do not quote true or false." -}}
 {{- end -}}
+{{- if not (kindIs "bool" (dig "enabled" true (.Values.clickhouse.query | default dict))) -}}
+{{- fail "clickhouse.query.enabled must be a boolean. Do not quote true or false." -}}
+{{- end -}}
 {{- if not (kindIs "bool" .Values.smithdb.langsmith.ingestion.enabled) -}}
 {{- fail "smithdb.langsmith.ingestion.enabled must be a boolean. Do not quote true or false." -}}
 {{- end -}}
@@ -882,8 +885,8 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- if not (or .Values.clickhouse.enabled .Values.smithdb.langsmith.ingestion.enabled) -}}
 {{- fail "At least one ingestion backend must be enabled: clickhouse.enabled or smithdb.langsmith.ingestion.enabled." -}}
 {{- end -}}
-{{- if not (or .Values.clickhouse.enabled .Values.smithdb.langsmith.query.enabled) -}}
-{{- fail "At least one query backend must be enabled: clickhouse.enabled or smithdb.langsmith.query.enabled." -}}
+{{- if not (or (eq (include "langsmith.clickhouse.queryEnabled" .) "true") .Values.smithdb.langsmith.query.enabled) -}}
+{{- fail "At least one query backend must be enabled: clickhouse.enabled with clickhouse.query.enabled, or smithdb.langsmith.query.enabled." -}}
 {{- end -}}
 
 {{- /* Validate agent builder configuration */ -}}

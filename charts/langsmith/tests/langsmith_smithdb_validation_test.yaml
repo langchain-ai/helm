@@ -234,7 +234,28 @@ tests:
       smithdb.langsmith.query.enabled: false
     asserts:
       - failedTemplate:
-          errorMessage: "At least one query backend must be enabled: clickhouse.enabled or smithdb.langsmith.query.enabled."
+          errorMessage: "At least one query backend must be enabled: clickhouse.enabled with clickhouse.query.enabled, or smithdb.langsmith.query.enabled."
+
+  - it: should reject disabling ClickHouse queries without a SmithDB query backend
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-secret
+      clickhouse.query.enabled: false
+      smithdb.langsmith.query.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "At least one query backend must be enabled: clickhouse.enabled with clickhouse.query.enabled, or smithdb.langsmith.query.enabled."
+
+  - it: should reject a quoted clickhouse.query.enabled
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-secret
+      clickhouse.query.enabled: "false"
+    asserts:
+      - failedTemplate:
+          errorMessage: "clickhouse.query.enabled must be a boolean. Do not quote true or false."
 
   - it: should reject external ClickHouse when ClickHouse is disabled
     values:
