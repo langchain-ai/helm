@@ -2,7 +2,7 @@
 - name: VITE_SELF_HOSTED_CLIO_ENABLED
   value: {{ .Values.insights.enabled | quote }}
 - name: VITE_SELF_HOSTED_POLLY_ENABLED
-  value: {{ .Values.polly.enabled | quote }}
+  value: {{ or .Values.polly.enabled .Values.askEngine.enabled | quote }}
 {{- if .Values.smithdb.langsmith.query.enabled }}
 - name: VITE_SELF_HOSTED_SMITHDB_V2_ENDPOINTS_ENABLED
   value: {{ .Values.smithdb.langsmith.query.enabled | quote }}
@@ -96,6 +96,12 @@
 {{- $baseURL := include "langsmith.hostnameWithProtocol" . | trimSuffix "/" }}
 {{- $agentPath := include "langsmith.agentFeatures.agentPathPrefix" (dict "root" . "segment" "polly") }}
 - name: VITE_POLLY_DEPLOYMENT_URL
+  value: {{ printf "%s%s" $baseURL $agentPath | quote }}
+{{- end }}
+{{- if and .Values.askEngine.enabled .Values.config.hostname }}
+{{- $baseURL := include "langsmith.hostnameWithProtocol" . | trimSuffix "/" }}
+{{- $agentPath := include "langsmith.agentFeatures.agentPathPrefix" (dict "root" . "segment" "ask-engine") }}
+- name: VITE_SMITH_CHAT_PREVIEW_DEPLOYMENT_URL
   value: {{ printf "%s%s" $baseURL $agentPath | quote }}
 {{- end }}
 {{- end -}}

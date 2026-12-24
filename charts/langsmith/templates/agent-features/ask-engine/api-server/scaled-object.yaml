@@ -1,0 +1,47 @@
+{{- if .Values.askEngine.enabled }}
+{{- if and .Values.askEngine.apiServer.autoscaling.enabled .Values.askEngine.apiServer.autoscaling.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine") }}-{{ .Values.askEngine.apiServer.name }}
+  namespace: {{ .Values.namespace | default .Release.Namespace | quote }}
+  labels:
+    {{- include "langsmith.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine") }}-{{ .Values.askEngine.apiServer.name }}
+  minReplicaCount: {{ .Values.askEngine.apiServer.autoscaling.minReplicas | default 1 }}
+  maxReplicaCount: {{ .Values.askEngine.apiServer.autoscaling.maxReplicas | default 10 }}
+  pollingInterval: {{ .Values.askEngine.apiServer.autoscaling.keda.pollingInterval | default 30 }}
+  cooldownPeriod: {{ .Values.askEngine.apiServer.autoscaling.keda.cooldownPeriod | default 300 }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: {{ .Values.askEngine.apiServer.autoscaling.keda.scaleDownStabilizationWindowSeconds | default 300 }}
+  triggers:
+    {{- if .Values.askEngine.apiServer.autoscaling.targetCPUUtilizationPercentage }}
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "{{ .Values.askEngine.apiServer.autoscaling.targetCPUUtilizationPercentage }}"
+    {{- end }}
+    {{- if .Values.askEngine.apiServer.autoscaling.targetMemoryUtilizationPercentage }}
+    - type: memory
+      metricType: Utilization
+      metadata:
+        value: "{{ .Values.askEngine.apiServer.autoscaling.targetMemoryUtilizationPercentage }}"
+    {{- end }}
+    {{- if not .Values.askEngine.queue.enabled }}
+    - type: postgresql
+      metadata:
+        connectionFromEnv: "POSTGRES_URI"
+        query: "SELECT COUNT(*) FROM run WHERE status = 'pending'"
+        targetQueryValue: {{ .Values.askEngine.queue.numberOfJobsPerWorker | quote }}
+        activationTargetQueryValue: {{ .Values.askEngine.queue.numberOfJobsPerWorker | quote }}
+    {{- end }}
+    {{- with .Values.askEngine.apiServer.autoscaling.keda.additionalTriggers }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
