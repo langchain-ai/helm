@@ -630,7 +630,7 @@ Template containing common environment variables that are used by several servic
       key: insights_encryption_key_previous
       optional: true
 {{- end }}
-{{- if .Values.polly.enabled }}
+{{- if or .Values.polly.enabled .Values.askEngine.enabled }}
 - name: POLLY_ENCRYPTION_KEY
   valueFrom:
     secretKeyRef:
@@ -1673,6 +1673,22 @@ http://{{ include "langsmith.fullname" . }}-{{ .Values.presidioAnalyzer.name }}.
 {{- end -}}
 {{- end -}}
 
+{{- define "askEngineApiServer.serviceAccountName" -}}
+{{- if .Values.askEngine.apiServer.serviceAccount.create -}}
+    {{ default (printf "%s-%s" (include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine")) .Values.askEngine.apiServer.name) .Values.askEngine.apiServer.serviceAccount.name | trunc 63 | trimSuffix "-" }}
+{{- else -}}
+    {{ default "default" .Values.askEngine.apiServer.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{- define "askEngineQueue.serviceAccountName" -}}
+{{- if .Values.askEngine.queue.serviceAccount.create -}}
+    {{ default (printf "%s-%s" (include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine")) .Values.askEngine.queue.name) .Values.askEngine.queue.serviceAccount.name | trunc 63 | trimSuffix "-" }}
+{{- else -}}
+    {{ default "default" .Values.askEngine.queue.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
 {{/*
 Fullname prefix for a given agent feature product.
 Usage: include "langsmith.agentFeatures.fullname" (dict "root" . "product" "fleet")
@@ -1999,6 +2015,40 @@ Extra env vars for polly api-server and queue pods.
   (dict "name" "LANGSMITH_ENDPOINT" "value" $backend)
   (dict "name" "LANGSMITH_DISABLE_RUN_COMPRESSION" "value" "true")
   (dict "name" "LANGSMITH_TRACING" "value" (ternary "false" "true" $feature.enableTracing))
+-}}
+{{- if $feature.postgres.external.iamProvider -}}
+{{- $out = append $out (dict "name" "AGENT_POSTGRES_IAM_AUTH_PROVIDER" "value" $feature.postgres.external.iamProvider) -}}
+{{- end -}}
+{{- if $feature.redis.external.iamProvider -}}
+{{- $out = append $out (dict "name" "AGENT_REDIS_IAM_AUTH_PROVIDER" "value" $feature.redis.external.iamProvider) -}}
+{{- end -}}
+{{- if and (eq $componentName "apiServer") $feature.queue.enabled -}}
+{{- $out = append $out (dict "name" "N_JOBS_PER_WORKER" "value" "0") -}}
+{{- else -}}
+{{- $out = append $out (dict "name" "N_JOBS_PER_WORKER" "value" (toString $feature.queue.numberOfJobsPerWorker)) -}}
+{{- end -}}
+{{- toYaml $out }}
+{{- end -}}
+
+{{/*
+Extra env vars for ask-engine api-server and queue pods.
+*/}}
+{{- define "langsmith.askEngine.extraEnv" -}}
+{{- $root := index . "root" -}}
+{{- $componentName := index . "component" -}}
+{{- $feature := $root.Values.askEngine -}}
+{{- $component := index $feature $componentName -}}
+{{- $ns := $root.Values.namespace | default $root.Release.Namespace -}}
+{{- $cd := $root.Values.clusterDomain -}}
+{{- $backend := printf "http://%s-%s.%s.svc.%s:%v" (include "langsmith.fullname" $root) $root.Values.backend.name $ns $cd $root.Values.backend.service.port -}}
+{{- $out := list
+  (dict "name" "PORT" "value" (toString $component.containerPort))
+  (dict "name" "POSTGRES_URI" "valueFrom" (dict "secretKeyRef" (dict "name" (include "langsmith.agentFeatures.postgresSecretName" (dict "root" $root "product" "askEngine")) "key" "postgres_connection_url")))
+  (dict "name" "REDIS_URI" "valueFrom" (dict "secretKeyRef" (dict "name" (include "langsmith.agentFeatures.redisSecretName" (dict "root" $root "product" "askEngine")) "key" "redis_connection_url")))
+  (dict "name" "LANGSMITH_ENDPOINT" "value" $backend)
+  (dict "name" "LANGSMITH_DISABLE_RUN_COMPRESSION" "value" "true")
+  (dict "name" "LANGSMITH_TRACING" "value" "false")
+  (dict "name" "MDA_TELEMETRY_DISABLED" "value" "true")
 -}}
 {{- if $feature.postgres.external.iamProvider -}}
 {{- $out = append $out (dict "name" "AGENT_POSTGRES_IAM_AUTH_PROVIDER" "value" $feature.postgres.external.iamProvider) -}}
