@@ -20,6 +20,7 @@ langsmithSandbox.sandboxHostDeployment renders one host Deployment.
   (dict "name" "SANDBOX_HOST_JUICEFS_REDIS_IAM_AUTH_PROVIDER")
   (dict "name" "SANDBOX_EGRESS_UPSTREAM_PROXY_URL")
   (dict "name" "SANDBOX_EGRESS_UPSTREAM_PROXY_NO_PROXY")
+  (dict "name" "SANDBOX_HOST_FIPS_NON_TLS_EGRESS")
 -}}
 {{- if $root.Values.serviceAuth.previousSecretKey }}
 {{- $managedEnv = append $managedEnv (dict "name" "SANDBOX_X_SERVICE_AUTH_JWT_SECRET_PREVIOUS") }}
@@ -82,6 +83,7 @@ which yield to the chart labels the selector depends on. */}}
     "egressProxy" (dict "secretName" $secretName "key" $root.Values.authProxy.httpProxy.urlSecretKey "noProxy" $root.Values.authProxy.httpProxy.noProxy)
     "internalEndpoint" $root.Values.config.endpoint
     "deploymentName" $name
+    "fipsNonTLSEgress" (include "langsmithSandbox.fipsNonTLSEgress" $host)
     "extra" (concat $poolEnv $root.Values.commonEnv $host.deployment.extraEnv))
   "extraVolumeMounts" (concat $customCaMounts $root.Values.commonVolumeMounts $host.deployment.volumeMounts)
   "extraVolumes" (concat $customCaVolumes $root.Values.commonVolumes $host.deployment.volumes)

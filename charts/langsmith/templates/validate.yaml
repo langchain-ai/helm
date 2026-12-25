@@ -437,6 +437,21 @@ service-to-service calls and must not leave this cluster. */ -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- /* A FIPS sandbox-host refuses to start with a shorter HMAC key. Only values
+this chart writes into its own Secret can be checked here. */ -}}
+{{- if and ((.Values.sandboxes.sandboxHost.fips | default dict).enabled) (not (or .Values.config.existingSecretName .Values.config.disableSecretCreation)) -}}
+{{- $hmacRule := "with sandboxes.sandboxHost.fips.enabled, sandbox-host uses it as an HMAC key, and FIPS 140 requires HMAC keys of at least 112 bits." -}}
+{{- if $sandboxServiceAuth.secret -}}
+{{- if lt (len (toString $sandboxServiceAuth.secret)) 14 -}}
+{{- fail (printf "sandboxes.serviceAuth.secret must be at least 14 bytes long: %s Generate one with: openssl rand -base64 32" $hmacRule) -}}
+{{- end -}}
+{{- else if and .Values.config.apiKeySalt (lt (len (toString .Values.config.apiKeySalt)) 14) -}}
+{{- fail (printf "config.apiKeySalt is shorter than 14 bytes and is the sandbox service-auth secret while sandboxes.serviceAuth.secret is empty: %s Set sandboxes.serviceAuth.secret to a dedicated random value of at least 14 bytes, for example from openssl rand -base64 32. Do not change config.apiKeySalt, which also salts existing API keys." $hmacRule) -}}
+{{- end -}}
+{{- if and $sandboxServiceAuth.previousSecret (lt (len (toString $sandboxServiceAuth.previousSecret)) 14) -}}
+{{- fail (printf "sandboxes.serviceAuth.previousSecret must be at least 14 bytes long: %s" $hmacRule) -}}
+{{- end -}}
+{{- end -}}
 {{- $ownCluster := .Values.sandboxes.ownCluster | default dict -}}
 {{- if and (hasKey $ownCluster "enabled") (not (kindIs "bool" $ownCluster.enabled)) -}}
 {{- fail "sandboxes.ownCluster.enabled must be true or false." -}}
@@ -482,6 +497,7 @@ an external runtime. Fail rather than accept settings that would do nothing. */ 
 {{- end -}}
 {{- end -}}
 {{- include "langsmithSandbox.validatePools" (dict "sandboxHost" .Values.sandboxes.sandboxHost "juicefs" .Values.sandboxes.juicefs "prefix" "sandboxes.sandboxHost" "name" (printf "%s-%s" (include "langsmith.fullname" .) .Values.sandboxes.sandboxHost.name)) -}}
+{{- include "langsmithSandbox.validateFips" (dict "sandboxHost" .Values.sandboxes.sandboxHost "prefix" "sandboxes.sandboxHost") -}}
 {{- if and (include "langsmithSandbox.enabledPools" (dict "pools" .Values.sandboxes.sandboxHost.pools) | fromJsonArray) (not .Values.sandboxes.guestArchitecture) -}}
 {{- fail "sandboxes.guestArchitecture is required with sandboxes.sandboxHost.pools enabled. Set it to the CPU architecture of the default sandbox-host nodes, amd64 or arm64, so sandboxes that name no architecture keep running there." -}}
 {{- end -}}

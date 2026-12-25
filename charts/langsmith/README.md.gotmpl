@@ -37,6 +37,12 @@ Kubernetes does not restart pods when data inside an existing Secret changes, so
 
 Run exactly one `langsmith-sandbox` release per LangSmith install, and none while `sandboxes.external.enabled` is false. LangSmith accepts host reports from one runtime at a time and refuses any other: a refused runtime's hosts never join, and its elected `sandbox-host` pod turns not ready. To move from the embedded runtime, set `sandboxes.external.enabled=true` on this release, with its dedicated service-auth secret, first, then install `langsmith-sandbox` with the same secret. Set `sandboxes.clusterName` only at install time: renaming it hides existing sandboxes, private registries and hosts.
 
+### FIPS mode
+
+When sandbox-host runs in FIPS 140 mode, TLS from sandboxes leaves on sandbox-host's own TLS. `sandboxes.sandboxHost.fips.nonTLSEgress` decides what happens to egress that cannot: SSH and other non-TLS protocols, STARTTLS upgrades, server-first protocols, and connections that send no TLS ClientHello within 250ms. `deny`, the default, closes them before dialing; `allow` passes them through on the sandbox's own crypto, for example for SSH to git hosts. Outside FIPS mode the setting is ignored.
+
+sandbox-host uses the service-auth secret, and the previous one during a rotation, as HMAC keys, and in FIPS mode it refuses to start when either is shorter than 14 bytes (112 bits). Set `sandboxes.sandboxHost.fips.enabled: true` when you run a FIPS sandbox-host image; it enables FIPS-only validations and does not switch the image or set any environment variable. With it, the chart fails the render when a value it stores is shorter: `sandboxes.serviceAuth.secret`, `sandboxes.serviceAuth.previousSecret`, or `config.apiKeySalt` while it is the service-auth secret. Keys in `config.existingSecretName` cannot be checked at render time.
+
 ## Engine
 
 LangSmith Engine is off by default. `engine.enabled=true` requires all of the following, and the chart refuses to render if any is missing:

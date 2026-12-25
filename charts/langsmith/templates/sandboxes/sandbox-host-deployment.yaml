@@ -15,6 +15,7 @@ langsmith.sandboxes.sandboxHostDeployment renders one host Deployment.
   (dict "name" "SANDBOX_HOST_JUICEFS_REDIS_IAM_AUTH_PROVIDER")
   (dict "name" "LANGSMITH_APP_VERSION")
   (dict "name" "SANDBOX_HOST_POOL")
+  (dict "name" "SANDBOX_HOST_FIPS_NON_TLS_EGRESS")
 -}}
 {{- if include "langsmith.sandboxes.serviceAuthPreviousSecretKey" $root }}
 {{- $managedHostMountEnv = append $managedHostMountEnv (dict "name" "SANDBOX_X_SERVICE_AUTH_JWT_SECRET_PREVIOUS") }}
@@ -72,6 +73,7 @@ selects, and add the pool label, which only their own Deployment selects. */}}
     "egressProxy" (dict "secretName" $secretsName "key" "sandbox_egress_proxy_url" "noProxy" ((($root.Values.sandboxes.authProxy | default dict).httpProxy | default dict).noProxy))
     "internalEndpoint" (include "langsmith.platformBackendEndpoint" $root)
     "deploymentName" $name
+    "fipsNonTLSEgress" (include "langsmithSandbox.fipsNonTLSEgress" $sandboxHost)
     "extra" (concat $poolEnv $root.Values.commonEnv $sandboxHost.deployment.extraEnv))
   "extraVolumeMounts" (concat (include "langsmith.tlsVolumeMounts" $root | fromYamlArray) $root.Values.commonVolumeMounts $sandboxHost.deployment.volumeMounts)
   "extraVolumes" (concat (include "langsmith.tlsVolumes" $root | fromYamlArray) $root.Values.commonVolumes $sandboxHost.deployment.volumes)

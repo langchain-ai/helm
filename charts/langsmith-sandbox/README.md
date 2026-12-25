@@ -1,6 +1,6 @@
 # langsmith-sandbox
 
-![Version: 0.19.0-rc.9](https://img.shields.io/badge/Version-0.19.0--rc.9-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.13rc1](https://img.shields.io/badge/AppVersion-0.19.13rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.10](https://img.shields.io/badge/Version-0.19.0--rc.10-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.13rc1](https://img.shields.io/badge/AppVersion-0.19.13rc1-informational?style=flat-square)
 
 Helm chart to deploy the LangSmith sandbox runtime in a dedicated Kubernetes cluster.
 
@@ -59,6 +59,12 @@ sandboxHost:
 - Upgrade in this order: the `langsmith` release with `sandboxes.guestArchitecture` set, then this chart, and enable the pool only after every existing host runs the new version.
 - To remove a pool, set `enabled: false` or delete its entry. Never delete a pool's Deployment with `--cascade=orphan`: the default Deployment's selector also matches the pool's ReplicaSet and would adopt it.
 
+### FIPS mode
+
+When sandbox-host runs in FIPS 140 mode, TLS from sandboxes leaves on sandbox-host's own TLS. `sandboxHost.fips.nonTLSEgress` decides what happens to egress that cannot: SSH and other non-TLS protocols, STARTTLS upgrades, server-first protocols, and connections that send no TLS ClientHello within 250ms. `deny`, the default, closes them before dialing; `allow` passes them through on the sandbox's own crypto, for example for SSH to git hosts. Outside FIPS mode the setting is ignored.
+
+In FIPS mode sandbox-host also refuses to start when the service-auth secret, or the previous one during a rotation, is shorter than 14 bytes (112 bits). This chart reads them from `config.existingSecretName`, so it cannot check them at render time. Set `sandboxHost.fips.enabled: true` when you run a FIPS sandbox-host image; it enables FIPS-only validations and does not switch the image or set any environment variable.
+
 ## Requirements
 
 ### Every cloud
@@ -73,7 +79,7 @@ sandboxHost:
   - Sandbox nodes must reach `config.endpoint` on its port through every load balancer allowlist and egress firewall, and reach the JuiceFS Redis and object storage.
 - **`config.endpoint`:** `https://<LangSmith hostname>[/<base path>]/api`.
 - **Secrets:** create a minimal Secret in the sandbox namespace and set `config.existingSecretName`. Never copy the whole LangSmith application Secret. It holds:
-  - the sandbox service-auth secret under `serviceAuth.secretKey` (default `sandbox_service_auth_secret`). Use a dedicated random value, never the LangSmith `api_key_salt`, which signs LangSmith's other service calls; the `langsmith` chart refuses `sandboxes.external.enabled` without one. Its value must equal the control plane's: `sandbox_service_auth_secret` in the `langsmith` chart's managed Secret, or the key `sandboxes.serviceAuth.secretKey` names in your `config.existingSecretName`. During a rotation, also set `serviceAuth.previousSecretKey`.
+  - the sandbox service-auth secret under `serviceAuth.secretKey` (default `sandbox_service_auth_secret`). Use a dedicated random value of at least 14 bytes, never the LangSmith `api_key_salt`, which signs LangSmith's other service calls; the `langsmith` chart refuses `sandboxes.external.enabled` without one. Its value must equal the control plane's: `sandbox_service_auth_secret` in the `langsmith` chart's managed Secret, or the key `sandboxes.serviceAuth.secretKey` names in your `config.existingSecretName`. During a rotation, also set `serviceAuth.previousSecretKey`.
   - the callback signing JWK under `config.callbackSigningJwkSecretKey`, identical to the control plane's. It is an Ed25519 private JWK; one way to generate it with OpenSSL:
 
     ```bash
@@ -200,6 +206,8 @@ sandboxHost:
 | sandboxHost.deployment.volumeMounts | list | `[]` |  |
 | sandboxHost.deployment.volumes | list | `[]` |  |
 | sandboxHost.enabled | bool | `false` | Deploy the sandbox-host runtime and supporting resources. |
+| sandboxHost.fips.enabled | bool | `false` | Set to true when running a FIPS sandbox-host image; enables FIPS-only validations. sandbox-host's FIPS mode comes from its image, so this neither switches the image nor sets any environment variable. |
+| sandboxHost.fips.nonTLSEgress | string | `"deny"` | Only read when sandbox-host runs in FIPS 140 mode, where TLS from sandboxes leaves on sandbox-host's own TLS. Decides what happens to egress that cannot: SSH and other non-TLS protocols, STARTTLS upgrades, server-first protocols, and connections that send no TLS ClientHello within 250ms. `deny` closes them before dialing, so all off-node traffic leaves on sandbox-host's crypto; `allow` passes them through on the sandbox's own crypto, for example for SSH to git hosts. Any other value fails the render. Set as SANDBOX_HOST_FIPS_NON_TLS_EGRESS; applies to every host pool. |
 | sandboxHost.ingress.annotations | object | `{}` |  |
 | sandboxHost.ingress.enabled | bool | `false` | Create an Ingress for sandbox-host port 19190. Enable it when the LangSmith control plane cannot reach sandbox node IPs, or when that plain-HTTP traffic would leave a trusted private network. Configure `tls` and set `sandboxes.external.hostIngressEndpoint` in the langsmith chart to its `https://` origin. Routes only `/internal/SandboxHost/` and `/guest-operation/`; see Host ingress in the chart README. |
 | sandboxHost.ingress.hostname | string | `""` | DNS hostname the Ingress serves, without a scheme, port or path. Required when the ingress is enabled. |
@@ -222,7 +230,7 @@ sandboxHost:
 | sandboxHost.serviceAccount.labels | object | `{}` | Extra ServiceAccount labels. |
 | sandboxHost.serviceAccount.name | string | `""` | ServiceAccount name. Defaults to the sandbox-host fullname. Set it explicitly when an IAM role trust policy or a federated credential names it. |
 | serviceAuth.previousSecretKey | string | `""` | Optional key in config.existingSecretName containing the previous service-auth key during rotation. |
-| serviceAuth.secretKey | string | `"sandbox_service_auth_secret"` | Key in config.existingSecretName holding the sandbox service-auth secret (SANDBOX_X_SERVICE_AUTH_JWT_SECRET): a dedicated random value, never the LangSmith api_key_salt. Its value must equal the control plane's: `sandbox_service_auth_secret` in the langsmith chart's managed Secret, or the key `sandboxes.serviceAuth.secretKey` names in its config.existingSecretName. |
+| serviceAuth.secretKey | string | `"sandbox_service_auth_secret"` | Key in config.existingSecretName holding the sandbox service-auth secret (SANDBOX_X_SERVICE_AUTH_JWT_SECRET): a dedicated random value of at least 14 bytes, never the LangSmith api_key_salt. sandbox-host uses it as an HMAC key, and a FIPS sandbox-host refuses to start with a shorter one. Its value must equal the control plane's: `sandbox_service_auth_secret` in the langsmith chart's managed Secret, or the key `sandboxes.serviceAuth.secretKey` names in its config.existingSecretName. |
 | workloadIdentity.aws.roleArn | string | `""` | IAM role assumed through IRSA. Required when provider is aws. |
 | workloadIdentity.azure.clientId | string | `""` | Client ID of the user-assigned managed identity. Required when provider is azure. |
 | workloadIdentity.azure.tenantId | string | `""` | Optional Entra tenant ID; defaults to the cluster's tenant. |
