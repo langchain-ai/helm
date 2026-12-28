@@ -1,6 +1,12 @@
 suite: Model invocation permissions opt-in
 templates:
   - templates/platform-backend/deployment.yaml
+  - templates/config-map.yaml
+  - templates/frontend/config-map.yaml
+  - templates/secrets.yaml
+  - templates/redis/secrets.yaml
+  - templates/postgres/secrets.yaml
+  - templates/clickhouse/secrets.yaml
 set:
   config.blobStorage.bucketName: "langsmith-test"
   insights.enabled: false
@@ -17,6 +23,7 @@ tests:
           content:
             name: FF_MODEL_INVOCATION_PERMISSIONS_ENABLED
           any: true
+        template: templates/platform-backend/deployment.yaml
 
   - it: enables model invocation permissions on platform-backend
     set:
@@ -27,3 +34,4 @@ tests:
           content:
             name: FF_MODEL_INVOCATION_PERMISSIONS_ENABLED
             value: "true"
+        template: templates/platform-backend/deployment.yaml
