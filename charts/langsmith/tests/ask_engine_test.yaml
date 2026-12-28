@@ -1,0 +1,94 @@
+suite: ask-engine
+templates:
+  - agent-features/ask-engine/api-server/deployment.yaml
+  - frontend/deployment.yaml
+  - frontend/config-map.yaml
+  - validate.yaml
+  # Pulled in by the frontend deployment's checksum annotations.
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+set:
+  config.skipValidation: true
+  config.hostname: "langsmith.example.com"
+  insights.enabled: false
+  polly.encryptionKey: "polly-key"
+tests:
+  - it: renders nothing and leaves the frontend alone by default
+    asserts:
+      - template: agent-features/ask-engine/api-server/deployment.yaml
+        hasDocuments:
+          count: 0
+      - template: frontend/deployment.yaml
+        notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VITE_SMITH_CHAT_PREVIEW_DEPLOYMENT_URL
+          any: true
+
+  - it: runs the ask-engine image with telemetry off and the Polly encryption key
+    template: agent-features/ask-engine/api-server/deployment.yaml
+    set:
+      askEngine.enabled: true
+      polly.enabled: false
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^docker\.io/langchain/langsmith-ask-engine:'
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MDA_TELEMETRY_DISABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: POLLY_ENCRYPTION_KEY
+          any: true
+
+  - it: points the frontend at ask-engine even with Polly off
+    template: frontend/deployment.yaml
+    set:
+      askEngine.enabled: true
+      polly.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VITE_SMITH_CHAT_PREVIEW_DEPLOYMENT_URL
+            value: "https://langsmith.example.com/agents/ask-engine"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: VITE_SELF_HOSTED_POLLY_ENABLED
+            value: "true"
+
+  - it: routes /agents/ask-engine to the ask-engine API server
+    template: frontend/config-map.yaml
+    set:
+      askEngine.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /agents/ask-engine \{[\s\S]*?proxy_pass http://RELEASE-NAME-langsmith-ask-engine-api-server\.NAMESPACE\.svc\.cluster\.local:80;'
+
+  - it: fails without a hostname
+    template: validate.yaml
+    set:
+      askEngine.enabled: true
+      config.hostname: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "config.hostname is required when askEngine.enabled is true so the frontend can reach ask-engine."
+
+  - it: fails without the Polly encryption key
+    template: validate.yaml
+    set:
+      askEngine.enabled: true
+      polly.enabled: false
+      polly.encryptionKey: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "polly.encryptionKey is required when askEngine.enabled is true (not needed if config.existingSecretName is set with the key already present)"

@@ -1,0 +1,23 @@
+{{- if .Values.askEngine.enabled }}
+{{- if .Values.askEngine.postgres.pdb.enabled }}
+{{- $componentName := include "langsmith.agentFeatures.componentName" (dict "root" . "product" "askEngine" "component" "postgres") -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $componentName }}
+  namespace: {{ .Values.namespace | default .Release.Namespace | quote }}
+  labels:
+    {{- include "langsmith.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "langsmith.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: {{ $componentName }}
+  {{- if hasKey .Values.askEngine.postgres.pdb "minAvailable" }}
+  minAvailable: {{ .Values.askEngine.postgres.pdb.minAvailable }}
+  {{- end }}
+  {{- if hasKey .Values.askEngine.postgres.pdb "maxUnavailable" }}
+  maxUnavailable: {{ .Values.askEngine.postgres.pdb.maxUnavailable }}
+  {{- end }}
+{{- end }}
+{{- end }}

@@ -612,6 +612,17 @@ data:
         }
     {{- end }}
 
+    {{- if .Values.askEngine.enabled }}
+        location /{{ .Values.config.basePath }}/agents/ask-engine {
+            rewrite /{{ .Values.config.basePath }}(/agents/ask-engine.*) $1  break;
+            proxy_set_header Connection '';
+            proxy_http_version 1.1;
+            proxy_buffering off;
+            proxy_cache off;
+            proxy_pass http://{{ include "langsmith.agentFeatures.apiServerK8sServiceName" (dict "root" . "product" "askEngine") }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.askEngine.apiServer.service.httpPort }};
+        }
+    {{- end }}
+
     {{- if .Values.agentGateway.enabled }}
         # Extended timeout for long-running LLM calls; upgrade headers for future WebSocket support
         location /{{ .Values.config.basePath }}/gateway/ {
@@ -1497,6 +1508,17 @@ data:
             proxy_buffering off;
             proxy_cache off;
             proxy_pass http://{{ include "langsmith.agentFeatures.apiServerK8sServiceName" (dict "root" . "product" "polly") }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.polly.apiServer.service.httpPort }};
+        }
+    {{- end }}
+
+    {{- if .Values.askEngine.enabled }}
+        location {{ include "langsmith.agentFeatures.agentPathPrefix" (dict "root" . "segment" "ask-engine") }} {
+            rewrite /agents/ask-engine(/.*)?$ $1 break;
+            proxy_set_header Connection '';
+            proxy_http_version 1.1;
+            proxy_buffering off;
+            proxy_cache off;
+            proxy_pass http://{{ include "langsmith.agentFeatures.apiServerK8sServiceName" (dict "root" . "product" "askEngine") }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.askEngine.apiServer.service.httpPort }};
         }
     {{- end }}
 
