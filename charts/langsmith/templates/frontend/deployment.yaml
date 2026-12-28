@@ -28,8 +28,8 @@
   valueFrom:
     secretKeyRef:
       key: oauth_client_id
-      name: {{ include "langsmith.secretsName" .}}
-      optional: {{ .Values.config.disableSecretCreation }}
+      name: {{ include "langsmith.oauthSecretsName" . | quote }}
+      optional: {{ and .Values.config.disableSecretCreation (not .Values.config.oauth.existingSecretName) }}
 {{- end }}
 {{- if .Values.config.basePath }}
 - name: VITE_SUBDOMAIN

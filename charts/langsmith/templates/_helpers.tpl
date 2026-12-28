@@ -89,6 +89,11 @@ the user or some other secret provisioning mechanism
 {{- end }}
 {{- end }}
 
+{{/* SSO credentials default to the core LangSmith Secret. */}}
+{{- define "langsmith.oauthSecretsName" -}}
+{{- .Values.config.oauth.existingSecretName | default (include "langsmith.secretsName" .) -}}
+{{- end -}}
+
 {{/*
 Name of the secret containing the secrets for postgres. This can be overridden by a secrets file created by
 the user or some other secret provisioning mechanism
@@ -425,25 +430,27 @@ Template containing common environment variables that are used by several servic
 - name: LOG_LEVEL
   value: {{ .Values.config.logLevel | quote }}
 {{- if .Values.config.oauth.enabled }}
+{{- $oauthSecretName := include "langsmith.oauthSecretsName" . | quote }}
+{{- $oauthSecretOptional := and .Values.config.disableSecretCreation (not .Values.config.oauth.existingSecretName) }}
 - name: OAUTH_CLIENT_ID
   valueFrom:
     secretKeyRef:
-      name: {{ include "langsmith.secretsName" . }}
+      name: {{ $oauthSecretName }}
       key: oauth_client_id
-      optional: {{ .Values.config.disableSecretCreation }}
+      optional: {{ $oauthSecretOptional }}
 - name: OAUTH_ISSUER_URL
   valueFrom:
     secretKeyRef:
-      name: {{ include "langsmith.secretsName" . }}
+      name: {{ $oauthSecretName }}
       key: oauth_issuer_url
-      optional: {{ .Values.config.disableSecretCreation }}
+      optional: {{ $oauthSecretOptional }}
 {{- if eq .Values.config.authType "mixed" }}
 - name: OAUTH_CLIENT_SECRET
   valueFrom:
     secretKeyRef:
-      name: {{ include "langsmith.secretsName" . }}
+      name: {{ $oauthSecretName }}
       key: oauth_client_secret
-      optional: {{ .Values.config.disableSecretCreation }}
+      optional: {{ $oauthSecretOptional }}
 {{- end }}
 {{- end }}
 - name: LANGSMITH_LICENSE_KEY
