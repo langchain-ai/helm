@@ -324,3 +324,16 @@ size the cap from. Values numbers arrive as float64, --set integers as int64.
 - noeviction
 {{- end -}}
 {{- end -}}
+
+{{/*
+The HTTP body size limit in bytes. Values-file numbers arrive as float64, which
+quote alone renders as 5.24288e+08, and the server does not start with that.
+Strings are left alone so that an invalid one still fails at startup.
+*/}}
+{{- define "langGraphCloud.httpMaxRequestBodyBytes" -}}
+{{- $bytes := .Values.config.httpMaxRequestBodyBytes -}}
+{{- if kindIs "float64" $bytes -}}
+{{- $bytes = int64 $bytes -}}
+{{- end -}}
+{{- $bytes -}}
+{{- end -}}

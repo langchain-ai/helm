@@ -95,7 +95,7 @@ spec:
               value: {{ .Values.config.numberOfJobsPerWorker | quote }}
             {{- if .Values.config.httpMaxRequestBodyBytes }}
             - name: HTTP_MAX_REQUEST_BODY_BYTES
-              value: {{ .Values.config.httpMaxRequestBodyBytes | quote }}
+              value: {{ include "langGraphCloud.httpMaxRequestBodyBytes" . | quote }}
             {{- end }}
             {{- with .Values.queue.deployment.extraEnv }}
               {{- toYaml . | nindent 12 }}
