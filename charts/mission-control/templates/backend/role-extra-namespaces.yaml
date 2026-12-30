@@ -1,10 +1,4 @@
-{{/*
-Read-only Secret access in extra namespaces explicitly configured via
-config.secretReadNamespaces (all modes) or config.discoverNamespaces (when not
-in strict/observability mode). Namespaces already covered by role.yaml or
-role-langsmith-namespace.yaml are skipped. The target namespaces must already
-exist; this chart creates no Namespace.
-*/}}
+{{/* Extra Secret readers require existing namespaces in config.secretReadNamespaces. */}}
 {{- if .Values.backend.rbac.create }}
 {{- $mcNamespace := .Values.namespace | default .Release.Namespace }}
 {{- $roleName := printf "%s-secret-reader" (include "missionControl.fullname" .) | trunc 63 | trimSuffix "-" }}

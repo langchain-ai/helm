@@ -36,6 +36,10 @@ kubectl port-forward svc/mission-control-frontend 3000:3000 -n langsmith
 
 On first install (when `auth.enabled: true`, the default), `helm install` prints a one-time setup token. Paste it into the Mission Control setup form to create the auth secret. The token secret is deleted automatically once setup completes.
 
+## Upgrading to 2.0.1
+
+The chart no longer grants cluster-wide Secret reads. If discovery needs Secrets in other namespaces, keep `config.discoverNamespaces` and add only the trusted namespaces to `config.secretReadNamespaces`. Each must already exist and allow the installer to create Roles and RoleBindings.
+
 ## Features
 
 - **Configuration**  fetches the upstream chart's `values.yaml` from GitHub and renders every field as a typed form. Bidirectional YAML editor, draft auto-save, colour-coded diff before deploy.

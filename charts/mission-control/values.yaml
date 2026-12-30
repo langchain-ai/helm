@@ -137,19 +137,15 @@ config:
     # install charts that create cluster-level objects.
     deployClusterScopedResources: false
 
-  # -- Extra namespaces (comma-separated) the discover feature is allowed to scan.
-  # Default scans only the chart's release namespace to prevent cross-namespace secret
-  # disclosure on shared clusters. Outside strict/observability mode, each listed
-  # namespace also receives a read-only Role/RoleBinding for secrets (get, list).
-  # Add namespaces only when you trust every listed namespace.
-  # Example: "langsmith,monitoring"
+  # -- Extra namespaces to scan for discovery (comma-separated). By default,
+  # discovery scans only Mission Control's namespace. This setting grants no RBAC.
+  # To discover Secrets in other namespaces, also list them in config.secretReadNamespaces.
   discoverNamespaces: ""
-  # -- Extra namespaces (comma-separated) granted read-only Secret access (get, list)
-  # via a namespace-scoped Role/RoleBinding in each listed namespace (honored in all
-  # modes, including strictReadOnly and observability). Empty (default) limits Secret
-  # reads to Mission Control's own namespace (plus config.install.langsmithNamespace in
-  # install mode). Each listed namespace must already exist; this chart creates none.
-  # Example: "langsmith,langsmith-staging"
+  # -- Extra namespaces where Mission Control can get and list all Secrets
+  # (comma-separated). Applies in all modes, including strictReadOnly and observability.
+  # By default, access is limited to Mission Control's namespace and, in install mode,
+  # config.install.langsmithNamespace. Each extra namespace must exist and the Helm
+  # installer must be able to create Roles and RoleBindings there.
   secretReadNamespaces: ""
 
 images:
