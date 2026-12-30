@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.43](https://img.shields.io/badge/Version-0.19.0--rc.43-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.44](https://img.shields.io/badge/Version-0.19.0--rc.44-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -60,6 +60,12 @@ Things worth planning for before you enable it:
 **Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox hosts run on `linux/amd64` or `linux/arm64` nodes; to run both, see [Sandbox host pools](#sandbox-host-pools). A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
+
+## Ingest object spool
+
+On S3-compatible blob storage (including bundled RustFS) or GCS, set `ingestQueue.s3Spool.enabled: true` to download frequently read objects once per ingest task rather than fetch individual ranges. Leave it off on Azure. This is independent of WAL batching and is off by default.
+
+By default the worker mounts a writable, disk-backed `emptyDir` at `TMPDIR`. With default spool settings, the volume is 12 GiB (10 GiB spool budget plus a 2 GiB buffer); the worker requests 12 GiB and limits ephemeral storage to 14 GiB. The chart preserves explicit ephemeral-storage resources and pod `fsGroup`. Ensure custom resources cover the volume size plus logs and the container writable layer, and that your `fsGroup` can write the volume. To keep your own writable `TMPDIR` mount and resource sizing, set `ingestQueue.tempStorage.managed: false`.
 
 ## Observability dashboards
 
@@ -1053,10 +1059,8 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | ingestQueue.deployment.readinessProbe.timeoutSeconds | int | `1` |  |
 | ingestQueue.deployment.replicas | int | `3` |  |
 | ingestQueue.deployment.resources.limits.cpu | string | `"2000m"` |  |
-| ingestQueue.deployment.resources.limits.ephemeral-storage | string | `"20Gi"` |  |
 | ingestQueue.deployment.resources.limits.memory | string | `"4Gi"` |  |
 | ingestQueue.deployment.resources.requests.cpu | string | `"1000m"` |  |
-| ingestQueue.deployment.resources.requests.ephemeral-storage | string | `"2Gi"` |  |
 | ingestQueue.deployment.resources.requests.memory | string | `"2Gi"` |  |
 | ingestQueue.deployment.securityContext | object | `{}` |  |
 | ingestQueue.deployment.sidecars | list | `[]` |  |
@@ -1078,15 +1082,17 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | ingestQueue.pdb.minAvailable | int | `1` |  |
 | ingestQueue.rollout | object | `{"enabled":false,"strategy":{"canary":{"steps":[{"setWeight":100}]}}}` | ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/ |
 | ingestQueue.rollout.strategy | object | `{"canary":{"steps":[{"setWeight":100}]}}` | Rollout strategy configuration. See https://argo-rollouts.readthedocs.io/en/stable/features/specification/ |
-| ingestQueue.s3Spool.diskLimitGB | string | `""` | Most gigabytes spooled to disk per pod, shared with the upload spool. Empty keeps the application default (10). Keep deployment.resources.limits.ephemeral-storage above it. Renders SPOOL_LIMIT_GB. |
-| ingestQueue.s3Spool.enabled | bool | `false` | Enable the S3 spool for every organization. Renders INGEST_S3_SPOOL_ENABLED. |
-| ingestQueue.s3Spool.maxMB | string | `""` | Most megabytes one task downloads. Empty keeps the application default (256). Renders INGEST_S3_SPOOL_MAX_MB. |
-| ingestQueue.s3Spool.minRefs | string | `""` | Distinct ranges a task must read from an object before the object is downloaded. Empty keeps the application default (2). Renders INGEST_S3_SPOOL_MIN_REFS. |
+| ingestQueue.s3Spool.diskLimitGB | string | `""` | Process-wide spool budget in GiB. Empty uses the application default (10). |
+| ingestQueue.s3Spool.enabled | bool | `false` | Download frequently read objects once per ingest task on S3 or GCS. Off by default. |
+| ingestQueue.s3Spool.maxMB | string | `""` | Maximum object size eligible for download in MiB. Empty uses the application default (256). |
+| ingestQueue.s3Spool.minRefs | string | `""` | Minimum distinct ranges read before downloading an object. Empty uses the application default (2). |
 | ingestQueue.serviceAccount.annotations | object | `{}` |  |
 | ingestQueue.serviceAccount.automountServiceAccountToken | bool | `true` |  |
 | ingestQueue.serviceAccount.create | bool | `true` |  |
 | ingestQueue.serviceAccount.labels | object | `{}` |  |
 | ingestQueue.serviceAccount.name | string | `""` |  |
+| ingestQueue.tempStorage.bufferGi | int | `2` | Extra space in the temp volume for non-spool files, in GiB. |
+| ingestQueue.tempStorage.managed | bool | `true` | Mount a disk-backed emptyDir for ingest temp files when a disk-backed feature is enabled. Set false if you already provide a writable TMPDIR and volume. |
 | ingress.annotations | object | `{}` |  |
 | ingress.enabled | bool | `false` |  |
 | ingress.ingressClassName | string | `""` |  |

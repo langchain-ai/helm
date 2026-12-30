@@ -16,6 +16,32 @@ AWS Marketplace Helm template verification).
 ================================================================================
 */}}
 
+{{- $spool := .Values.ingestQueue.s3Spool -}}
+{{- if not (kindIs "bool" $spool.enabled) -}}
+{{- fail "ingestQueue.s3Spool.enabled must be a boolean." -}}
+{{- end -}}
+{{- if $spool.enabled -}}
+{{- if not .Values.ingestQueue.enabled -}}
+{{- fail "ingestQueue.s3Spool.enabled requires ingestQueue.enabled." -}}
+{{- end -}}
+{{- if not (has (lower .Values.config.blobStorage.engine) (list "s3" "gcs")) -}}
+{{- fail "ingestQueue.s3Spool.enabled requires S3 or GCS blob storage." -}}
+{{- end -}}
+{{- range $key := list "minRefs" "maxMB" "diskLimitGB" -}}
+{{- $value := toString (get $spool $key) -}}
+{{- if and $value (not (regexMatch "^[1-9][0-9]*$" $value)) -}}
+{{- fail (printf "ingestQueue.s3Spool.%s must be a positive integer when set." $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $temp := .Values.ingestQueue.tempStorage -}}
+{{- if not (kindIs "bool" $temp.managed) -}}
+{{- fail "ingestQueue.tempStorage.managed must be a boolean." -}}
+{{- end -}}
+{{- if and $temp.managed (not (regexMatch "^[1-9][0-9]*$" (toString $temp.bufferGi))) -}}
+{{- fail "ingestQueue.tempStorage.bufferGi must be a positive integer." -}}
+{{- end -}}
+
 {{- /* Data mode flags are template predicates, so require real booleans even when optional validation is skipped. */ -}}
 {{- if not (kindIs "bool" .Values.clickhouse.enabled) -}}
 {{- fail "clickhouse.enabled must be a boolean. Do not quote true or false." -}}

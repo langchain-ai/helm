@@ -2,12 +2,9 @@ suite: Ingest queue resources
 # validate.yaml renders for every test and needs a license, a salt, one auth method,
 # and encryption keys for the insights and polly features, which are on by default.
 set:
+  config.skipValidation: true
   insights.enabled: false
   polly.enabled: false
-  config.langsmithLicenseKey: "lic"
-  config.apiKeySalt: "salt"
-  config.oauth.enabled: true
-  config.authType: "mixed"
 # The deployment's checksum annotations include these templates, and helm-unittest only
 # loads the ones listed here.
 templates:
@@ -19,75 +16,126 @@ templates:
   - frontend/config-map.yaml
   - operator/config-map.yaml
   - ingest-queue/deployment.yaml
+  - validate.yaml
 tests:
-  - it: requests and limits ephemeral storage by default
-    template: ingest-queue/deployment.yaml
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
-          value: 2Gi
-      - equal:
-          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
-          value: 20Gi
-
-  - it: keeps the CPU and memory defaults next to ephemeral storage
-    template: ingest-queue/deployment.yaml
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].resources.limits.memory
-          value: 4Gi
-      - equal:
-          path: spec.template.spec.containers[0].resources.requests.cpu
-          value: 1000m
-
-  - it: renders a configured ephemeral storage limit
+  - it: leaves the environment, temp volumes and storage resources alone when off
     template: ingest-queue/deployment.yaml
     set:
-      ingestQueue.deployment.resources.limits.ephemeral-storage: 50Gi
+      ingestQueue.s3Spool.minRefs: 3
     asserts:
-      - equal:
+      - notExists:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+      - notExists:
           path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
-          value: 50Gi
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "TMPDIR")]
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "INGEST_S3_SPOOL_ENABLED")]
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "INGEST_S3_SPOOL_MIN_REFS")]
 
-  - it: does not enable the S3 spool by default
-    template: ingest-queue/deployment.yaml
-    asserts:
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: INGEST_S3_SPOOL_ENABLED
-            value: "true"
-
-  - it: enables the S3 spool for every organization
+  - it: prepares a writable and budgeted temp volume for the object spool
     template: ingest-queue/deployment.yaml
     set:
       ingestQueue.s3Spool.enabled: true
+      config.blobStorage.engine: GCS
+      config.blobStorage.bucketName: traces
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
-          content:
-            name: INGEST_S3_SPOOL_ENABLED
-            value: "true"
+          content: {name: INGEST_S3_SPOOL_ENABLED, value: "true"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TMPDIR, value: /var/lib/smith-ingest-tmp}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 12Gi}}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: smith-ingest-tmp, mountPath: /var/lib/smith-ingest-tmp}
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1000
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 12Gi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 14Gi
 
-  - it: renders the S3 spool limits
+  - it: renders tuning and preserves explicit worker resources and security context
     template: ingest-queue/deployment.yaml
     set:
-      ingestQueue.s3Spool.minRefs: "3"
-      ingestQueue.s3Spool.maxMB: "128"
-      ingestQueue.s3Spool.diskLimitGB: "5"
+      ingestQueue.s3Spool.enabled: true
+      ingestQueue.s3Spool.minRefs: 3
+      ingestQueue.s3Spool.maxMB: 128
+      ingestQueue.s3Spool.diskLimitGB: 20
+      ingestQueue.deployment.resources.requests.ephemeral-storage: 24Gi
+      ingestQueue.deployment.resources.limits.ephemeral-storage: 32Gi
+      ingestQueue.deployment.podSecurityContext.fsGroup: 2000
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
-          content:
-            name: INGEST_S3_SPOOL_MIN_REFS
-            value: "3"
+          content: {name: INGEST_S3_SPOOL_MIN_REFS, value: "3"}
       - contains:
           path: spec.template.spec.containers[0].env
-          content:
-            name: INGEST_S3_SPOOL_MAX_MB
-            value: "128"
+          content: {name: INGEST_S3_SPOOL_MAX_MB, value: "128"}
       - contains:
           path: spec.template.spec.containers[0].env
-          content:
-            name: SPOOL_LIMIT_GB
-            value: "5"
+          content: {name: SPOOL_LIMIT_GB, value: "20"}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 22Gi}}
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 2000
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 24Gi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 32Gi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 4Gi
+
+  - it: leaves a customer temp mount and env alone when managed storage is disabled
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.s3Spool.enabled: true
+      ingestQueue.tempStorage.managed: false
+      ingestQueue.deployment.extraEnv:
+        - {name: TMPDIR, value: /tmp/custom}
+      ingestQueue.deployment.volumes:
+        - {name: custom, emptyDir: {}}
+      ingestQueue.deployment.volumeMounts:
+        - {name: custom, mountPath: /tmp/custom}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TMPDIR, value: /tmp/custom}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: custom, mountPath: /tmp/custom}
+      - notExists:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+
+  - it: rejects Azure
+    template: validate.yaml
+    set:
+      ingestQueue.s3Spool.enabled: true
+      config.blobStorage.engine: Azure
+    asserts:
+      - failedTemplate:
+          errorMessage: ingestQueue.s3Spool.enabled requires S3 or GCS blob storage.
+
+  - it: rejects enablement without a queue worker
+    template: validate.yaml
+    set:
+      ingestQueue.s3Spool.enabled: true
+      ingestQueue.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: ingestQueue.s3Spool.enabled requires ingestQueue.enabled.
