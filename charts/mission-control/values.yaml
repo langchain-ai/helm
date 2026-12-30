@@ -18,9 +18,10 @@ config:
   # -- Single switch for locked-down / GitOps installs. When true, every
   # `config.features.*` flag below is treated as false regardless of its
   # individual setting, so the rendered ClusterRole is reduced to its
-  # read-only base (get/list/watch on cluster resources, get/list on
-  # secrets - no create/update/delete/patch verbs anywhere) and the backend
-  # 403s every write/disclosure endpoint (deploy, contention, discover,
+  # read-only base (get/list/watch on cluster resources, no secrets access)
+  # and the namespace-scoped Role grants only get/list on secrets in Mission
+  # Control's namespace (no create/update/delete/patch verbs anywhere). The
+  # backend 403s every write/disclosure endpoint (deploy, contention, discover,
   # dbTools, adopt, fixIssue, alerts, configSave, valuesOverride, chat).
   # Replaces manually setting each `features.*` flag to false, which is easy
   # to get wrong (e.g. forgetting `deploy`, the single largest RBAC grant).
@@ -138,9 +139,18 @@ config:
 
   # -- Extra namespaces (comma-separated) the discover feature is allowed to scan.
   # Default scans only the chart's release namespace to prevent cross-namespace secret
-  # disclosure on shared clusters. Add namespaces only when you trust every listed namespace.
+  # disclosure on shared clusters. Outside strict/observability mode, each listed
+  # namespace also receives a read-only Role/RoleBinding for secrets (get, list).
+  # Add namespaces only when you trust every listed namespace.
   # Example: "langsmith,monitoring"
   discoverNamespaces: ""
+  # -- Extra namespaces (comma-separated) granted read-only Secret access (get, list)
+  # via a namespace-scoped Role/RoleBinding in each listed namespace (honored in all
+  # modes, including strictReadOnly and observability). Empty (default) limits Secret
+  # reads to Mission Control's own namespace (plus config.install.langsmithNamespace in
+  # install mode). Each listed namespace must already exist; this chart creates none.
+  # Example: "langsmith,langsmith-staging"
+  secretReadNamespaces: ""
 
 images:
   # -- If supplied, all child <image>.repository values will be prepended with this registry name + `/`

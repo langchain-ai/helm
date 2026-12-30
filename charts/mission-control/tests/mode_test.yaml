@@ -103,7 +103,7 @@ tests:
             resources: ["customresourcedefinitions"]
             verbs: ["create", "update", "patch", "delete"]
 
-  - it: observability renders no namespace Role even with deploy requested
+  - it: observability renders a read-only namespace Role with only secrets get/list even with deploy requested
     template: backend/role.yaml
     set:
       config.mode: observability
@@ -112,7 +112,21 @@ tests:
       config.features.configSave: true
     asserts:
       - hasDocuments:
-          count: 0
+          count: 1
+      - isKind:
+          of: Role
+      - equal:
+          path: metadata.namespace
+          value: mcns
+      - lengthEqual:
+          path: rules
+          count: 1
+      - contains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: ["secrets"]
+            verbs: ["get", "list"]
 
   # ── install ────────────────────────────────────────────────────────────
   - it: install mode refuses to render with sign-in turned off

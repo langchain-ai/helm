@@ -315,12 +315,31 @@ namespace; config.install.langsmithNamespace overrides it.
 {{- end }}
 
 {{/*
-Renders "true" when the namespace-scoped Role is needed (any write feature on).
+Extra namespaces granted read-only Secret access (get, list) via Role + RoleBinding.
+Combines config.secretReadNamespaces (all modes) and config.discoverNamespaces (when
+not read-only), skipping namespaces already covered by role.yaml or
+role-langsmith-namespace.yaml.
 */}}
-{{- define "missionControl.roleEnabled" -}}
+{{- define "missionControl.extraSecretReadNamespaces" -}}
 {{- $strict := eq (include "missionControl.strict" .) "true" -}}
-{{- $features := include "missionControl.features" . | fromYaml -}}
-{{- if or (and $features.configSave (not $strict)) (and $features.deploy (not $strict)) (and $features.alerts (not $strict)) (and $features.valuesOverride (not $strict)) (and .Values.config.auth.enabled (not $strict)) (and $features.fixIssue (not $strict)) (and (default false $features.contention) (not $strict)) (and $features.adopt (not $strict)) -}}
-true
+{{- $mode := include "missionControl.mode" . -}}
+{{- $mcNamespace := .Values.namespace | default .Release.Namespace -}}
+{{- $lsNamespace := include "missionControl.langsmithNamespace" . -}}
+{{- $config := .Values.config | default dict -}}
+{{- $raw := list ($config.secretReadNamespaces | default "") -}}
+{{- if not $strict -}}
+{{- $raw = append $raw ($config.discoverNamespaces | default "") -}}
 {{- end -}}
+{{- $result := list -}}
+{{- range $csv := $raw -}}
+{{- if $csv -}}
+{{- range $entry := splitList "," (toString $csv) -}}
+{{- $ns := trim $entry -}}
+{{- if and $ns (ne $ns $mcNamespace) (not (and (eq $mode "install") (eq $ns $lsNamespace))) (not (has $ns $result)) -}}
+{{- $result = append $result $ns -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $result -}}
 {{- end }}

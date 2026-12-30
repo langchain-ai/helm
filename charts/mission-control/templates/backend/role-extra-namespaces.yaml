@@ -1,0 +1,52 @@
+{{/*
+Read-only Secret access in extra namespaces explicitly configured via
+config.secretReadNamespaces (all modes) or config.discoverNamespaces (when not
+in strict/observability mode). Namespaces already covered by role.yaml or
+role-langsmith-namespace.yaml are skipped. The target namespaces must already
+exist; this chart creates no Namespace.
+*/}}
+{{- if .Values.backend.rbac.create }}
+{{- $mcNamespace := .Values.namespace | default .Release.Namespace }}
+{{- $roleName := printf "%s-secret-reader" (include "missionControl.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- $extraNamespaces := include "missionControl.extraSecretReadNamespaces" . | fromYamlArray }}
+{{- range $i, $ns := $extraNamespaces }}
+{{- if $i }}
+---
+{{- end }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $roleName }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "missionControl.labels" $ | nindent 4 }}
+  {{- with (include "missionControl.annotations" $) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $roleName }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "missionControl.labels" $ | nindent 4 }}
+  {{- with (include "missionControl.annotations" $) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "missionControl.serviceAccountName" $ }}
+    namespace: {{ $mcNamespace }}
+roleRef:
+  kind: Role
+  name: {{ $roleName }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- end }}

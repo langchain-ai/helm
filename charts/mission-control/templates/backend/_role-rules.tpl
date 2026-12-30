@@ -173,4 +173,7 @@ the app-layer features.require() gate the backend enforces can never drift apart
     resources: ["leases"]
     verbs: ["create", "update", "patch", "delete"]
   {{- end }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list"]
 {{- end }}

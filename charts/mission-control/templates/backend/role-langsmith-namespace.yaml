@@ -8,8 +8,7 @@ mode, so existing installs are unaffected.
 */}}
 {{- $mcNamespace := .Values.namespace | default .Release.Namespace }}
 {{- $lsNamespace := include "missionControl.langsmithNamespace" . }}
-{{- $roleEnabled := eq (include "missionControl.roleEnabled" .) "true" }}
-{{- if and .Values.backend.rbac.create $roleEnabled (eq (include "missionControl.mode" .) "install") (ne $lsNamespace $mcNamespace) }}
+{{- if and .Values.backend.rbac.create (eq (include "missionControl.mode" .) "install") (ne $lsNamespace $mcNamespace) }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
