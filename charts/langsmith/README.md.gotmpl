@@ -57,6 +57,12 @@ Things worth planning for before you enable it:
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
+## Ingest object spool
+
+On S3-compatible blob storage (including bundled RustFS) or GCS, set `ingestQueue.s3Spool.enabled: true` to download frequently read objects once per ingest task rather than fetch individual ranges. Leave it off on Azure. This is independent of WAL batching and is off by default.
+
+By default the worker mounts a writable, disk-backed `emptyDir` at `TMPDIR`. With default spool settings, the volume is 12 GiB (10 GiB spool budget plus a 2 GiB buffer); the worker requests 12 GiB and limits ephemeral storage to 14 GiB. The chart preserves explicit ephemeral-storage resources and pod `fsGroup`. Ensure custom resources cover the volume size plus logs and the container writable layer, and that your `fsGroup` can write the volume. To keep your own writable `TMPDIR` mount and resource sizing, set `ingestQueue.tempStorage.managed: false`.
+
 ## Observability dashboards
 
 For tabbed Datadog and Grafana dashboards and component collection examples, see the [LangSmith observability bundle](examples/langsmith-observability/README.md). Import these definitions into your own monitoring instance. The standalone Classic-format SmithDB Grafana dashboard is available in the same bundle. All dashboard downloads now live in this bundle.

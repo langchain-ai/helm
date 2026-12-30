@@ -4310,6 +4310,20 @@ ingestQueue:
       canary:
         steps:
           - setWeight: 100
+  s3Spool:
+    # -- Download frequently read objects once per ingest task on S3 or GCS. Off by default.
+    enabled: false
+    # -- Minimum distinct ranges read before downloading an object. Empty uses the application default (2).
+    minRefs: ""
+    # -- Maximum object size eligible for download in MiB. Empty uses the application default (256).
+    maxMB: ""
+    # -- Process-wide spool budget in GiB. Empty uses the application default (10).
+    diskLimitGB: ""
+  tempStorage:
+    # -- Mount a disk-backed emptyDir for ingest temp files when a disk-backed feature is enabled. Set false if you already provide a writable TMPDIR and volume.
+    managed: true
+    # -- Extra space in the temp volume for non-spool files, in GiB.
+    bufferGi: 2
   deployment:
     replicas: 3
     labels: {}
