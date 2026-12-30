@@ -173,7 +173,10 @@ apiServer:
       cooldownPeriod: 300
       scaleDownStabilizationWindowSeconds: 300
   service:
-    type: LoadBalancer
+    # -- API Server Service type. Empty means ClusterIP for new installs. On upgrade, an existing
+    # Service of another type (from older charts that defaulted to LoadBalancer) makes the upgrade
+    # fail until you set this explicitly: LoadBalancer to keep it, ClusterIP to make the API internal.
+    type: ""
     httpPort: 80
     httpsPort: 443
     labels: {}
@@ -261,6 +264,8 @@ queue:
     minAvailable: 1
 
 postgres:
+  # Bundled PostgreSQL is for development/testing only; use external PostgreSQL in production.
+  # Bundled credentials default to postgres/postgres. To verify the server certificate, use a full connectionUrl (see the README).
   name: "postgres"
   external:
     # If enabled, use the following values to connect to an external database. This will also disable the

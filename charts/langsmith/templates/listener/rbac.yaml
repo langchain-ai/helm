@@ -113,7 +113,7 @@ metadata:
     {{- end }}
 subjects:
   - kind: ServiceAccount
-    name: {{ include "listener.serviceAccountName" $ }}
+    name: {{ include "langsmith.hostWorkerServiceAccountName" $ }}
     namespace: {{ $.Release.Namespace }}
 roleRef:
   kind: Role

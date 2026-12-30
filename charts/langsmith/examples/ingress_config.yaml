@@ -13,9 +13,12 @@ config:
 ingress:
   enabled: true
   ingressClassName: "alb"
+  annotations:
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-PQ-2025-09
+    alb.ingress.kubernetes.io/target-type: ip
   tls:
-    - secretName: "langsmith-tls"
-      hosts:
+    - hosts:
         - "smith.langchain.com"
 
 # By default, the frontend service is of type LoadBalancer.

@@ -8,6 +8,7 @@
 {{- end -}}
 {{- $chartEnv := concat $commonEnv (include "fleetTriggerServerEnvVars" . | fromYamlArray) -}}
 {{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" .Values.commonEnv "chart" $chartEnv "extraEnv" .Values.fleetTriggerServer.deployment.extraEnv) | fromYamlArray -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "fleet-trigger-server") | fromYamlArray -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.fleetTriggerServer.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.fleetTriggerServer.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}

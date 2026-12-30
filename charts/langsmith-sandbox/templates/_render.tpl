@@ -13,6 +13,144 @@ Common inputs:
 */ -}}
 
 {{- /*
+Host pools: extra sandbox-host Deployments, each on its own nodes, typically
+one per CPU architecture. The sandboxHost block is the default pool; each
+enabled entry of sandboxHost.pools adds a Deployment named
+<default name>-<pool> whose pods carry the default's labels plus
+sandbox.langsmith.com/host-pool=<pool>, so the host Service and PDB cover them.
+*/ -}}
+
+{{- /* langsmithSandbox.poolLabelKey: the pod label naming a host's pool. */ -}}
+{{- define "langsmithSandbox.poolLabelKey" -}}sandbox.langsmith.com/host-pool{{- end -}}
+
+{{- /* langsmithSandbox.enabledPools: JSON list of the enabled pool names in sandboxHost.pools (dict "pools"), sorted. */ -}}
+{{- define "langsmithSandbox.enabledPools" -}}
+{{- $names := list -}}
+{{- range $name, $pool := (.pools | default dict) -}}
+{{- if and (kindIs "map" $pool) $pool.enabled -}}
+{{- $names = append $names $name -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $names -}}
+{{- end -}}
+
+{{- /*
+langsmithSandbox.poolHost: the values a pool's Deployment renders from, set on
+.out as "sandboxHost" and "juicefs".
+  sandboxHost, juicefs  the default host's values blocks
+  pool                  the pool name
+  out                   dict receiving the result
+The pool's deployment and autoscaling overrides are merged over the default's:
+maps merge key by key, lists and scalars replace. Its nodeSelector replaces the
+default's and defaults to the pool label; its cacheDirs, when set, replace
+juicefs.hostMount.cacheDirs.
+*/ -}}
+{{- define "langsmithSandbox.poolHost" -}}
+{{- $pool := index .sandboxHost.pools .pool -}}
+{{- $host := mergeOverwrite (deepCopy (omit .sandboxHost "pools")) (deepCopy (pick $pool "deployment" "autoscaling")) -}}
+{{- $nodeSelector := (($pool.deployment | default dict).nodeSelector) | default (dict (include "langsmithSandbox.poolLabelKey" .) .pool) -}}
+{{- $_ := set $host.deployment "nodeSelector" (deepCopy $nodeSelector) -}}
+{{- $juicefs := deepCopy .juicefs -}}
+{{- with $pool.cacheDirs -}}
+{{- $_ := set $juicefs.hostMount "cacheDirs" (deepCopy .) -}}
+{{- end -}}
+{{- $_ := set .out "sandboxHost" $host -}}
+{{- $_ := set .out "juicefs" $juicefs -}}
+{{- end -}}
+
+{{- /*
+langsmithSandbox.validatePools: fails on a malformed sandboxHost.pools.
+  sandboxHost, juicefs  the default host's values blocks
+  prefix                the sandboxHost block's values path, for messages
+  name                  the default host Deployment's name
+*/ -}}
+{{- define "langsmithSandbox.validatePools" -}}
+{{- $in := . -}}
+{{- $pools := $in.sandboxHost.pools | default dict -}}
+{{- if not (kindIs "map" $pools) -}}
+{{- fail (printf "%s.pools must be a map of pool name to pool settings." $in.prefix) -}}
+{{- end -}}
+{{- range $name, $pool := $pools -}}
+{{- $path := printf "%s.pools.%s" $in.prefix $name -}}
+{{- if not (kindIs "map" $pool) -}}
+{{- fail (printf "%s must be a map." $path) -}}
+{{- end -}}
+{{- range $key, $_ := $pool -}}
+{{- if not (has $key (list "enabled" "deployment" "autoscaling" "cacheDirs")) -}}
+{{- fail (printf "%s.%s is not a pool setting. A pool takes enabled, deployment, autoscaling and cacheDirs; put Deployment settings such as nodeSelector under deployment." $path $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if and (hasKey $pool "enabled") (not (kindIs "bool" $pool.enabled)) -}}
+{{- fail (printf "%s.enabled must be true or false." $path) -}}
+{{- end -}}
+{{- if $pool.enabled -}}
+{{- if or (not (regexMatch "^[a-z0-9]([-a-z0-9]{0,48}[a-z0-9])?$" $name)) (eq $name "default") -}}
+{{- fail (printf "%s: a pool name must be a DNS label of up to 50 lowercase letters, digits or hyphens, other than default." $path) -}}
+{{- end -}}
+{{- if gt (len (printf "%s-%s" $in.name $name)) 63 -}}
+{{- fail (printf "%s: the pool's Deployment name %s-%s is longer than 63 characters. Use a shorter pool name." $path $in.name $name) -}}
+{{- end -}}
+{{- range $section := list "deployment" "autoscaling" -}}
+{{- $overrides := index $pool $section | default dict -}}
+{{- if not (kindIs "map" $overrides) -}}
+{{- fail (printf "%s.%s must be a map." $path $section) -}}
+{{- end -}}
+{{- range $key, $value := $overrides -}}
+{{- if kindIs "invalid" $value -}}
+{{- fail (printf "%s.%s.%s is null. Remove it to keep the default host's value." $path $section $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $out := dict -}}
+{{- $_ := include "langsmithSandbox.poolHost" (dict "sandboxHost" $in.sandboxHost "juicefs" $in.juicefs "pool" $name "out" $out) -}}
+{{- $d := $out.sandboxHost.deployment -}}
+{{- if and (hasKey $d.securityContext "privileged") (not $d.securityContext.privileged) -}}
+{{- fail (printf "%s.deployment.securityContext.privileged must be true: sandbox-host manages microVMs, network namespaces and mounts." $path) -}}
+{{- end -}}
+{{- if $d.securityContext.readOnlyRootFilesystem -}}
+{{- fail (printf "%s.deployment.securityContext.readOnlyRootFilesystem must not be true: sandbox-host unpacks the guest tools image on startup." $path) -}}
+{{- end -}}
+{{- $autoscaling := $out.sandboxHost.autoscaling -}}
+{{- if $autoscaling.enabled -}}
+{{- if lt (int $autoscaling.minReplicas) 1 -}}
+{{- fail (printf "%s.autoscaling.minReplicas must be at least 1: a pool's own hosts run its autoscaler." $path) -}}
+{{- end -}}
+{{- if lt (int $autoscaling.maxReplicas) (int $autoscaling.minReplicas) -}}
+{{- fail (printf "%s.autoscaling.maxReplicas must be greater than or equal to minReplicas." $path) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey $pool "cacheDirs" -}}
+{{- if not (kindIs "slice" $pool.cacheDirs) -}}
+{{- fail (printf "%s.cacheDirs must be a list of node host paths." $path) -}}
+{{- end -}}
+{{- if not $pool.cacheDirs -}}
+{{- fail (printf "%s.cacheDirs must contain at least one node host path, or be removed to use juicefs.hostMount.cacheDirs." $path) -}}
+{{- end -}}
+{{- $seen := dict -}}
+{{- range $cacheDir := $pool.cacheDirs -}}
+{{- if not (kindIs "string" $cacheDir) -}}
+{{- fail (printf "%s.cacheDirs entries must be strings." $path) -}}
+{{- end -}}
+{{- if or (eq $cacheDir "/") (not (hasPrefix "/" $cacheDir)) (ne (clean $cacheDir) $cacheDir) (contains ":" $cacheDir) -}}
+{{- fail (printf "%s.cacheDirs entry %q must be a normalized absolute path other than / and must not contain ':'." $path $cacheDir) -}}
+{{- end -}}
+{{- if hasKey $seen $cacheDir -}}
+{{- fail (printf "%s.cacheDirs contains duplicate path %q." $path $cacheDir) -}}
+{{- end -}}
+{{- $_ := set $seen $cacheDir true -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if include "langsmithSandbox.enabledPools" (dict "pools" $pools) | fromJsonArray -}}
+{{- $default := $in.sandboxHost -}}
+{{- if and (not $default.autoscaling.enabled) (lt (int $default.deployment.replicas) 1) -}}
+{{- fail (printf "%s.deployment.replicas must be at least 1 with host pools enabled: the default pool's hosts report every pool's hosts to LangSmith." $in.prefix) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- /*
 langsmithSandbox.render.hostDeployment
 
   selectorLabels      map, Deployment selector and anti-affinity labels
@@ -426,7 +564,7 @@ spec:
   {{- end }}
 {{- end -}}
 
-{{- /* langsmithSandbox.render.rbac: name, namespace, labels, annotations, serviceAccountName. */ -}}
+{{- /* langsmithSandbox.render.rbac: name, namespace, labels, annotations, serviceAccountName, and deploymentNames (the host Deployments, default [name]). */ -}}
 {{- define "langsmithSandbox.render.rbac" -}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -458,7 +596,9 @@ rules:
   resources:
   - deployments
   resourceNames:
-  - {{ .name }}
+  {{- range (.deploymentNames | default (list .name)) }}
+  - {{ . }}
+  {{- end }}
   verbs:
   - get
   - patch

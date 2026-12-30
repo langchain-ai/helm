@@ -49,7 +49,7 @@ Select exactly one `api_service` that emits your sandbox API spans. Selecting al
 
 The dashboard uses curated mixed-width rows, with fleet, public API, and execution panels near the top. Compact trends share three-panel rows. Dense charts and storage comparisons use half-width panels, while long-label rankings receive two-thirds or full width. The grid supports up to four headline cards per row; existing headline cards remain paired where the section has only two. Notes span the row.
 
-- **Fleet snapshots:** Live sandbox counts, ready-host counts, and the host ranking use five-minute windows, shown by the `5m` badge. Per-host samples align for up to 60 seconds. Ready/desired pool counts use `max` without interpolation so successive leaders do not add together. These counts require one selected cluster and namespace.
+- **Fleet snapshots:** Live sandbox counts, ready-host counts, and the host ranking use five-minute windows, shown by the `5m` badge. Per-host samples align for up to 60 seconds. Each host pool's autoscaler leader reports that pool's ready and desired counts. The per-pool panel takes `max` for each pool without interpolation, so successive leaders do not add together; select one cluster and namespace for it. Ready hosts adds the pools; in Datadog it can count a pool twice for a sample during a leader handoff.
 - **Historical views:** Other charts and totals follow the dashboard's selected range. Request and operation rankings show totals. The public HTTP latency ranking uses the whole-window p95 rather than averaging interval percentiles.
 - **Failure attribution:** Operation error totals include errors without a stage label. The separate unstaged-error total preserves these failures when the recorded-stage ranking has no data.
 - **Legend statistics:** `AVG` and `MAX` summarize plotted buckets, not event-weighted statistics over the entire selected range. Host histograms show mean durations; their charts are not percentile estimates.
@@ -99,7 +99,7 @@ Use Grafana 13 or later with an existing Prometheus data source. The Sandbox tab
 
 Counters use `rate` or `increase` before aggregation to handle per-process resets. Rankings and error totals use `increase` over the selected range; counts can be fractional because Prometheus extrapolates scrape boundaries. Time-series count panels show rolling increases over `$__rate_interval`, not disjoint Datadog buckets. Histogram means divide matching sum/count increases. No additional host percentile estimates are introduced.
 
-Snapshot panels have a five-minute panel range and evaluate gauges at its end, requiring a sample within 60 seconds. Ready/desired pool gauges use `max` rather than summing leader reports. Missing and zero-denominator results are not filled with zero. These rules preserve the diagnostic intent but do not imply identical values from two differently sampled monitoring backends.
+Snapshot panels have a five-minute panel range and evaluate gauges at its end, requiring a sample within 60 seconds. Ready/desired pool gauges take `max` within each pool rather than summing leader reports; Ready hosts then sums the pools. Missing and zero-denominator results are not filled with zero. These rules preserve the diagnostic intent but do not imply identical values from two differently sampled monitoring backends.
 
 ## Maintain the definition
 

@@ -280,6 +280,88 @@ tests:
           content:
             name: SMITHDB_MIGRATION__METASTORE__AWS_CREDENTIAL_OVERRIDES__REGION
             value: us-east-2
+  - it: should point the migration at a GCP BYOC destination through the Cloud SQL Auth Proxy
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+      commonEnv:
+        - { name: SH_TO_BYOC_S3_BUCKET, value: byoc-bucket }
+        - { name: SH_TO_BYOC_S3_ENDPOINT, value: "https://storage.googleapis.com" }
+      smithdb.migration.byocDestination:
+        enabled: true
+        cloud: gcp
+        metastore:
+          database: smithdb
+          username: sh-writer@sh-project.iam
+          instanceConnectionName: byoc-project:us-west1:byoc-metastore
+    template: smithdb/migration-job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE__TYPE
+            value: gcs
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE__GCS__BUCKET
+            value: byoc-bucket
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__OBJECT_STORE__GCS__BUCKET
+            value: byoc-bucket
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__DEFAULT_URI
+            value: gs://
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__HOST
+            value: 127.0.0.1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__PORT
+            value: "15432"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__USERNAME
+            value: sh-writer@sh-project.iam
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__USE_SSL
+            value: "false"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__METASTORE__IAM_AUTH_PROVIDER
+            value: aws
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: byoc-cloud-sql-proxy
+      - equal:
+          path: spec.template.spec.initContainers[0].restartPolicy
+          value: Always
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: --psc
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: --auto-iam-authn
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: --port=15432
+      - contains:
+          path: spec.template.spec.initContainers[0].args
+          content: byoc-project:us-west1:byoc-metastore
   - it: should configure Azure Blob Storage for SmithDB
     values:
       - ./values/smithdb-enabled.yaml
@@ -720,6 +802,38 @@ tests:
           content:
             name: SMITHDB_METASTORE_MIGRATE__METASTORE__USE_SSL
             value: "true"
+
+  - it: should let the metastore migration hook start before the chart creates its Secret
+    values:
+      - ./values/smithdb-enabled.yaml
+    template: smithdb/metastore-migration.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LANGSMITH_LICENSE_KEY
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-langsmith-secrets
+                key: langsmith_license_key
+                optional: true
+
+  - it: should keep the metastore migration license key required with an existing Secret
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.existingSecretName: langsmith-runtime
+    template: smithdb/metastore-migration.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LANGSMITH_LICENSE_KEY
+            valueFrom:
+              secretKeyRef:
+                name: langsmith-runtime
+                key: langsmith_license_key
+                optional: false
 
   - it: should size the generated PVC cache independently of node ephemeral storage
     values:
@@ -1356,7 +1470,6 @@ tests:
       - ./values/smithdb-enabled.yaml
     set:
       images.smithdbImage.tag: test-tag
-      config.blobStorage.enabled: true
       config.blobStorage.bucketName: langsmith-blob
       config.blobStorage.apiURL: http://blob-store:9000
       smithdb.langsmith.migration.enabled: true
@@ -1569,7 +1682,6 @@ tests:
     values:
       - ./values/smithdb-enabled.yaml
     set:
-      config.blobStorage.enabled: true
       config.blobStorage.engine: GCS
       config.blobStorage.bucketName: langsmith-gcs-blob
       config.blobStorage.apiURL: https://storage.googleapis.com
@@ -1634,7 +1746,6 @@ tests:
     values:
       - ./values/smithdb-enabled.yaml
     set:
-      config.blobStorage.enabled: true
       config.blobStorage.engine: Azure
       config.blobStorage.azureStorageAccountName: langsmithstorage
       config.blobStorage.azureStorageContainerName: langsmith-traces
@@ -2055,3 +2166,32 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: should trust config.customCa in smithdb workloads
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.customCa.secretName: custom-ca
+      config.customCa.secretKey: ca-bundle.crt
+    templates:
+      - smithdb/query-deployment.yaml
+      - smithdb/ingestion-deployment.yaml
+      - smithdb/compaction-deployment.yaml
+      - smithdb/compaction-worker-deployment.yaml
+      - smithdb/cluster-manager-deployment.yaml
+      - smithdb/metastore-migration.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SSL_CERT_FILE, value: /etc/ssl/certs/custom-ca-certificates.crt }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SSL_CERT_DIR, value: /etc/ssl/certs }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: langsmith-custom-ca, mountPath: /etc/ssl/certs/custom-ca-certificates.crt, subPath: ca-certificates.crt, readOnly: true }
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: langsmith-custom-ca
+            secret: { secretName: custom-ca, items: [{ key: ca-bundle.crt, path: ca-certificates.crt }] }

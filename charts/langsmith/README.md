@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.18.0-rc.74](https://img.shields.io/badge/Version-0.18.0--rc.74-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.18.26rc1](https://img.shields.io/badge/AppVersion-0.18.26rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.43](https://img.shields.io/badge/Version-0.19.0--rc.43-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -12,7 +12,15 @@ For information on how to use this chart, up-to-date release notes, and other gu
 
 | Repository | Name | Version |
 |------------|------|---------|
-| file://../langsmith-sandbox | langsmith-sandbox | >=0.18.0-0 <0.19.0-0 |
+| file://../langsmith-sandbox | langsmith-sandbox | >=0.19.0-0 <0.20.0-0 |
+
+## Managed Tools built-ins
+
+The built-in tool server deploys by default, with or without Fleet, so Tool Gateway can offer built-in integrations. It adds only the tool server and its supporting resources; Fleet agents, triggers, and Fleet-specific databases stay disabled unless Fleet is enabled. Built-in calls go through the Managed Tools API. Provider credentials and outbound access to the providers are still required.
+
+Set `fleetToolServer.enabled=false` to skip it, for example on air-gapped installs. Custom MCP servers do not require it.
+
+**Upgrading:** installs that previously ran without Fleet or Agent Builder gain a `fleet-tool-server` Deployment, Service, and ServiceAccount (plus an HPA and PodDisruptionBudget if `fleetToolServer.autoscaling` or `fleetToolServer.pdb` is enabled). Set `fleetToolServer.enabled=false` before upgrading if you do not want it.
 
 ## Sandboxes
 
@@ -49,7 +57,7 @@ Things worth planning for before you enable it:
 
 **LangSmith Intelligence.** `engine.intelligenceBaseUrl` defaults to `https://beacon.langchain.com/intelligence`, where Engine reports usage on your own model providers, authenticated with your license key. To also let Engine run on LangSmith Intelligence's models, set it to `https://beacon.aws.langchain.com/intelligence` and select LangSmith Intelligence under **Settings > Engine > Model providers**. Air-gapped installs with an offline license set it to `""`; Engine then runs only on your own model providers, and its usage goes out through **Settings > Usage export**.
 
-**Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox images are published for `linux/amd64` only. A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
+**Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox hosts run on `linux/amd64` or `linux/arm64` nodes; to run both, see [Sandbox host pools](#sandbox-host-pools). A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
@@ -63,13 +71,38 @@ When `sandboxes.enabled=true`, configure limits under `sandboxes.quotas`: `maxSa
 
 **Compatibility:** Configured sandbox quotas now apply to authenticated requests. Review existing Helm and organization-level quota overrides before upgrading.
 
+## Sandbox host pools
+
+`sandboxes.sandboxHost` runs one host Deployment, the default pool. Add a pool under `sandboxes.sandboxHost.pools` for each other kind of sandbox node: arm64 nodes beside amd64 ones, or a newer CPU generation beside the current one. An all-arm64 cluster needs no pool: put the default hosts on arm64 nodes with `sandboxes.sandboxHost.deployment.nodeSelector` and set `sandboxes.guestArchitecture: arm64`. This keeps amd64 hosts as the default pool and adds an arm64 pool and a pool for a newer amd64 generation:
+
+```yaml
+sandboxes:
+  guestArchitecture: amd64
+  sandboxHost:
+    deployment:
+      nodeSelector:
+        sandbox.langsmith.com/host: "true"
+        kubernetes.io/arch: amd64
+    pools:
+      arm64:
+        enabled: true
+        deployment:
+          nodeSelector:
+            sandbox.langsmith.com/host: "true"
+            kubernetes.io/arch: arm64
+      amd64-next:
+        enabled: true
+```
+
+Give each pool nodes that no other pool's node selector, the default's included, matches: `amd64-next` takes its default node selector, `sandbox.langsmith.com/host-pool: amd64-next`, so its nodes carry that label and not `sandbox.langsmith.com/host=true`. Saved memory resumes only on a host with the same CPU model, so a sandbox stopped on one generation resumes on a ready host of it, or boots from its disks when none is ready. `sandboxes.guestArchitecture` names the default pool's architecture, and is required once a pool is enabled: sandboxes that name no architecture, and snapshot builds, run on hosts of it. A pool inherits the default's `deployment` and `autoscaling` settings and overrides what it sets (maps merge key by key; lists and scalars, including `nodeSelector`, replace), takes its own `cacheDirs` for the JuiceFS cache, and runs as `<release-fullname>-<sandboxHost.name>-<pool>`. `sandboxes.sandboxHost.pdb` covers every pool with one budget. Mirror the sandbox-host image with every platform (`crane copy --all-platforms`), enable a pool only after every existing host runs a release that supports pools, and never delete a pool's Deployment with `--cascade=orphan`, which lets the default Deployment adopt its ReplicaSet. The `langsmith-sandbox` chart takes the same settings under `sandboxHost.pools` for a separate sandbox cluster.
+
 ## SmithDB resource tiers
 
 `smithdb.resourceTier` sets per-replica CPU, memory, and cache size for SmithDB components. The default is `small`. Query and ingestion mount a volume named `cache` at `/data`; compaction worker and the migration Job mount it at `/tmp` for scratch files. Each is a per-pod [generic ephemeral volume](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/#generic-ephemeral-volumes) on `smithdb.cache.storageClassName`, or the cluster default StorageClass when empty. Provision that StorageClass with at least 7000 IOPS and 1000 MiB/s. The migration Job's volume is 100Gi in every tier.
 
 Explicit component `resources` or `volumes` replace the tier values. Cache overrides must be named `cache` and use an `emptyDir` or inline ephemeral PVC; existing PVCs are unsupported. To cache on local SSD, set matching `emptyDir.sizeLimit` and `ephemeral-storage` requests and limits.
 
-The query disk cache limit is set automatically from the PVC storage request or, for `emptyDir`, the container's `ephemeral-storage` limit. Enabled `mutations`, `runRules`, and `statsQuery` use the query tier. Replica counts and autoscaling are configured per component.
+The query disk cache limit is set automatically from the PVC storage request or, for `emptyDir`, the container's `ephemeral-storage` limit. Enabled `mutations`, `runRules`, `statsQuery`, and `exportQuery` use the query tier. Replica counts and autoscaling are configured per component.
 
 | Component | Small | Medium | Large |
 |---|---|---|---|
@@ -81,7 +114,7 @@ The query disk cache limit is set automatically from the PVC storage request or,
 
 ### Unified topology
 
-`smithdb.topology: unified` replaces the components above with one `smithdb all` pod: no cluster manager, no compaction workers, and one cache volume. The process splits the volume between the query cache and ingestion staging, and mounts it at `/tmp` for compaction scratch. Memory and disk shares come from the pod's limits. `mutations`, `runRules`, and `statsQuery` are not supported in this topology. The pod runs one replica; use `cluster` when SmithDB needs to scale out.
+`smithdb.topology: unified` replaces the components above with one `smithdb all` pod: no cluster manager, no compaction workers, and one cache volume. The process splits the volume between the query cache and ingestion staging, and mounts it at `/tmp` for compaction scratch. Memory and disk shares come from the pod's limits. `mutations`, `runRules`, `statsQuery`, and `exportQuery` are not supported in this topology. The pod runs one replica; use `cluster` when SmithDB needs to scale out.
 
 | Tier | Small | Medium | Large |
 |---|---|---|---|
@@ -95,6 +128,28 @@ Online evaluations on trajectories use an internal gRPC listener in `platformBac
 
 The trajectory Service is cluster-internal; no public route is added. Trajectory processing can be memory intensive, consider setting [GOMEMLIMIT](https://pkg.go.dev/runtime#hdr-Environment_Variables) relative to your memory limit to mitigate OOMKilled errors for this service. If setting `GOMEMLIMIT` through `platformBackend.deployment.extraEnv`, account for the combined HTTP and trajectory workload and leave headroom below the container memory limit.
 
+## Deployments operator scope
+
+With `config.deployment.enabled=true`, the operator creates and updates the Deployments, StatefulSets, Services, and other resources that run each LangSmith Deployment. It manages:
+
+- the namespaces in `operator.watchNamespaces`, or the chart's namespace when that is empty, and
+- every namespace in `config.deployment.namespaces`.
+
+The chart grants the operator a Role and RoleBinding in each of these namespaces and no cluster-wide access. The chart's listener places deployments only in the chart's namespace and in `config.deployment.namespaces`, so the default covers every deployment it creates.
+
+Set `operator.watchNamespaces` only if deployments run in other namespaces, for example through listener permissions you added yourself:
+
+```yaml
+operator:
+  watchNamespaces: "langsmith,agents"
+```
+
+Use your own namespace names, separated by commas without spaces. Each listed namespace must exist before you install or upgrade. Without Gateway API or Istio, the operator also updates the shared Ingress in the LangSmith namespace, so include that namespace in the list. Do not let two operators manage the same namespace.
+
+Earlier chart versions gave the operator access to every namespace when `operator.watchNamespaces` was empty. Before upgrading, list any namespace that has deployments and is neither the chart's namespace nor in `config.deployment.namespaces`; the operator stops reconciling deployments in namespaces it does not manage.
+
+An operator that can create Deployments in a namespace can run them as any ServiceAccount in that namespace. Keep privileged ServiceAccounts out of the namespaces it manages, and use admission policies to limit which ServiceAccounts and pod settings deployments can use. By default the operator manages the chart's namespace, which also holds the listener's ServiceAccount and the LangSmith Secrets: a Deployment created there can run as that ServiceAccount or mount those Secrets, so protect the operator's token as you would those Secrets. With `operator.rbac.create=false`, the chart still sets which namespaces the operator watches but grants no permissions, so grant them yourself in those namespaces.
+
 ## Extra manifests
 
 `config.deployment.extraManifestsEnabled` defaults to `false`. Set it to `true` to let standalone self-hosted deployments declare extra ServiceAccounts and SecretProviderClasses. It needs `config.deployment.enabled=true` and the operator. The chart passes `LGP_EXTRA_MANIFESTS_ENABLED` to the operator and, through the shared ConfigMap, to the host backend, listener, and platform backend. Deployments on a remote listener are unsupported. Do not override the flag through environment values.
@@ -105,7 +160,7 @@ The API and the operator validate every manifest and return the reason for a rej
 
 Manifests are stored in plaintext in the LangSmith database and in the deployment's custom resource. Do not put credentials in them.
 
-Enabling the feature grants the operator SecretProviderClass `get`, `create`, `patch`, and `delete`. ServiceAccount permissions already exist. It adds no Secret or RBAC permissions. With `operator.rbac.create=false`, provision these permissions yourself.
+Enabling the feature grants the operator ServiceAccount and SecretProviderClass `get`, `create`, `patch`, and `delete`. Without the feature, the operator gets no ServiceAccount permissions. It adds no Secret or RBAC permissions. With `operator.rbac.create=false`, provision these permissions yourself.
 
 Scope each workload identity's federation to the namespace and the full prefixed ServiceAccount name. For Azure Key Vault, install the Secrets Store CSI driver and Azure provider, and configure Azure Workload Identity and the federated identity credential. This chart does not install those prerequisites.
 
@@ -113,17 +168,27 @@ The operator deletes removed objects only after the deployment's rollout complet
 
 ## Fleet agent access tokens
 
-`fleet.agentAccessToken.enabled` defaults to `false`. Set it to `true` to give Fleet's pods agent access tokens: short-lived signed tokens that name the agent and the user it acts for. Each Fleet pod trades its own Kubernetes service account token for them at the platform backend, so no API key is involved. It needs `fleet.enabled=true` and `config.hostname`.
+`fleet.agentAccessToken.enabled` defaults to `false`. Set it to `true` to give Fleet's pods agent access tokens: short-lived signed tokens that name the agent and the user it acts for. Each Fleet pod trades its own Kubernetes service account token for them at the platform backend, so no API key is involved. It needs `fleet.enabled=true`, `config.hostname`, and an RSA key in `config.signingJwks`.
 
 **Coordinated upgrade required:** enable it only with platform backend and Fleet images that support agent access tokens. This chart does not change image tags.
 
-You provide the RSA private key that signs the tokens, as a JSON Web Key Set. One way to create it, with Node.js:
+The tokens are signed by the first RSA key after key 0 in `config.signingJwks`. Key 0 must be an Ed25519 key: it signs LangSmith's own tokens.
+
+If you don't set `config.signingJwks` yet, create a key set with both keys. One way, with Node.js:
 
 ```bash
-node -e 'const c=require("node:crypto"); const {privateKey}=c.generateKeyPairSync("rsa",{modulusLength:3072}); process.stdout.write(JSON.stringify({keys:[{...privateKey.export({format:"jwk"}),kid:c.randomUUID(),alg:"RS256",use:"sig"}]}))' > agent-access-token-jwks.json
+node -e 'const c=require("node:crypto"); const jwk=(k,extra)=>({...k.export({format:"jwk"}),kid:c.randomUUID(),use:"sig",...extra}); const ed=c.generateKeyPairSync("ed25519").privateKey; const rsa=c.generateKeyPairSync("rsa",{modulusLength:3072}).privateKey; process.stdout.write(JSON.stringify({keys:[jwk(ed,{alg:"EdDSA"}),jwk(rsa,{alg:"RS256"})]}))' > signing-jwks.json
 ```
 
-Pass it with `--set-file fleet.agentAccessToken.signingJwks=agent-access-token-jwks.json`, and never commit the file. The chart stores the key set in its managed Secret as `agent_access_token_signing_jwks`. With `config.existingSecretName` or `config.disableSecretCreation`, put the key set in your Secret under that key instead, and leave `fleet.agentAccessToken.signingJwks` empty.
+If you already set it and it has no RSA key after key 0, append one:
+
+```bash
+node -e 'const c=require("node:crypto"); const jwks=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const {privateKey}=c.generateKeyPairSync("rsa",{modulusLength:3072}); jwks.keys.push({...privateKey.export({format:"jwk"}),kid:c.randomUUID(),alg:"RS256",use:"sig"}); process.stdout.write(JSON.stringify(jwks))' < signing-jwks.json > signing-jwks-with-rsa.json
+```
+
+Pass the result with `--set-file config.signingJwks=<file>`, and never commit the file. With `config.existingSecretName` or `config.disableSecretCreation`, put it in your Secret under `langsmith_signing_jwks` instead. Setting `config.signingJwks` also turns on the OAuth authorization server and the remote MCP server, and its first RSA key also signs the workload identity tokens that sandboxes use with cloud providers.
+
+If a release candidate of this chart had you set `fleet.agentAccessToken.signingJwks`, move that RSA key into `config.signingJwks` after key 0, and unset `fleet.agentAccessToken.signingJwks`; the chart refuses to render while it is set. If you kept the key in your own Secret under `agent_access_token_signing_jwks`, move it into `langsmith_signing_jwks` after key 0. With no key set yet, create one with the first command, then replace its RSA key with yours.
 
 When the feature is on, the chart:
 
@@ -131,6 +196,7 @@ When the feature is on, the chart:
 - tells the platform backend which service accounts belong to Fleet. They map to one deployment ID, derived from the release name and namespace, so it stays the same across upgrades. Fleet names the same ID when its sandboxes ask for tokens.
 - creates a ClusterRole and a ClusterRoleBinding for the platform backend. With them, the platform backend checks each pod token's signature against the cluster's service account keys (`/openid/v1/jwks`), then asks the Kubernetes API server to confirm the token with a TokenReview.
 - creates a Role and a RoleBinding in the release namespace. With them, the platform backend reads the pod each token names, then its ReplicaSet and its Deployment, and accepts the token only when Fleet's own Deployment runs that pod. A pod that merely runs as a Fleet service account gets no token.
+- sets the Tool Gateway's audience to the platform backend's in-cluster URL plus `/v1/managed-tools`, the audience Fleet asks for, so the gateway checks the tokens Fleet sends it.
 
 If the cluster does not serve `/openid/v1/jwks`, the platform backend relies on the TokenReview alone and logs a warning.
 
@@ -138,14 +204,217 @@ To grant that access yourself, set `platformBackend.rbac.create=false`. Then giv
 
 Each Fleet pod needs a service account of its own, because the platform backend accepts each account's tokens from one Deployment only: keep `fleet.apiServer.serviceAccount.create` and `fleet.queue.serviceAccount.create` at `true`, or name a different account you created for each. The platform backend needs one too while the chart creates its ClusterRoleBinding, and it must keep `platformBackend.serviceAccount.automountServiceAccountToken=true`. The chart refuses to render otherwise.
 
-Systems that check the tokens, such as an egress gateway, fetch the public keys from `https://<config.hostname>[/<config.basePath>]/api/v1/agent-auth/.well-known/jwks.json`. Set `fleet.agentAccessToken.egressAudience` to the audience your gateway expects. Fleet then sends a token for that audience on its model and tool requests.
+Systems that check the tokens, such as an egress gateway, fetch the public keys from `https://<config.hostname>[/<config.basePath>]/api/v1/agent-auth/.well-known/jwks.json`. They should check each token's issuer (`https://<config.hostname>[/<config.basePath>]/api/v1/agent-auth`), its `typ` header (`at+jwt`) and its audience. Set `fleet.agentAccessToken.egressAudience` to the audience your gateway expects. Fleet then sends a token for that audience on its model and tool requests.
 
-To rotate the signing key, put the new key first in the set and keep the old key after it. The first key signs, and every key in the set verifies. Remove the old key once your gateways have fetched the new public keys and the last tokens signed with the old key have expired; tokens last 5 minutes. With the chart's managed Secret, an upgrade restarts the platform backend. With your own Secret, restart it yourself (`kubectl rollout restart`).
+To rotate the RSA key, append the new key after the old one and upgrade: it is published but does not sign yet. Once the systems that check the tokens have fetched it, move it before the old one and upgrade again; the first RSA key after key 0 signs. Remove the old key once the last tokens it signed have expired; tokens last 5 minutes. With the chart's managed Secret, an upgrade restarts the platform backend. With your own Secret, restart it yourself (`kubectl rollout restart`).
+
+## Pod identity for LangSmith Deployments
+
+`config.deployment.podIdentityEnabled` defaults to `false`. Set it to `true` to give each standalone LangSmith Deployment its own service account and pod token. The platform backend checks the pod token with the Kubernetes TokenReview API and trades it for short-lived agent access tokens.
+
+**Coordinated upgrade required:** turn it on only with a platform backend image that reviews the pod tokens of any LangSmith Deployment, not only Fleet's.
+
+It needs `config.deployment.enabled=true`, `operator.enabled=true`, `config.deployment.extraManifestsEnabled=true`, `config.hostname` and an RSA key after key 0 in `config.signingJwks`. The platform backend needs a service account of its own. Deployments must run in the release namespace, because the platform backend gives no tokens to pods in other namespaces. So the chart refuses `config.deployment.namespaces` entries outside it. From langgraph-api 0.19.0, an Agent Server checks its token when a run starts.
+
+The chart creates the same platform backend roles as for Fleet's tokens. To grant them yourself, set `platformBackend.rbac.create=false` and grant the permissions listed in the Fleet section above.
+
+A deployment gets its service account and pod token at its next deploy, so redeploy existing deployments after you turn this on.
 
 ## General parameters
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| askEngine.apiServer.autoscaling.enabled | bool | `false` |  |
+| askEngine.apiServer.autoscaling.keda.cooldownPeriod | int | `300` |  |
+| askEngine.apiServer.autoscaling.keda.enabled | bool | `false` |  |
+| askEngine.apiServer.autoscaling.keda.pollingInterval | int | `30` |  |
+| askEngine.apiServer.autoscaling.keda.scaleDownStabilizationWindowSeconds | int | `300` |  |
+| askEngine.apiServer.autoscaling.maxReplicas | int | `5` |  |
+| askEngine.apiServer.autoscaling.minReplicas | int | `1` |  |
+| askEngine.apiServer.autoscaling.targetCPUUtilizationPercentage | int | `80` |  |
+| askEngine.apiServer.containerPort | int | `8000` |  |
+| askEngine.apiServer.deployment.affinity | object | `{}` |  |
+| askEngine.apiServer.deployment.annotations | object | `{}` |  |
+| askEngine.apiServer.deployment.envFrom | list | `[]` |  |
+| askEngine.apiServer.deployment.extraEnv | list | `[]` |  |
+| askEngine.apiServer.deployment.initContainers | list | `[]` |  |
+| askEngine.apiServer.deployment.labels | object | `{}` |  |
+| askEngine.apiServer.deployment.lifecycle | object | `{}` |  |
+| askEngine.apiServer.deployment.livenessProbe.failureThreshold | int | `6` |  |
+| askEngine.apiServer.deployment.livenessProbe.httpGet.path | string | `"/ok?check_db=0"` |  |
+| askEngine.apiServer.deployment.livenessProbe.httpGet.port | int | `8000` |  |
+| askEngine.apiServer.deployment.livenessProbe.periodSeconds | int | `10` |  |
+| askEngine.apiServer.deployment.livenessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.apiServer.deployment.nodeSelector | object | `{}` |  |
+| askEngine.apiServer.deployment.podSecurityContext | object | `{}` |  |
+| askEngine.apiServer.deployment.priorityClassName | string | `""` |  |
+| askEngine.apiServer.deployment.readinessProbe.failureThreshold | int | `3` |  |
+| askEngine.apiServer.deployment.readinessProbe.httpGet.path | string | `"/ok?check_db=0"` |  |
+| askEngine.apiServer.deployment.readinessProbe.httpGet.port | int | `8000` |  |
+| askEngine.apiServer.deployment.readinessProbe.periodSeconds | int | `10` |  |
+| askEngine.apiServer.deployment.readinessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.apiServer.deployment.replicaCount | int | `1` |  |
+| askEngine.apiServer.deployment.resources | object | `{}` |  |
+| askEngine.apiServer.deployment.securityContext | object | `{}` |  |
+| askEngine.apiServer.deployment.sidecars | list | `[]` |  |
+| askEngine.apiServer.deployment.startupProbe.failureThreshold | int | `6` |  |
+| askEngine.apiServer.deployment.startupProbe.httpGet.path | string | `"/ok?check_db=1"` |  |
+| askEngine.apiServer.deployment.startupProbe.httpGet.port | int | `8000` |  |
+| askEngine.apiServer.deployment.startupProbe.periodSeconds | int | `10` |  |
+| askEngine.apiServer.deployment.startupProbe.timeoutSeconds | int | `1` |  |
+| askEngine.apiServer.deployment.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.apiServer.deployment.tolerations | list | `[]` |  |
+| askEngine.apiServer.deployment.volumeMounts | list | `[]` |  |
+| askEngine.apiServer.deployment.volumes | list | `[]` |  |
+| askEngine.apiServer.name | string | `"api-server"` |  |
+| askEngine.apiServer.pdb.enabled | bool | `false` |  |
+| askEngine.apiServer.pdb.minAvailable | int | `1` |  |
+| askEngine.apiServer.service.annotations | object | `{}` |  |
+| askEngine.apiServer.service.httpPort | int | `80` |  |
+| askEngine.apiServer.service.labels | object | `{}` |  |
+| askEngine.apiServer.service.type | string | `"ClusterIP"` |  |
+| askEngine.apiServer.serviceAccount.annotations | object | `{}` |  |
+| askEngine.apiServer.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.apiServer.serviceAccount.create | bool | `true` |  |
+| askEngine.apiServer.serviceAccount.labels | object | `{}` |  |
+| askEngine.apiServer.serviceAccount.name | string | `""` |  |
+| askEngine.enabled | bool | `false` | Runs LangSmith Chat (ask-engine). Needs config.hostname and polly.encryptionKey. |
+| askEngine.namePrefix | string | `"ask-engine"` |  |
+| askEngine.postgres.containerPort | int | `5432` |  |
+| askEngine.postgres.external.connectionUrl | string | `""` |  |
+| askEngine.postgres.external.database | string | `"postgres"` |  |
+| askEngine.postgres.external.enabled | bool | `false` |  |
+| askEngine.postgres.external.existingSecretName | string | `""` |  |
+| askEngine.postgres.external.host | string | `""` |  |
+| askEngine.postgres.external.iamProvider | string | `""` |  |
+| askEngine.postgres.external.password | string | `"postgres"` |  |
+| askEngine.postgres.external.port | string | `"5432"` |  |
+| askEngine.postgres.external.schema | string | `"public"` |  |
+| askEngine.postgres.external.user | string | `"postgres"` |  |
+| askEngine.postgres.name | string | `"postgres"` |  |
+| askEngine.postgres.pdb.enabled | bool | `false` |  |
+| askEngine.postgres.pdb.minAvailable | int | `1` |  |
+| askEngine.postgres.service.annotations | object | `{}` |  |
+| askEngine.postgres.service.labels | object | `{}` |  |
+| askEngine.postgres.service.port | int | `5432` |  |
+| askEngine.postgres.service.type | string | `"ClusterIP"` |  |
+| askEngine.postgres.serviceAccount.annotations | object | `{}` |  |
+| askEngine.postgres.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.postgres.serviceAccount.create | bool | `true` |  |
+| askEngine.postgres.serviceAccount.labels | object | `{}` |  |
+| askEngine.postgres.serviceAccount.name | string | `""` |  |
+| askEngine.postgres.statefulSet.affinity | object | `{}` |  |
+| askEngine.postgres.statefulSet.annotations | object | `{}` |  |
+| askEngine.postgres.statefulSet.command | list | `[]` |  |
+| askEngine.postgres.statefulSet.extraContainerConfig | object | `{}` |  |
+| askEngine.postgres.statefulSet.extraEnv | list | `[]` |  |
+| askEngine.postgres.statefulSet.labels | object | `{}` |  |
+| askEngine.postgres.statefulSet.lifecycle | object | `{}` |  |
+| askEngine.postgres.statefulSet.nodeSelector | object | `{}` |  |
+| askEngine.postgres.statefulSet.persistence.enabled | bool | `true` |  |
+| askEngine.postgres.statefulSet.persistence.size | string | `"8Gi"` |  |
+| askEngine.postgres.statefulSet.persistence.storageClassName | string | `""` |  |
+| askEngine.postgres.statefulSet.persistentVolumeClaimRetentionPolicy | object | `{}` |  |
+| askEngine.postgres.statefulSet.podSecurityContext | object | `{}` |  |
+| askEngine.postgres.statefulSet.priorityClassName | string | `""` |  |
+| askEngine.postgres.statefulSet.resources | object | `{}` |  |
+| askEngine.postgres.statefulSet.securityContext | object | `{}` |  |
+| askEngine.postgres.statefulSet.sidecars | list | `[]` |  |
+| askEngine.postgres.statefulSet.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.postgres.statefulSet.tolerations | list | `[]` |  |
+| askEngine.postgres.statefulSet.updateStrategy | object | `{}` | Optional StatefulSet update strategy for the in-chart ask-engine PostgreSQL instance. Leave unset to keep the Kubernetes default RollingUpdate behavior. |
+| askEngine.postgres.statefulSet.volumeMounts | list | `[]` |  |
+| askEngine.postgres.statefulSet.volumes | list | `[]` |  |
+| askEngine.queue.autoscaling.enabled | bool | `false` |  |
+| askEngine.queue.autoscaling.keda.cooldownPeriod | int | `300` |  |
+| askEngine.queue.autoscaling.keda.enabled | bool | `false` |  |
+| askEngine.queue.autoscaling.keda.pollingInterval | int | `30` |  |
+| askEngine.queue.autoscaling.keda.scaleDownStabilizationWindowSeconds | int | `300` |  |
+| askEngine.queue.autoscaling.maxReplicas | int | `5` |  |
+| askEngine.queue.autoscaling.minReplicas | int | `1` |  |
+| askEngine.queue.autoscaling.targetCPUUtilizationPercentage | int | `80` |  |
+| askEngine.queue.containerPort | int | `8000` |  |
+| askEngine.queue.deployment.affinity | object | `{}` |  |
+| askEngine.queue.deployment.annotations | object | `{}` |  |
+| askEngine.queue.deployment.envFrom | list | `[]` |  |
+| askEngine.queue.deployment.extraEnv | list | `[]` |  |
+| askEngine.queue.deployment.labels | object | `{}` |  |
+| askEngine.queue.deployment.lifecycle | object | `{}` |  |
+| askEngine.queue.deployment.livenessProbe.failureThreshold | int | `6` |  |
+| askEngine.queue.deployment.livenessProbe.httpGet.path | string | `"/ok"` |  |
+| askEngine.queue.deployment.livenessProbe.httpGet.port | int | `8000` |  |
+| askEngine.queue.deployment.livenessProbe.periodSeconds | int | `10` |  |
+| askEngine.queue.deployment.livenessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.queue.deployment.nodeSelector | object | `{}` |  |
+| askEngine.queue.deployment.podSecurityContext | object | `{}` |  |
+| askEngine.queue.deployment.priorityClassName | string | `""` |  |
+| askEngine.queue.deployment.readinessProbe.failureThreshold | int | `6` |  |
+| askEngine.queue.deployment.readinessProbe.httpGet.path | string | `"/ok"` |  |
+| askEngine.queue.deployment.readinessProbe.httpGet.port | int | `8000` |  |
+| askEngine.queue.deployment.readinessProbe.periodSeconds | int | `10` |  |
+| askEngine.queue.deployment.readinessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.queue.deployment.replicaCount | int | `1` |  |
+| askEngine.queue.deployment.resources | object | `{}` |  |
+| askEngine.queue.deployment.securityContext | object | `{}` |  |
+| askEngine.queue.deployment.sidecars | list | `[]` |  |
+| askEngine.queue.deployment.startupProbe.failureThreshold | int | `6` |  |
+| askEngine.queue.deployment.startupProbe.httpGet.path | string | `"/ok"` |  |
+| askEngine.queue.deployment.startupProbe.httpGet.port | int | `8000` |  |
+| askEngine.queue.deployment.startupProbe.periodSeconds | int | `10` |  |
+| askEngine.queue.deployment.startupProbe.timeoutSeconds | int | `1` |  |
+| askEngine.queue.deployment.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.queue.deployment.tolerations | list | `[]` |  |
+| askEngine.queue.deployment.volumeMounts | list | `[]` |  |
+| askEngine.queue.deployment.volumes | list | `[]` |  |
+| askEngine.queue.enabled | bool | `true` |  |
+| askEngine.queue.name | string | `"queue"` |  |
+| askEngine.queue.numberOfJobsPerWorker | int | `10` |  |
+| askEngine.queue.pdb.enabled | bool | `false` |  |
+| askEngine.queue.pdb.minAvailable | int | `1` |  |
+| askEngine.queue.serviceAccount.annotations | object | `{}` |  |
+| askEngine.queue.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.queue.serviceAccount.create | bool | `true` |  |
+| askEngine.queue.serviceAccount.labels | object | `{}` |  |
+| askEngine.queue.serviceAccount.name | string | `""` |  |
+| askEngine.redis.containerPort | int | `6379` |  |
+| askEngine.redis.external.connectionUrl | string | `""` |  |
+| askEngine.redis.external.enabled | bool | `false` |  |
+| askEngine.redis.external.existingSecretName | string | `""` |  |
+| askEngine.redis.external.iamProvider | string | `""` |  |
+| askEngine.redis.name | string | `"redis"` |  |
+| askEngine.redis.pdb.enabled | bool | `false` |  |
+| askEngine.redis.pdb.minAvailable | int | `1` |  |
+| askEngine.redis.service.annotations | object | `{}` |  |
+| askEngine.redis.service.labels | object | `{}` |  |
+| askEngine.redis.service.port | int | `6379` |  |
+| askEngine.redis.service.type | string | `"ClusterIP"` |  |
+| askEngine.redis.serviceAccount.annotations | object | `{}` |  |
+| askEngine.redis.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.redis.serviceAccount.create | bool | `true` |  |
+| askEngine.redis.serviceAccount.labels | object | `{}` |  |
+| askEngine.redis.serviceAccount.name | string | `""` |  |
+| askEngine.redis.statefulSet.affinity | object | `{}` |  |
+| askEngine.redis.statefulSet.annotations | object | `{}` |  |
+| askEngine.redis.statefulSet.command | list | `[]` |  |
+| askEngine.redis.statefulSet.extraContainerConfig | object | `{}` |  |
+| askEngine.redis.statefulSet.extraEnv | list | `[]` |  |
+| askEngine.redis.statefulSet.labels | object | `{}` |  |
+| askEngine.redis.statefulSet.lifecycle | object | `{}` |  |
+| askEngine.redis.statefulSet.nodeSelector | object | `{}` |  |
+| askEngine.redis.statefulSet.persistence.enabled | bool | `true` |  |
+| askEngine.redis.statefulSet.persistence.size | string | `"8Gi"` |  |
+| askEngine.redis.statefulSet.persistence.storageClassName | string | `""` |  |
+| askEngine.redis.statefulSet.persistentVolumeClaimRetentionPolicy | object | `{}` |  |
+| askEngine.redis.statefulSet.podSecurityContext | object | `{}` |  |
+| askEngine.redis.statefulSet.priorityClassName | string | `""` |  |
+| askEngine.redis.statefulSet.resources | object | `{}` |  |
+| askEngine.redis.statefulSet.securityContext | object | `{}` |  |
+| askEngine.redis.statefulSet.sidecars | list | `[]` |  |
+| askEngine.redis.statefulSet.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.redis.statefulSet.tolerations | list | `[]` |  |
+| askEngine.redis.statefulSet.updateStrategy | object | `{}` | Optional StatefulSet update strategy for the in-chart ask-engine Redis instance. Leave unset to keep the Kubernetes default RollingUpdate behavior. |
+| askEngine.redis.statefulSet.volumeMounts | list | `[]` |  |
+| askEngine.redis.statefulSet.volumes | list | `[]` |  |
 | clusterDomain | string | `"cluster.local"` | Kubernetes cluster domain. Only change if not using 'cluster.local' |
 | commonAnnotations | object | `{}` | Annotations that will be applied to all resources created by the chart |
 | commonDnsConfig | object | `{"options":[{"name":"ndots","value":"4"}]}` | Set to null to disable and use Kubernetes defaults (ndots: 5). |
@@ -200,7 +469,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | engineInsightsAgent.apiServer.deployment.securityContext | object | `{}` |  |
 | engineInsightsAgent.apiServer.deployment.sidecars | list | `[]` |  |
 | engineInsightsAgent.apiServer.deployment.startupProbe.exec | string | `nil` |  |
-| engineInsightsAgent.apiServer.deployment.startupProbe.failureThreshold | int | `6` |  |
+| engineInsightsAgent.apiServer.deployment.startupProbe.failureThreshold | int | `30` |  |
 | engineInsightsAgent.apiServer.deployment.startupProbe.httpGet.path | string | `"/ok?check_db=1"` |  |
 | engineInsightsAgent.apiServer.deployment.startupProbe.httpGet.port | int | `8000` |  |
 | engineInsightsAgent.apiServer.deployment.startupProbe.periodSeconds | int | `10` |  |
@@ -299,7 +568,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | engineInsightsAgent.queue.deployment.resources | object | `{}` |  |
 | engineInsightsAgent.queue.deployment.securityContext | object | `{}` |  |
 | engineInsightsAgent.queue.deployment.sidecars | list | `[]` |  |
-| engineInsightsAgent.queue.deployment.startupProbe.failureThreshold | int | `6` |  |
+| engineInsightsAgent.queue.deployment.startupProbe.failureThreshold | int | `30` |  |
 | engineInsightsAgent.queue.deployment.startupProbe.httpGet.path | string | `"/ok"` |  |
 | engineInsightsAgent.queue.deployment.startupProbe.httpGet.port | int | `8000` |  |
 | engineInsightsAgent.queue.deployment.startupProbe.periodSeconds | int | `10` |  |
@@ -358,8 +627,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | engineInsightsAgent.redis.statefulSet.volumeMounts | list | `[]` |  |
 | engineInsightsAgent.redis.statefulSet.volumes | list | `[]` |  |
 | fleet.agentAccessToken.egressAudience | string | `""` | Audience that your egress gateway checks in agent access tokens. Optional. |
-| fleet.agentAccessToken.enabled | bool | `false` | Give Fleet's pods signed agent access tokens. Each pod trades its Kubernetes service account token for short-lived tokens that name the agent and the user. Needs `config.hostname`. See the Fleet agent access tokens section. |
-| fleet.agentAccessToken.signingJwks | string | `""` | JSON Web Key Set with the RSA private key that signs agent access tokens. Stored in the chart-managed Secret as `agent_access_token_signing_jwks`. With `config.existingSecretName` or `config.disableSecretCreation`, add that key to your Secret instead. |
+| fleet.agentAccessToken.enabled | bool | `false` | Give Fleet's pods signed agent access tokens. Each pod trades its Kubernetes service account token for short-lived tokens that name the agent and the user. Needs `config.hostname` and an RSA key after key 0 in `config.signingJwks`. See the Fleet agent access tokens section. |
 | fleet.apiServer.autoscaling.enabled | bool | `false` |  |
 | fleet.apiServer.autoscaling.keda.cooldownPeriod | int | `300` |  |
 | fleet.apiServer.autoscaling.keda.enabled | bool | `false` |  |
@@ -687,33 +955,39 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | gateway.sectionName | string | `""` |  |
 | images.aceBackendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.aceBackendImage.repository | string | `"docker.io/langchain/langsmith-ace-backend"` |  |
-| images.aceBackendImage.tag | string | `"0.18.26rc1"` |  |
+| images.aceBackendImage.tag | string | `"0.19.14rc1"` |  |
 | images.agentBuilderImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.agentBuilderImage.repository | string | `"docker.io/langchain/agent-builder-deep-agent"` |  |
-| images.agentBuilderImage.tag | string | `"0.18.26rc1"` |  |
+| images.agentBuilderImage.tag | string | `"0.19.14rc1"` |  |
+| images.askEngineImage.pullPolicy | string | `"IfNotPresent"` |  |
+| images.askEngineImage.repository | string | `"docker.io/langchain/langsmith-ask-engine"` |  |
+| images.askEngineImage.tag | string | `""` | Release tag. Empty resolves to the chart's appVersion. |
 | images.backendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.backendImage.repository | string | `"docker.io/langchain/langsmith-backend"` |  |
-| images.backendImage.tag | string | `"0.18.26rc1"` |  |
+| images.backendImage.tag | string | `"0.19.14rc1"` |  |
 | images.clickhouseImage.pullPolicy | string | `"Always"` |  |
 | images.clickhouseImage.repository | string | `"docker.io/clickhouse/clickhouse-server"` |  |
 | images.clickhouseImage.tag | string | `"26.3.62.3"` |  |
+| images.cloudSqlProxyImage.pullPolicy | string | `"IfNotPresent"` |  |
+| images.cloudSqlProxyImage.repository | string | `"gcr.io/cloud-sql-connectors/cloud-sql-proxy"` |  |
+| images.cloudSqlProxyImage.tag | string | `"2.26.0"` |  |
 | images.deploymentDbImage.repository | string | `"docker.io/pgvector/pgvector"` |  |
 | images.deploymentDbImage.tag | string | `"pg15"` |  |
 | images.deploymentRedisImage.repository | string | `"docker.io/redis"` |  |
 | images.deploymentRedisImage.tag | string | `"7"` |  |
 | images.engineInsightsAgentImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.engineInsightsAgentImage.repository | string | `"docker.io/langchain/langsmith-insights-engine"` |  |
-| images.engineInsightsAgentImage.tag | string | `"0.18.26rc1"` |  |
+| images.engineInsightsAgentImage.tag | string | `"0.19.14rc1"` |  |
 | images.frontendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.frontendImage.repository | string | `"docker.io/langchain/langsmith-frontend"` |  |
-| images.frontendImage.tag | string | `"0.18.26rc1"` |  |
+| images.frontendImage.tag | string | `"0.19.14rc1"` |  |
 | images.imagePullSecrets | list | `[]` | Secrets with credentials to pull images from a private registry. Specified as name: value. |
 | images.operatorImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.operatorImage.repository | string | `"docker.io/langchain/langgraph-operator"` |  |
-| images.operatorImage.tag | string | `"0.1.66"` |  |
+| images.operatorImage.tag | string | `"0.1.67"` |  |
 | images.pollyAgentImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.pollyAgentImage.repository | string | `"docker.io/langchain/langsmith-polly"` |  |
-| images.pollyAgentImage.tag | string | `"0.18.26rc1"` |  |
+| images.pollyAgentImage.tag | string | `"0.19.14rc1"` |  |
 | images.postgresImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.postgresImage.repository | string | `"docker.io/postgres"` |  |
 | images.postgresImage.tag | string | `"14.7"` |  |
@@ -724,11 +998,14 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | images.redisImage.repository | string | `"docker.io/redis"` |  |
 | images.redisImage.tag | string | `"7"` |  |
 | images.registry | string | `""` | If supplied, all children <image_name>.repository values will be prepended with this registry name + `/` |
-| images.sandboxHostImage | object | `{"pullPolicy":"IfNotPresent","repository":"docker.io/langchain/sandbox-host","tag":"0.18.26rc1"}` | sandbox-host image. Only used when sandboxes.enabled is true. |
-| images.sandboxHostImage.tag | string | `"0.18.26rc1"` | Release tag, kept equal to the chart's appVersion and the other LangSmith image tags so the release bump moves them together, including on a Helm upgrade that reuses the previous values. An empty tag also resolves to the appVersion. |
+| images.rustfsImage.pullPolicy | string | `"IfNotPresent"` |  |
+| images.rustfsImage.repository | string | `"docker.io/rustfs/rustfs"` |  |
+| images.rustfsImage.tag | string | `"1.0.0-beta.7"` |  |
+| images.sandboxHostImage | object | `{"pullPolicy":"IfNotPresent","repository":"docker.io/langchain/sandbox-host","tag":"0.19.14rc1"}` | sandbox-host image. Only used when sandboxes.enabled is true. |
+| images.sandboxHostImage.tag | string | `"0.19.14rc1"` | Release tag, kept equal to the chart's appVersion and the other LangSmith image tags so the release bump moves them together, including on a Helm upgrade that reuses the previous values. An empty tag also resolves to the appVersion. |
 | images.smithdbImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.smithdbImage.repository | string | `"docker.io/langchain/smithdb"` |  |
-| images.smithdbImage.tag | string | `"0.18.26rc1"` |  |
+| images.smithdbImage.tag | string | `"0.19.14rc1"` |  |
 | ingestQueue.autoscaling.hpa.enabled | bool | `false` |  |
 | ingestQueue.autoscaling.hpa.maxReplicas | int | `10` |  |
 | ingestQueue.autoscaling.hpa.minReplicas | int | `3` |  |
@@ -823,6 +1100,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | istioGateway.labels | object | `{}` |  |
 | istioGateway.name | string | `"istio-gateway"` |  |
 | istioGateway.namespace | string | `"istio-system"` |  |
+| istioGateway.virtualService.enabled | bool | `true` | BYOC only. Leave enabled. |
 | nameOverride | string | `""` | Provide a name in place of `langsmith` |
 | namespace | string | `""` | Namespace to install the chart into. If not set, will use the namespace of the current context. |
 | polly.apiServer.autoscaling.enabled | bool | `false` |  |
@@ -1019,7 +1297,95 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | polly.redis.statefulSet.volumeMounts | list | `[]` |  |
 | polly.redis.statefulSet.volumes | list | `[]` |  |
 | preInstallManifests | list | `[]` | annotations, ExternalSecret-only validation, idempotency rules, and caveats. Example: preInstallManifests:   - apiVersion: external-secrets.io/v1beta1     kind: ExternalSecret     metadata:       name: langsmith-app     spec:       refreshInterval: 1h       secretStoreRef:         name: vault-backend         kind: ClusterSecretStore       target:         name: langsmith-app-secret         creationPolicy: Orphan       data:         - secretKey: langsmith_license_key           remoteRef:             key: secret/langsmith/app             property: langsmith_license_key |
-| sandboxes | object | `{"authProxy":{"httpProxy":{"noProxy":[],"url":""}},"callbackSigningJwk":"","clusterName":"","enabled":false,"external":{"enabled":false,"hostIngressEndpoint":""},"juicefs":{"bucket":"","existingSecretName":"","hostMount":{"cacheDirs":["/var/cache/juicefs"],"mountOptions":["--cache-size=51200","--cache-large-write"]},"name":"sandbox-juicefs","redis":{"iamAuthProvider":"","metaURL":""},"storage":"s3","storageAccountName":""},"juicefsFormatJob":{"activeDeadlineSeconds":900,"affinity":{},"annotations":{},"labels":{},"nodeSelector":{},"podSecurityContext":{},"resources":{"requests":{"cpu":"100m","memory":"128Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"tolerations":[]},"proxyCa":{"existingSecretName":"","mode":"generatedSecret","secretName":"smithbox-proxy-ca"},"quotas":{"maxCpuCores":200,"maxEphemeralStorageGib":100,"maxMemoryGb":400,"maxSandboxes":1000,"minEphemeralStorageGb":1},"sandboxHost":{"autoscaling":{"enabled":false,"headroomHosts":1,"maxReplicas":10,"minReplicas":1,"scaleDownStabilizationSeconds":300,"targetUtilizationPercent":70},"deployment":{"annotations":{},"extraEnv":[],"initContainers":[],"labels":{},"nodeSelector":{},"podAnnotations":{},"podSecurityContext":{},"priorityClassName":"","readinessProbe":{"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":10,"tcpSocket":{"port":"http"},"timeoutSeconds":3},"replicas":1,"resources":{"requests":{"cpu":"2","memory":"2Gi"}},"securityContext":{"privileged":true},"sidecars":[],"terminationGracePeriodSeconds":300,"tolerations":[{"effect":"NoSchedule","key":"sandbox.langsmith.com/host","operator":"Equal","value":"true"}],"volumeMounts":[],"volumes":[]},"name":"sandbox-host","pdb":{"annotations":{},"enabled":false,"labels":{},"maxUnavailable":1},"rbac":{"annotations":{},"create":true,"labels":{}},"serviceAccount":{"annotations":{},"automountServiceAccountToken":true,"create":true,"labels":{},"name":""}},"serviceAuth":{"previousSecret":"","previousSecretKey":"","secret":"","secretKey":""},"serviceUrlBaseUrl":""}` | LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart. |
+| rustfs.accessKey | string | `"langsmith"` | RustFS access key. Ignored when existingSecretName is set. |
+| rustfs.accessKeySecretKey | string | `"access_key"` |  |
+| rustfs.bucketJob.affinity | object | `{}` |  |
+| rustfs.bucketJob.annotations | object | `{}` |  |
+| rustfs.bucketJob.backoffLimit | int | `10` |  |
+| rustfs.bucketJob.extraEnv | list | `[]` |  |
+| rustfs.bucketJob.initContainers | list | `[]` |  |
+| rustfs.bucketJob.labels | object | `{}` |  |
+| rustfs.bucketJob.nodeSelector | object | `{}` |  |
+| rustfs.bucketJob.podSecurityContext.runAsGroup | int | `10001` |  |
+| rustfs.bucketJob.podSecurityContext.runAsNonRoot | bool | `true` |  |
+| rustfs.bucketJob.podSecurityContext.runAsUser | int | `10001` |  |
+| rustfs.bucketJob.priorityClassName | string | `""` | Optional priority class for the bucket Job. |
+| rustfs.bucketJob.resources.requests.cpu | string | `"50m"` |  |
+| rustfs.bucketJob.resources.requests.memory | string | `"64Mi"` |  |
+| rustfs.bucketJob.securityContext.allowPrivilegeEscalation | bool | `false` |  |
+| rustfs.bucketJob.securityContext.capabilities.drop[0] | string | `"ALL"` |  |
+| rustfs.bucketJob.securityContext.readOnlyRootFilesystem | bool | `true` |  |
+| rustfs.bucketJob.tolerations | list | `[]` |  |
+| rustfs.bucketJob.volumeMounts | list | `[]` |  |
+| rustfs.bucketJob.volumes | list | `[]` |  |
+| rustfs.bucketName | string | `"langsmith"` | Bucket the chart creates in RustFS and LangSmith stores blobs in. |
+| rustfs.containerPort | int | `9000` |  |
+| rustfs.existingSecretName | string | `""` | Existing secret holding the RustFS credentials under accessKeySecretKey and secretKeySecretKey. |
+| rustfs.name | string | `"rustfs"` |  |
+| rustfs.pdb.annotations | object | `{}` |  |
+| rustfs.pdb.enabled | bool | `false` |  |
+| rustfs.pdb.labels | object | `{}` |  |
+| rustfs.pdb.minAvailable | int | `1` |  |
+| rustfs.secretKey | string | `""` | RustFS secret key. Ignored when existingSecretName is set. When empty, the chart keeps the key from an earlier install, or derives one from config.apiKeySalt, so `helm template` renders (for example Argo CD) get the same key every time. With config.existingSecretName and no apiKeySalt in values, set this or existingSecretName: the chart would otherwise generate a new random key on every `helm template` render. |
+| rustfs.secretKeySecretKey | string | `"secret_key"` |  |
+| rustfs.service.annotations | object | `{}` |  |
+| rustfs.service.labels | object | `{}` |  |
+| rustfs.service.loadBalancerIP | string | `""` |  |
+| rustfs.service.loadBalancerSourceRanges | list | `[]` |  |
+| rustfs.service.port | int | `9000` |  |
+| rustfs.service.type | string | `"ClusterIP"` |  |
+| rustfs.serviceAccount.annotations | object | `{}` |  |
+| rustfs.serviceAccount.automountServiceAccountToken | bool | `false` |  |
+| rustfs.serviceAccount.create | bool | `true` |  |
+| rustfs.serviceAccount.labels | object | `{}` |  |
+| rustfs.serviceAccount.name | string | `""` |  |
+| rustfs.statefulSet.affinity | object | `{}` |  |
+| rustfs.statefulSet.annotations | object | `{}` |  |
+| rustfs.statefulSet.command | list | `[]` |  |
+| rustfs.statefulSet.extraContainerConfig | object | `{}` |  |
+| rustfs.statefulSet.extraEnv | list | `[]` |  |
+| rustfs.statefulSet.initContainers | list | `[]` |  |
+| rustfs.statefulSet.labels | object | `{}` |  |
+| rustfs.statefulSet.lifecycle | object | `{}` |  |
+| rustfs.statefulSet.livenessProbe.failureThreshold | int | `6` |  |
+| rustfs.statefulSet.livenessProbe.httpGet.path | string | `"/health"` |  |
+| rustfs.statefulSet.livenessProbe.httpGet.port | string | `"rustfs"` |  |
+| rustfs.statefulSet.livenessProbe.periodSeconds | int | `10` |  |
+| rustfs.statefulSet.livenessProbe.timeoutSeconds | int | `1` |  |
+| rustfs.statefulSet.nodeSelector | object | `{}` |  |
+| rustfs.statefulSet.persistence.enabled | bool | `true` | Without persistence, stored traces are lost when the RustFS pod restarts. |
+| rustfs.statefulSet.persistence.size | string | `"50Gi"` |  |
+| rustfs.statefulSet.persistence.storageClassName | string | `""` |  |
+| rustfs.statefulSet.persistentVolumeClaimRetentionPolicy | object | `{}` |  |
+| rustfs.statefulSet.podSecurityContext.fsGroup | int | `10001` |  |
+| rustfs.statefulSet.podSecurityContext.runAsGroup | int | `10001` |  |
+| rustfs.statefulSet.podSecurityContext.runAsNonRoot | bool | `true` |  |
+| rustfs.statefulSet.podSecurityContext.runAsUser | int | `10001` |  |
+| rustfs.statefulSet.priorityClassName | string | `""` | Optional priority class for the in-chart RustFS pod. |
+| rustfs.statefulSet.readinessProbe.failureThreshold | int | `6` |  |
+| rustfs.statefulSet.readinessProbe.httpGet.path | string | `"/health"` |  |
+| rustfs.statefulSet.readinessProbe.httpGet.port | string | `"rustfs"` |  |
+| rustfs.statefulSet.readinessProbe.periodSeconds | int | `10` |  |
+| rustfs.statefulSet.readinessProbe.timeoutSeconds | int | `1` |  |
+| rustfs.statefulSet.resources.limits.cpu | string | `"2000m"` |  |
+| rustfs.statefulSet.resources.limits.memory | string | `"4Gi"` |  |
+| rustfs.statefulSet.resources.requests.cpu | string | `"500m"` |  |
+| rustfs.statefulSet.resources.requests.memory | string | `"1Gi"` |  |
+| rustfs.statefulSet.securityContext.allowPrivilegeEscalation | bool | `false` |  |
+| rustfs.statefulSet.securityContext.capabilities.drop[0] | string | `"ALL"` |  |
+| rustfs.statefulSet.sidecars | list | `[]` |  |
+| rustfs.statefulSet.startupProbe.failureThreshold | int | `30` |  |
+| rustfs.statefulSet.startupProbe.httpGet.path | string | `"/health"` |  |
+| rustfs.statefulSet.startupProbe.httpGet.port | string | `"rustfs"` |  |
+| rustfs.statefulSet.startupProbe.periodSeconds | int | `2` |  |
+| rustfs.statefulSet.startupProbe.timeoutSeconds | int | `1` |  |
+| rustfs.statefulSet.terminationGracePeriodSeconds | int | `30` |  |
+| rustfs.statefulSet.tolerations | list | `[]` |  |
+| rustfs.statefulSet.topologySpreadConstraints | list | `[]` |  |
+| rustfs.statefulSet.updateStrategy | object | `{}` | Optional StatefulSet update strategy for the in-chart RustFS instance. |
+| rustfs.statefulSet.volumeMounts | list | `[]` |  |
+| rustfs.statefulSet.volumes | list | `[]` |  |
+| sandboxes | object | `{"authProxy":{"httpProxy":{"noProxy":[],"url":""}},"callbackSigningJwk":"","clusterName":"","enabled":false,"external":{"enabled":false,"hostIngressEndpoint":""},"guestArchitecture":"","juicefs":{"bucket":"","existingSecretName":"","existingSecretRevision":"","hostMount":{"cacheDirs":["/var/cache/juicefs"],"mountOptions":["--cache-size=51200","--cache-large-write"]},"name":"sandbox-juicefs","redis":{"iamAuthProvider":"","metaURL":""},"storage":"s3","storageAccountName":""},"juicefsFormatJob":{"activeDeadlineSeconds":900,"affinity":{},"annotations":{},"labels":{},"nodeSelector":{},"podSecurityContext":{},"resources":{"requests":{"cpu":"100m","memory":"128Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"tolerations":[],"volumeMounts":[],"volumes":[]},"ownCluster":{"enabled":true},"proxyCa":{"existingSecretName":"","mode":"generatedSecret","secretName":"smithbox-proxy-ca"},"quotas":{"maxCpuCores":200,"maxEphemeralStorageGib":100,"maxMemoryGb":400,"maxSandboxes":1000,"minEphemeralStorageGb":1},"sandboxHost":{"autoscaling":{"enabled":false,"headroomHosts":1,"maxReplicas":10,"minReplicas":1,"scaleDownStabilizationSeconds":300,"targetUtilizationPercent":70},"deployment":{"annotations":{},"extraEnv":[],"initContainers":[],"labels":{},"nodeSelector":{},"podAnnotations":{},"podSecurityContext":{},"priorityClassName":"","readinessProbe":{"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":10,"tcpSocket":{"port":"http"},"timeoutSeconds":3},"replicas":1,"resources":{"requests":{"cpu":"2","memory":"2Gi"}},"securityContext":{"privileged":true},"sidecars":[],"terminationGracePeriodSeconds":300,"tolerations":[{"effect":"NoSchedule","key":"sandbox.langsmith.com/host","operator":"Equal","value":"true"}],"volumeMounts":[],"volumes":[]},"existingSecretName":"","name":"sandbox-host","pdb":{"annotations":{},"enabled":false,"labels":{},"maxUnavailable":1},"pools":{},"rbac":{"annotations":{},"create":true,"labels":{}},"serviceAccount":{"annotations":{},"automountServiceAccountToken":true,"create":true,"labels":{},"name":""}},"serviceAuth":{"previousSecret":"","previousSecretKey":"","secret":"","secretKey":""},"serviceUrlBaseUrl":""}` | LangSmith Sandboxes on AWS/EKS, GCP/GKE, or Azure/AKS. By default this release deploys the sandbox runtime (sandbox-host) in this cluster; with external.enabled the runtime is installed separately with the langsmith-sandbox chart. |
 | sandboxes.authProxy.httpProxy | object | `{"noProxy":[],"url":""}` | Route sandbox egress (the sandbox auth proxy's upstream connections) through a corporate HTTP forward proxy, as an HTTP_PROXY/HTTPS_PROXY client would: plain HTTP as standard proxy requests, HTTPS and other TCP through CONNECT. The proxy must allow CONNECT to 443 and any other TCP ports sandboxes use; nothing falls back to direct access. |
 | sandboxes.authProxy.httpProxy.noProxy | list | `[]` | Destinations dialed directly instead of through the proxy, with standard NO_PROXY matching: "internal.corp" matches the host and its subdomains, ".internal.corp" only subdomains, plus IP addresses, CIDR ranges such as "10.0.0.0/8", "host:port" entries, and "*". |
 | sandboxes.authProxy.httpProxy.url | string | `""` | Proxy URL, `http://host:port` or `https://host:port` (TLS to the proxy itself, verified against config.customCa when set, otherwise the system roots); empty sends egress directly. A private address is allowed. For Basic proxy authentication use `http://user:password@host:port`, percent-encoding reserved characters; sandboxes never see the credentials. Stored in the LangSmith app Secret, or set key `sandbox_egress_proxy_url` in config.existingSecretName instead. |
@@ -1027,8 +1393,10 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | sandboxes.clusterName | string | `""` | Name of the sandbox runtime cluster this install uses, set as SANDBOX_K8S_CLUSTER_NAME on platform-backend and ingest-queue. Empty keeps the default, `incluster`. Choose it at install time: renaming hides every existing sandbox, private registry and host record. Do not also set SANDBOX_K8S_CLUSTER_NAME through extraEnv. |
 | sandboxes.external.enabled | bool | `false` | If enabled, the sandbox runtime is installed outside this release with the langsmith-sandbox chart, usually in a dedicated cluster, and this release deploys no sandbox-host. It keeps the Sandbox API and control plane. The external runtime must be the langsmith-sandbox chart on this chart's appVersion; other runtimes are not supported. |
 | sandboxes.external.hostIngressEndpoint | string | `""` | Optional origin through which the LangSmith control plane reaches the external runtime's sandbox-host, usually the langsmith-sandbox chart's host ingress. Use an `https://` origin. Leave empty to call node IPs on port 19190 directly; that traffic is plain HTTP, so do this only on a private network you trust. No path or trailing slash. |
+| sandboxes.guestArchitecture | string | `""` | CPU architecture of the default sandbox-host nodes, `amd64` or `arm64`, set as SANDBOX_GUEST_ARCHITECTURE on platform-backend and ingest-queue. Sandboxes that name no architecture, and snapshot builds, run on hosts of it. Set `arm64` when the default hosts run on arm64 nodes, and set it whenever hosts of two architectures serve this install (host pools here or in the langsmith-sandbox release); required with sandboxHost.pools enabled. Empty places sandboxes on any host and checks images for amd64. Do not also set SANDBOX_GUEST_ARCHITECTURE through extraEnv. |
 | sandboxes.juicefs.bucket | string | `""` | Object storage bucket/root URL used by JuiceFS. For AWS S3, use a region-explicit endpoint such as `https://bucket-name.s3.us-west-2.amazonaws.com`; do not use the `s3://bucket-name` shorthand because JuiceFS then infers region with GetBucketLocation. For GCS, use `gs://bucket-name`. Use `sandboxes.juicefs.name` for JuiceFS volume isolation instead of deployment-specific bucket paths. |
-| sandboxes.juicefs.existingSecretName | string | `""` | Existing Secret containing JuiceFS config keys `name`, `metaurl`, `storage`, and `bucket`. For Azure Blob Storage, set `access-key` to the storage account name. Set `secret-key` only for account-key authentication. The formatter Job reads the Secret; sandbox-host receives only `metaurl`. When set, the chart does not create the config Secret and the corresponding values above are ignored. Rotate the Secret name to rerun formatting; roll sandbox-host after changing data in place. |
+| sandboxes.juicefs.existingSecretName | string | `""` | Existing Secret containing JuiceFS config keys `name`, `metaurl`, `storage`, and `bucket`. For Azure Blob Storage, set `access-key` to the storage account name. Set `secret-key` only for account-key authentication. The formatter Job reads the Secret; sandbox-host receives only `metaurl`. When set, the chart does not create the config Secret and the corresponding values above are ignored. To apply changed contents, rename the Secret or bump `existingSecretRevision`. |
+| sandboxes.juicefs.existingSecretRevision | string | `""` | Set to a new value after changing the contents of `existingSecretName` to rerun the format Job and roll sandbox-host. |
 | sandboxes.juicefs.hostMount.cacheDirs | list | `["/var/cache/juicefs"]` | Node host paths used for the JuiceFS cache. Each path is mounted into sandbox-host and combined into one JuiceFS cache-dir option. Back these paths with node-local storage; their contents survive pod rollouts on the same node but not node replacement. |
 | sandboxes.juicefs.hostMount.mountOptions | list | `["--cache-size=51200","--cache-large-write"]` | Additional JuiceFS CLI options passed to sandbox-host. The chart derives cache-dir from cacheDirs; do not set it here. The default cache-size is a conservative 50 GiB shared across the configured directories. |
 | sandboxes.juicefs.name | string | `"sandbox-juicefs"` | JuiceFS volume name. Use a flat DNS-label-style name only; slashes and object-store subpaths are not supported here. JuiceFS stores objects under `<name>/` inside the configured bucket. |
@@ -1045,6 +1413,9 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | sandboxes.juicefsFormatJob.resources | object | `{"requests":{"cpu":"100m","memory":"128Mi"}}` | Resource requests and limits for the JuiceFS formatter container. |
 | sandboxes.juicefsFormatJob.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}` | Container security context for the JuiceFS formatter container. |
 | sandboxes.juicefsFormatJob.tolerations | list | `[]` | Tolerations for the JuiceFS formatter pod. Defaults to the sandbox-host tolerations when empty. |
+| sandboxes.juicefsFormatJob.volumeMounts | list | `[]` | Additional volume mounts for the JuiceFS formatter container. Mount the same files as sandbox-host, so both read the metadata URL the same way. |
+| sandboxes.juicefsFormatJob.volumes | list | `[]` | Additional volumes for the JuiceFS formatter pod, for example a Secret holding the Redis CA that `tls-ca-cert-file` in the metadata URL points to. |
+| sandboxes.ownCluster.enabled | bool | `true` | Whether this install runs its own sandbox cluster: the in-cluster sandbox runtime this release renders, or the external runtime when `sandboxes.external.enabled` is true. Set it to false to remove the in-cluster runtime, which stops its sandboxes, and serve sandboxes only from clusters registered through the instance admin API. It cannot be false with `sandboxes.external.enabled`. An added cluster is not configured here: register it through the instance admin API. The `serviceAuth.secretKey` of the `langsmith-sandbox` release installed in that cluster holds the registered secret, which must differ from every other cluster's, this install's own included. |
 | sandboxes.proxyCa.existingSecretName | string | `""` | Existing TLS Secret containing tls.crt and tls.key for the sandbox proxy CA. This Secret can be created manually, by cert-manager, or by another external process. |
 | sandboxes.proxyCa.mode | string | `"generatedSecret"` | generatedSecret creates a self-signed CA Secret with Helm and reuses it on live upgrades via lookup. In pure render/GitOps workflows where lookup cannot read the cluster, generatedSecret produces different cert material on each render; use existingSecret for deterministic manifests. |
 | sandboxes.sandboxHost.autoscaling | object | `{"enabled":false,"headroomHosts":1,"maxReplicas":10,"minReplicas":1,"scaleDownStabilizationSeconds":300,"targetUtilizationPercent":70}` | Sandbox host pool autoscaling. There is no HPA or KEDA object: the elected sandbox-host resizes the Deployment itself. Unmanaged `sandbox-host.smith.langchain.com/autoscale-*` annotations override these live. |
@@ -1052,14 +1423,16 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | sandboxes.sandboxHost.autoscaling.scaleDownStabilizationSeconds | int | `300` | Hold the replica target at its recent peak this long before shrinking, so load dips do not thrash the pool. |
 | sandboxes.sandboxHost.autoscaling.targetUtilizationPercent | int | `70` | Target share of pool CPU capacity committed to sandboxes before scaling up. |
 | sandboxes.sandboxHost.deployment.labels | object | `{}` | Additional labels applied to the sandbox-host Deployment and pod. For Azure Workload Identity, set `azure.workload.identity/use` to `true`. |
-| sandboxes.sandboxHost.deployment.nodeSelector | object | `{}` | Node selector for sandbox-host pods. Required: host pods must land on KVM-capable nodes, and a toleration alone does not attract them there. |
+| sandboxes.sandboxHost.deployment.nodeSelector | object | `{}` | Node selector for sandbox-host pods. Required: host pods must land on KVM-capable nodes, linux/amd64 or linux/arm64, and a toleration alone does not attract them there. With host pools, match only the default pool's nodes, for example by including `kubernetes.io/arch` beside an arm64 pool, so these hosts stay on their own nodes. |
 | sandboxes.sandboxHost.deployment.readinessProbe | object | `{"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":10,"tcpSocket":{"port":"http"},"timeoutSeconds":3}` | Readiness probe. The host binds its listener last, so accepting connections gates the rollout. No liveness probe: a restart mid-suspend destroys running microVMs. |
 | sandboxes.sandboxHost.deployment.replicas | int | `1` | Number of sandbox-host replicas, i.e. sandbox nodes backing the pool. One host per node, so do not exceed the node count. Ignored when autoscaling is enabled. |
 | sandboxes.sandboxHost.deployment.resources | object | `{"requests":{"cpu":"2","memory":"2Gi"}}` | Resource requests and limits for sandbox-host. Include the CPU and memory required by its JuiceFS mount process. |
 | sandboxes.sandboxHost.deployment.securityContext | object | `{"privileged":true}` | Container security context. Must stay privileged, with a writable root: the host needs netns, iptables and mount propagation, and unpacks the guest tools image. |
 | sandboxes.sandboxHost.deployment.tolerations | list | `[{"effect":"NoSchedule","key":"sandbox.langsmith.com/host","operator":"Equal","value":"true"}]` | Tolerations for sandbox-host pods. The default expects sandbox-host nodes tainted `sandbox.langsmith.com/host=true:NoSchedule`; override this if your sandbox node pool uses different taints. |
+| sandboxes.sandboxHost.existingSecretName | string | `""` | Existing Secret that sandbox-host reads its service-auth key (the `sandboxes.serviceAuth` key names), `sandbox_callback_signing_jwk` and the optional `sandbox_egress_proxy_url` from, instead of the release Secret. The values must match the release Secret. Set it so the sandbox node references no key of the release Secret: the kubelet can read every Secret that a pod on its node references. |
 | sandboxes.sandboxHost.name | string | `"sandbox-host"` | Component name for sandbox-host. Resources are named `<release-fullname>-<name>`, which the chart passes to the host as SANDBOX_HOST_DEPLOYMENT_NAME. |
 | sandboxes.sandboxHost.pdb | object | `{"annotations":{},"enabled":false,"labels":{},"maxUnavailable":1}` | Disruption budget for sandbox-host, capping concurrent evictions since each drain suspends every microVM on that host. maxUnavailable keeps a small pool drainable; setting minAvailable overrides it. |
+| sandboxes.sandboxHost.pools | object | `{}` | Extra sandbox-host Deployments keyed by pool name, a DNS label other than `default`, one per kind of sandbox node, such as arm64 nodes beside amd64 ones or a newer CPU generation beside the current one. The settings above stay the default pool. A pool takes `enabled`; `deployment` and `autoscaling` settings merged over the ones above (maps merge key by key, lists and scalars replace); and `cacheDirs`, replacing sandboxes.juicefs.hostMount.cacheDirs on its nodes. Its `deployment.nodeSelector` replaces the default's and defaults to `sandbox.langsmith.com/host-pool: <pool>`; tolerations are inherited. Each pool runs as `<release-fullname>-<name>-<pool>`; with autoscaling enabled, each pool sizes itself. Give each pool nodes that no other pool's node selector, the default's included, matches. Examples: `arm64: {enabled: true, deployment: {nodeSelector: {kubernetes.io/arch: arm64}}}`; `amd64-next: {enabled: true}` on nodes labeled only `sandbox.langsmith.com/host-pool=amd64-next`. Requires sandboxes.guestArchitecture. |
 | sandboxes.sandboxHost.serviceAccount.annotations | object | `{}` | Annotations applied to the sandbox-host ServiceAccount. Attach the AWS IRSA, GCP Workload Identity, or Azure Workload Identity that grants access to the JuiceFS object-storage bucket here. |
 | sandboxes.serviceAuth.previousSecret | string | `""` | Previous sandbox service-auth secret, accepted alongside the current one during a rotation. Stored as `sandbox_service_auth_secret_previous` in the chart-managed Secret. With config.existingSecretName, use `previousSecretKey` instead. |
 | sandboxes.serviceAuth.previousSecretKey | string | `""` | Key in config.existingSecretName holding the previous sandbox service-auth secret during a rotation. Empty sets none. |
@@ -1240,6 +1613,65 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | smithdb.config.objectStore.s3.secretAccessKeySecretKey | string | `""` |  |
 | smithdb.config.objectStore.type | string | `"s3"` | Supported values: s3, gcs, azure. |
 | smithdb.enabled | bool | `false` | SmithDB is opt-in. Setup guide: https://docs.langchain.com/langsmith/self-host-smithdb. Users are encouraged to reach out to LangChain support (https://support.langchain.com/) before enabling it. |
+| smithdb.exportQuery.autoscaling.hpa.enabled | bool | `true` |  |
+| smithdb.exportQuery.autoscaling.hpa.maxReplicas | int | `5` |  |
+| smithdb.exportQuery.autoscaling.hpa.minReplicas | int | `1` |  |
+| smithdb.exportQuery.autoscaling.hpa.scaleDownStabilizationWindowSeconds | int | `900` |  |
+| smithdb.exportQuery.autoscaling.hpa.scalePodCount | int | `1` |  |
+| smithdb.exportQuery.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
+| smithdb.exportQuery.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.exportQuery.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.exportQuery.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.exportQuery.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.exportQuery.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
+| smithdb.exportQuery.containerGrpcPort | int | `8080` |  |
+| smithdb.exportQuery.containerPort | int | `8060` |  |
+| smithdb.exportQuery.deployment.affinity | object | `{}` |  |
+| smithdb.exportQuery.deployment.annotations | object | `{}` |  |
+| smithdb.exportQuery.deployment.command[0] | string | `"./smithdb"` |  |
+| smithdb.exportQuery.deployment.command[1] | string | `"query"` |  |
+| smithdb.exportQuery.deployment.extraContainerConfig | object | `{}` |  |
+| smithdb.exportQuery.deployment.extraEnv | list | `[]` |  |
+| smithdb.exportQuery.deployment.initContainers | list | `[]` |  |
+| smithdb.exportQuery.deployment.labels | object | `{}` |  |
+| smithdb.exportQuery.deployment.nodeSelector | object | `{}` |  |
+| smithdb.exportQuery.deployment.podSecurityContext.fsGroup | int | `1001` |  |
+| smithdb.exportQuery.deployment.priorityClassName | string | `""` |  |
+| smithdb.exportQuery.deployment.probes.livenessProbe.failureThreshold | int | `6` |  |
+| smithdb.exportQuery.deployment.probes.livenessProbe.httpGet.path | string | `"/health"` |  |
+| smithdb.exportQuery.deployment.probes.livenessProbe.httpGet.port | string | `"http"` |  |
+| smithdb.exportQuery.deployment.probes.livenessProbe.periodSeconds | int | `10` |  |
+| smithdb.exportQuery.deployment.probes.livenessProbe.timeoutSeconds | int | `1` |  |
+| smithdb.exportQuery.deployment.probes.readinessProbe.failureThreshold | int | `6` |  |
+| smithdb.exportQuery.deployment.probes.readinessProbe.httpGet.path | string | `"/health"` |  |
+| smithdb.exportQuery.deployment.probes.readinessProbe.httpGet.port | string | `"http"` |  |
+| smithdb.exportQuery.deployment.probes.readinessProbe.periodSeconds | int | `10` |  |
+| smithdb.exportQuery.deployment.probes.readinessProbe.timeoutSeconds | int | `1` |  |
+| smithdb.exportQuery.deployment.probes.startupProbe.failureThreshold | int | `6` |  |
+| smithdb.exportQuery.deployment.probes.startupProbe.httpGet.path | string | `"/health"` |  |
+| smithdb.exportQuery.deployment.probes.startupProbe.httpGet.port | string | `"http"` |  |
+| smithdb.exportQuery.deployment.probes.startupProbe.periodSeconds | int | `10` |  |
+| smithdb.exportQuery.deployment.probes.startupProbe.timeoutSeconds | int | `1` |  |
+| smithdb.exportQuery.deployment.replicas | int | `1` |  |
+| smithdb.exportQuery.deployment.securityContext | object | `{}` |  |
+| smithdb.exportQuery.deployment.sidecars | list | `[]` |  |
+| smithdb.exportQuery.deployment.strategy.rollingUpdate.maxSurge | int | `1` |  |
+| smithdb.exportQuery.deployment.strategy.rollingUpdate.maxUnavailable | int | `0` |  |
+| smithdb.exportQuery.deployment.strategy.type | string | `"RollingUpdate"` |  |
+| smithdb.exportQuery.deployment.terminationGracePeriodSeconds | int | `30` |  |
+| smithdb.exportQuery.deployment.tolerations | list | `[]` |  |
+| smithdb.exportQuery.deployment.topologySpreadConstraints | list | `[]` |  |
+| smithdb.exportQuery.deployment.volumeMounts[0].mountPath | string | `"/data"` |  |
+| smithdb.exportQuery.deployment.volumeMounts[0].name | string | `"cache"` |  |
+| smithdb.exportQuery.enabled | bool | `false` |  |
+| smithdb.exportQuery.name | string | `"export"` |  |
+| smithdb.exportQuery.pdb.annotations | object | `{}` |  |
+| smithdb.exportQuery.pdb.enabled | bool | `false` |  |
+| smithdb.exportQuery.pdb.labels | object | `{}` |  |
+| smithdb.exportQuery.pdb.minAvailable | int | `1` |  |
+| smithdb.exportQuery.service.annotations | object | `{}` |  |
+| smithdb.exportQuery.service.labels | object | `{}` |  |
+| smithdb.exportQuery.service.port | int | `8080` |  |
 | smithdb.ingestion.autoscaling.hpa.enabled | bool | `true` |  |
 | smithdb.ingestion.autoscaling.hpa.maxReplicas | int | `10` |  |
 | smithdb.ingestion.autoscaling.hpa.minReplicas | int | `1` |  |
@@ -1329,11 +1761,13 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | smithdb.metastoreMigration.job.volumeMounts | list | `[]` |  |
 | smithdb.metastoreMigration.job.volumes | list | `[]` |  |
 | smithdb.metastoreMigration.name | string | `"metastore-migration"` |  |
-| smithdb.migration.byocDestination.enabled | bool | `false` | Migrate into a BYOC data plane's SmithDB. S3 settings come from the SH_TO_BYOC_S3_* commonEnv entries. The role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region. Start with a fresh taskdb when switching an existing migration to this destination. The job reads ClickHouse and writes to the data plane, so smithdb.enabled and smithdb.langsmith.ingestion.enabled can stay false on the source installation. |
+| smithdb.migration.byocDestination.cloud | string | `"aws"` | Cloud of the BYOC data plane: aws or gcp. On gcp the job writes to the GCS bucket in SH_TO_BYOC_S3_BUCKET (with SH_TO_BYOC_S3_ENDPOINT set to https://storage.googleapis.com) as the pod's Google service account, and reaches the Cloud SQL metastore through a Cloud SQL Auth Proxy sidecar with IAM database authentication. |
+| smithdb.migration.byocDestination.enabled | bool | `false` | Migrate into a BYOC data plane's SmithDB. Bucket settings come from the SH_TO_BYOC_S3_* commonEnv entries. On aws, the role and region also drive RDS IAM auth, so the RDS instance must be in the bucket's region. Start with a fresh taskdb when switching an existing migration to this destination. The job reads ClickHouse and writes to the data plane, so smithdb.enabled and smithdb.langsmith.ingestion.enabled can stay false on the source installation. |
 | smithdb.migration.byocDestination.metastore.database | string | `""` |  |
-| smithdb.migration.byocDestination.metastore.host | string | `""` | BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it. |
-| smithdb.migration.byocDestination.metastore.port | int | `5432` |  |
-| smithdb.migration.byocDestination.metastore.username | string | `""` | Database user granted rds_iam. |
+| smithdb.migration.byocDestination.metastore.host | string | `""` | aws only: BYOC RDS metastore host, reached with AWS IAM auth. The cluster needs a network route to it. |
+| smithdb.migration.byocDestination.metastore.instanceConnectionName | string | `""` | gcp only: connection name (project:region:instance) of the BYOC Cloud SQL metastore. The proxy connects over Private Service Connect, so the cluster's network needs a PSC endpoint for the instance and a DNS record for its PSC DNS name. |
+| smithdb.migration.byocDestination.metastore.port | int | `5432` | aws only: BYOC RDS metastore port. |
+| smithdb.migration.byocDestination.metastore.username | string | `""` | On aws, a database user granted rds_iam. On gcp, the IAM database user of the pod's Google service account: its email without the .gserviceaccount.com suffix. |
 | smithdb.migration.containerPort | int | `9040` |  |
 | smithdb.migration.endTime | string | `""` | Optional RFC3339 end bound for migrate-all (half-open window). Empty uses now. |
 | smithdb.migration.job.activeDeadlineSeconds | string | `nil` | Optional hard deadline for the Job. Leave unset for long-running full migrations. |
@@ -1438,6 +1872,10 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | smithdb.mutations.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.mutations.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.mutations.autoscaling.hpa.targetCPUUtilizationPercentage | int | `50` |  |
+| smithdb.mutations.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.mutations.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.mutations.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.mutations.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.mutations.containerGrpcPort | int | `8080` |  |
 | smithdb.mutations.containerPort | int | `8060` |  |
 | smithdb.mutations.deployment.affinity | object | `{}` |  |
@@ -1494,6 +1932,10 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | smithdb.query.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.query.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.query.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.query.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.query.autoscaling.keda.maxReplicaCount | int | `10` |  |
+| smithdb.query.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.query.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.query.containerGrpcPort | int | `8080` |  |
 | smithdb.query.containerPort | int | `8060` |  |
 | smithdb.query.deployment.affinity | object | `{}` |  |
@@ -1551,6 +1993,10 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | smithdb.runRules.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.runRules.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `90` |  |
 | smithdb.runRules.autoscaling.hpa.targetCPUUtilizationPercentage | int | `50` |  |
+| smithdb.runRules.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.runRules.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.runRules.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.runRules.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.runRules.containerGrpcPort | int | `8080` |  |
 | smithdb.runRules.containerPort | int | `8060` |  |
 | smithdb.runRules.deployment.affinity | object | `{}` |  |
@@ -1608,6 +2054,10 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | smithdb.statsQuery.autoscaling.hpa.scalePodCount | int | `1` |  |
 | smithdb.statsQuery.autoscaling.hpa.scaleUpStabilizationWindowSeconds | int | `300` |  |
 | smithdb.statsQuery.autoscaling.hpa.targetCPUUtilizationPercentage | int | `40` |  |
+| smithdb.statsQuery.autoscaling.keda.enabled | bool | `false` | Requires KEDA to be installed. Set `autoscaling.hpa.enabled: false` when enabling. |
+| smithdb.statsQuery.autoscaling.keda.maxReplicaCount | int | `5` |  |
+| smithdb.statsQuery.autoscaling.keda.minReplicaCount | int | `1` |  |
+| smithdb.statsQuery.autoscaling.keda.triggers | list | `[]` | Complete list of [KEDA triggers](https://keda.sh/docs/2.18/scalers/), such as cron. Required when KEDA is enabled. |
 | smithdb.statsQuery.containerGrpcPort | int | `8080` |  |
 | smithdb.statsQuery.containerPort | int | `8060` |  |
 | smithdb.statsQuery.deployment.affinity | object | `{}` |  |
@@ -1732,7 +2182,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | config.agentBuilder.oauthProviderOrgId | string | `""` |  |
 | config.agentMigration.enabled | bool | `true` | Migrate existing tracing projects and experiments to Agent Platform agents after upgrade. Runs on the existing ingest queue workers; installs with `authType` `none` skip it. Once it has run, do not downgrade to an app version from before the migration. |
 | config.apiKeySalt | string | `""` | Salt used to generate the API key. Should be a random string. |
-| config.authType | string | `""` | Must be 'oauth' for OAuth with PKCE, 'mixed' for basic auth or OAuth without PKCE |
+| config.authType | string | `""` | Must be 'mixed' for both basic auth and OAuth. OAuth also requires oauth.oauthClientSecret. |
 | config.basePath | string | `""` | Base path for the LangSmith installation. Used to serve the app under a subpath like example.com/langsmith. WARNING: Changing basePath after LangSmith Deployments have been created will break existing deployments. Existing deployments will need to be recreated for the new basePath to take effect. |
 | config.basicAuth.enabled | bool | `false` |  |
 | config.basicAuth.initialOrgAdminPassword | string | `""` |  |
@@ -1747,21 +2197,24 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | config.blobStorage.azureStorageServiceUrlOverride | string | `""` | Optional. Use this to customize the service URL, which by default is 'https://<storage_account_name>.blob.core.windows.net/' |
 | config.blobStorage.bucketName | string | `""` |  |
 | config.blobStorage.chSearchEnabled | bool | `true` |  |
-| config.blobStorage.enabled | bool | `false` |  |
 | config.blobStorage.engine | string | `"S3"` |  |
+| config.blobStorage.external.enabled | bool | `false` | Use your own S3, GCS, or Azure blob storage, configured below. When false and neither bucketName nor azureStorageContainerName is set, the chart deploys RustFS (see `rustfs`) and uses it instead. For production, we strongly recommend external blob storage. |
 | config.blobStorage.kmsEncryptionEnabled | bool | `false` |  |
 | config.blobStorage.kmsKeyArn | string | `""` |  |
 | config.blobStorage.minBlobStorageSizeKb | string | `"20"` |  |
 | config.blobStorage.s3UsePathStyle | bool | `false` |  |
+| config.customAnnouncement | object | `{"linkLabel":"","linkUrl":"","message":"","title":""}` | Announcement banner shown at the top of every page. Set message to show it; title, linkUrl (http or https), and linkLabel (default "Learn more") are optional. Users can dismiss it, and it shows again when any of the text changes. |
 | config.customCa.secretKey | string | `""` |  |
 | config.customCa.secretName | string | `""` | Optional. Used to set a file containing trusted CA certificates. Make sure to also include a public CA to access beacon and playground. |
 | config.customErrorSupportMessage | string | `""` | Custom error support message displayed on error pages (plain text). If empty, defaults to the built-in support messages linking to our Support Portal (https://support.langchain.com). |
 | config.customLogo | object | `{"coBrandingEnabled":true,"darkModeLogoUrl":"","enabled":false,"lightModeLogoUrl":"","logoUrl":""}` | Custom logo configuration. If enabled, set either logoUrl, or lightModeLogoUrl and darkModeLogoUrl to use a different logo per color scheme. Setting only one of the three uses it in both schemes. Each value is a URL to an image like png, jpg, or svg. Co-branding shows the LangSmith and customer logos side by side. |
 | config.defaultWorkspaceName | string | `"Workspace 1"` | Default workspace name to be provisioned when org is created. |
-| config.deployment | object | `{"basePath":"","enabled":false,"extraManifestsEnabled":false,"ingressHealthCheckEnabled":true,"scalingOverridesEnabled":false,"tlsEnabled":true,"uncappedResourcesEnabled":false}` | Configuration for LangSmith Deployments features |
+| config.deployment | object | `{"basePath":"","enabled":false,"extraManifestsEnabled":false,"ingressHealthCheckEnabled":true,"namespaces":{},"podIdentityEnabled":false,"scalingOverridesEnabled":false,"tlsEnabled":true,"uncappedResourcesEnabled":false}` | Configuration for LangSmith Deployments features |
 | config.deployment.basePath | string | `""` | Base path for LangSmith Deployments routes managed by the operator. |
 | config.deployment.enabled | bool | `false` | Optional. Used to enable the LangSmith Deployments feature. Requires additional setup. Refer to the documentation for more information. |
 | config.deployment.extraManifestsEnabled | bool | `false` | Let standalone self-hosted deployments declare extra ServiceAccount and SecretProviderClass manifests. Requires coordinated supporting images and the LGP CRD; see the Extra manifests section. |
+| config.deployment.namespaces | object | `{}` | Optional. Kubernetes namespaces each workspace may place its LangSmith Deployments in, keyed by workspace ID, for example `{"<workspace-id>": ["agents-production"]}`. For each namespace the chart binds the host-backend and listener service accounts to a role with the access deployments need and adds it to the operator's watched namespaces. Requires `gateway.enabled` or `istioGateway.enabled`, and a Gateway API gateway must allow routes from these namespaces. The namespaces must already exist, and when `images.imagePullSecrets` is set they must each contain Secrets with the same names, because pods resolve pull secrets in their own namespace; the chart creates neither. A namespace may belong to one workspace, and system namespaces are rejected. Delete a namespace's deployments before removing it from this map. |
+| config.deployment.podIdentityEnabled | bool | `false` | Give each standalone LangSmith Deployment its own service account and pod token, which platform-backend trades for signed agent access tokens. Deployments must run in the release namespace. Needs config.deployment.extraManifestsEnabled, config.hostname and an RSA key after key 0 in config.signingJwks. |
 | config.deployment.scalingOverridesEnabled | bool | `false` | Let users override LangSmith Deployment autoscaling CPU targets and scale-up/scale-down behavior. Opt-in for self-hosted. |
 | config.deployment.uncappedResourcesEnabled | bool | `false` | Lift the SaaS CPU/memory caps on LangSmith Deployment resource specs. Opt-in for self-hosted. |
 | config.disableSecretCreation | bool | `false` |  |
@@ -1772,6 +2225,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | config.infoEndpointAuthRequired | bool | `false` | Require authentication on the GET /info endpoint. When enabled, unauthenticated requests to /info will receive a 401 and must supply a valid API key. The LangSmith SDK handles this automatically by retrying with credentials. Useful for deployments that must not expose instance configuration (version, feature flags, batch ingest config) to unauthenticated callers. |
 | config.initialOrgAdminEmail | string | `""` |  |
 | config.initialOrgName | string | `"Default"` | Initial org name to be provisioned. |
+| config.installationName | string | `""` | Name of this installation, such as `prod` or `staging`. Lowercase letters, digits and hyphens, at most 63 characters. A future chart version will require it. |
 | config.langsmithLicenseKey | string | `""` |  |
 | config.llmAuthProxyIssuer | string | `""` | Optional issuer (iss claim) for tokens minted by the LLM auth proxy. Maps to LLM_AUTH_PROXY_ISSUER. Must match the jwtIssuer configured in the auth proxy chart. Left empty by default (not emitted); set it when using the LLM auth proxy. |
 | config.logLevel | string | `"info"` |  |
@@ -1789,6 +2243,9 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | config.observability.tracing.useTls | bool | `true` | Use TLS for OTLP export. |
 | config.orgAdminsInstallationUsageExportEnabled | bool | `false` | When true, any org admin can use the usage backfill export. |
 | config.personalOrgsDisabled | bool | `true` | Disable personal orgs. |
+| config.recoveryAdmin.email | string | `""` | Email of the existing, enabled organization admin this credential authenticates as. Must match a user already provisioned via SSO. |
+| config.recoveryAdmin.enabled | bool | `false` |  |
+| config.recoveryAdmin.passwordHash | string | `""` | PBKDF2 hash of the recovery password. Use `langsmith auth hash-password` to generate it. Either set in plaintext, or set in the secret specified by existingSecretName above. |
 | config.security | object | `{"cors":{"allowedOrigins":"*","allowedOriginsRegex":"","alwaysAllowPathsRegex":""}}` | Security configuration for CORS, headers, and other security-related settings. These settings control cross-origin access and help protect against common web vulnerabilities. |
 | config.security.cors | object | `{"allowedOrigins":"*","allowedOriginsRegex":"","alwaysAllowPathsRegex":""}` | CORS (Cross-Origin Resource Sharing) configuration. Controls which origins can make requests to the LangSmith API. By default, CORS is permissive. For production deployments, you should restrict this. |
 | config.security.cors.allowedOrigins | string | `"*"` | Comma-separated list of allowed origins. Use "*" to allow all origins (not recommended for production). Example: "https://app.example.com,https://admin.example.com" If allowedOriginsRegex is set, this value is ignored. |
@@ -1796,15 +2253,16 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | config.security.cors.alwaysAllowPathsRegex | string | `""` | Regular expression pattern for paths that should always allow CORS from any origin. Useful for public endpoints like webhooks or public API endpoints. Example: ".*(/feedback/tokens/|/public/).*" |
 | config.settings | object | `{"redisRunsExpirySeconds":"21600"}` | Application Settings. These are used to tune the application |
 | config.settings.redisRunsExpirySeconds | string | `"21600"` | Optional. Be very careful when lowering this value as it can result in runs being lost if your queue is down/not processing items fast enough. |
-| config.signingJwks | string | `""` | Ed25519/OKP JWKS (JSON) signing the OAuth AS / remote MCP (and LLM-auth-proxy) tokens; public keys are served at /.well-known/jwks.json. Set it here (stored in the chart secret) or as key `langsmith_signing_jwks` in config.existingSecretName. The remote MCP server / OAuth AS stay inert until this is set. |
+| config.signingJwks | string | `""` | JWKS (JSON) of LangSmith's signing keys. Key 0 must be Ed25519/OKP: it signs the OAuth AS / remote MCP (and LLM-auth-proxy) tokens. RSA keys after key 0 (RS256, at least 2048 bits) sign workload identity tokens and, with fleet.agentAccessToken.enabled, agent access tokens; the first RSA key signs. Public keys are served at /.well-known/jwks.json. Set it here (stored in the chart secret) or as key `langsmith_signing_jwks` in config.existingSecretName. The remote MCP server / OAuth AS stay inert until this is set. |
 | config.skipValidation | bool | `false` | Skip validation checks in validate.yaml. Used by AWS Marketplace for helm template verification. |
 | config.superAdmins | list | `[]` | Email addresses of the installation's super admins. With the organization's installation operations permission, they can view instance health, restart backfills, and create organizations when organization creation is disabled. They are also the only users allowed to use the usage backfill export unless orgAdminsInstallationUsageExportEnabled is set. |
 | config.telemetry.logs | bool | `true` | Optional. These values are used to send telemetry to the LangChain team to assist with troubleshooting. |
 | config.telemetry.metrics | bool | `true` |  |
 | config.telemetry.traces | bool | `true` |  |
-| config.ttl | object | `{"enabled":true,"longlivedAllowedDays":[],"ttl_period_seconds":{"longlived":"34560000","shortlived":"1209600"}}` | TTL configuration Optional. Used to set TTLS for longlived and shortlived objects. |
-| config.ttl.longlivedAllowedDays | list | `[]` | Long-lived retention options in days, for SmithDB-only installs. Empty keeps the default options (30 to 400, up to ttl_period_seconds.longlived). At most 10 values, each at least 14. Every value is offered, also above ttl_period_seconds.longlived, which stays the default. Create a bucket lifecycle rule for each ttl_<N>d/ prefix, or blobs under it never expire. |
-| config.ttl.ttl_period_seconds.longlived | string | `"34560000"` | 400 day longlived and 14 day shortlived |
+| config.ttl | object | `{"enabled":true,"longlivedAllowedDays":[],"perProjectRetention":{"enabled":false},"ttl_period_seconds":{"longlived":"34560000","shortlived":"1209600"}}` | TTL configuration Optional. Used to set TTLS for longlived and shortlived objects. |
+| config.ttl.longlivedAllowedDays | list | `[]` | Long-lived retention options in days, for SmithDB-only installs. Empty keeps the default options (30 to 400, up to ttl_period_seconds.longlived). At most 10 values, each between 14 and 36500. Every value is offered, also above ttl_period_seconds.longlived, which stays the default. Create a bucket lifecycle rule for each ttl_<N>d/ prefix, or blobs under it never expire. |
+| config.ttl.perProjectRetention.enabled | bool | `false` | Per-project extended retention, off by default. Set to true to turn it on. |
+| config.ttl.ttl_period_seconds.longlived | string | `"34560000"` | 400 day longlived and 14 day shortlived. longlived is at most 36500 days (3153600000). |
 | config.userOrgCreationDisabled | bool | `true` | Prevent organization creation by users. This includes admins. |
 | config.workspaceScopeOrgInvitesEnabled | bool | `false` | Enable Workspace Admins to invite users to the org and workspace. |
 
@@ -2093,7 +2551,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | clickhouse.containerHttpPort | int | `8123` |  |
 | clickhouse.containerNativePort | int | `9000` |  |
 | clickhouse.disableSecretCreation | bool | `false` |  |
-| clickhouse.enabled | bool | `true` | Enable ClickHouse for ingestion and queries. Keep enabled when using external ClickHouse.  WARNING: Disabling ClickHouse or switching to an external instance DELETES the chart-managed workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned. |
+| clickhouse.enabled | bool | `true` | Enable ClickHouse for ingestion and queries. Keep enabled when using external ClickHouse.  WARNING: Disabling ClickHouse or switching to an external instance DELETES the chart-managed workload on upgrade. Back up its data first; PVCs may be deleted or left orphaned.  To move off ClickHouse, keep this enabled and first stop only its queries with CLICKHOUSE_QUERY_ENABLED=false in commonEnv. Disable it after Settings > Instance shows 7 days with no reads. |
 | clickhouse.external.clientCert.certSecretKey | string | `"tls.crt"` |  |
 | clickhouse.external.clientCert.keySecretKey | string | `"tls.key"` |  |
 | clickhouse.external.clientCert.secretName | string | `""` |  |
@@ -2185,6 +2643,19 @@ To rotate the signing key, put the new key first in the set and keep the old key
 
 ## Host Backend (Optional)
 
+### Unified Host Backend
+
+By default (`hostBackend.topology: unified`), the backend pods serve the
+deployments API and no host-backend pod runs. Size `backend.deployment.resources`
+for both. The backend's ServiceAccount gets host-backend's RBAC. Set
+`hostBackend.topology: cluster` for a separate host-backend pod.
+
+With `unified`, the chart fails if host-backend-only values are set: move
+`hostBackend.deployment` `extraEnv`, `volumes`, `volumeMounts`, `labels`,
+`annotations`, `sidecars`, `initContainers` and `extraContainerConfig`, and
+`hostBackend.serviceAccount` settings, to the same keys under `backend`. It also
+fails on `hostBackend.rbac.create: false`, a custom `backend.deployment.command` or a backend image older than 0.19.8.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | hostBackend.autoscaling.hpa.enabled | bool | `false` |  |
@@ -2268,6 +2739,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | hostBackend.serviceAccount.create | bool | `true` |  |
 | hostBackend.serviceAccount.labels | object | `{}` |  |
 | hostBackend.serviceAccount.name | string | `""` |  |
+| hostBackend.topology | string | `"unified"` | `unified` serves the host-backend API from the backend pods. `cluster` runs a separate host-backend pod. |
 
 ## Frontend
 
@@ -2371,6 +2843,33 @@ To rotate the signing key, put the new key first in the set and keep the old key
 
 ## Listener (Optional)
 
+### Unified Listener
+
+By default (`listener.topology: unified`), the queue pods run the listener's
+work and no listener pod runs. Size `queue.deployment.resources` for the extra
+load. The queue's service account gets the listener's RBAC. Set
+`listener.topology: cluster` for a separate listener pod on installations with
+many deployments or frequent builds. Switching modes restarts any in-progress
+builds.
+
+With `unified`, the chart fails if these listener values are set. Move each one to
+the queue pod:
+
+| Listener value | Queue value |
+|---|---|
+| `listener.deployment.extraEnv` | `queue.deployment.extraEnv` |
+| `listener.deployment.volumes` | `queue.deployment.volumes` |
+| `listener.deployment.volumeMounts` | `queue.deployment.volumeMounts` |
+| `listener.deployment.labels`, `.annotations` | `queue.deployment.labels`, `.annotations` |
+| `listener.deployment.sidecars`, `.initContainers` | `queue.deployment.sidecars`, `.initContainers` |
+| `listener.deployment.extraContainerConfig` | `queue.deployment.extraContainerConfig` |
+| `listener.serviceAccount.create`, `.name`, `.annotations` | `queue.serviceAccount.create`, `.name`, `.annotations` |
+| `listener.rbac.create: false` | Bind your RBAC to the queue ServiceAccount |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: the queue's own values apply. On AWS without IRSA, check that the queue
+runs on nodes whose IAM role allows builds.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | listener.autoscaling.hpa.enabled | bool | `false` |  |
@@ -2453,8 +2952,37 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | listener.serviceAccount.create | bool | `true` |  |
 | listener.serviceAccount.labels | object | `{}` |  |
 | listener.serviceAccount.name | string | `""` |  |
+| listener.topology | string | `"unified"` | `unified` runs the listener's work on the queue pods and is good for most installations. `cluster` runs a separate listener pod; use it only for installations with many deployments or frequent builds. Only applies when config.deployment.enabled is true. |
 
 ## Agent Gateway (Optional)
+
+### Unified Agent Gateway
+
+By default (`agentGateway.topology: unified`), platform-backend serves the gateway
+at `/gateway` on its existing port and Service, and no agent-gateway pod runs. This
+requires a backend image with embedded gateway support. Size
+`platformBackend.deployment.resources` and its scaling for the extra load, and attach
+provider IAM permissions to the platform-backend service account. Set
+`agentGateway.topology: cluster` for a separate agent-gateway pod when gateway
+traffic needs its own scaling. Switching modes restarts the affected workloads and
+may interrupt in-flight model streams.
+
+With `unified`, the chart fails if these agentGateway values are set. Move each one
+to platform-backend:
+
+| Agent Gateway value | Platform Backend value |
+|---|---|
+| `agentGateway.deployment.extraEnv` | `platformBackend.deployment.extraEnv` |
+| `agentGateway.deployment.volumes` | `platformBackend.deployment.volumes` |
+| `agentGateway.deployment.volumeMounts` | `platformBackend.deployment.volumeMounts` |
+| `agentGateway.deployment.labels`, `.annotations` | `platformBackend.deployment.labels`, `.annotations` |
+| `agentGateway.deployment.sidecars`, `.initContainers` | `platformBackend.deployment.sidecars`, `.initContainers` |
+| `agentGateway.deployment.extraContainerConfig` | `platformBackend.deployment.extraContainerConfig` |
+| `agentGateway.serviceAccount.create`, `.name`, `.annotations` | `platformBackend.serviceAccount.create`, `.name`, `.annotations` |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: platform-backend's own values apply. Presidio Analyzer remains a
+separate service.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -2513,6 +3041,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | agentGateway.serviceAccount.create | bool | `true` |  |
 | agentGateway.serviceAccount.labels | object | `{}` |  |
 | agentGateway.serviceAccount.name | string | `""` |  |
+| agentGateway.topology | string | `"unified"` | `unified` serves the gateway from platform-backend at /gateway and is good for most installations. `cluster` runs a separate agent-gateway pod; use it when gateway traffic needs its own scaling. |
 
 ## Presidio Analyzer (Optional)
 
@@ -2619,7 +3148,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | operator.templates.deployment | string | `"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ${name}\n  namespace: ${namespace}\nspec:\n  replicas: ${replicas}\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: ${name}\n  template:\n    metadata:\n      labels:\n        app: ${name}\n    spec:\n      enableServiceLinks: false\n      {{- with .Values.images.imagePullSecrets }}\n      imagePullSecrets:\n        {{- toYaml . | nindent 8 }}\n      {{- end }}\n      containers:\n      - name: api-server\n        image: ${image}\n        ports:\n        - name: api-server\n          containerPort: 8000\n          protocol: TCP\n        livenessProbe:\n          httpGet:\n            path: /ok\n            port: 8000\n          periodSeconds: 15\n          timeoutSeconds: 5\n          failureThreshold: 6\n        readinessProbe:\n          httpGet:\n            path: /ok\n            port: 8000\n          periodSeconds: 15\n          timeoutSeconds: 5\n          failureThreshold: 6\n"` |  |
 | operator.templates.redis | string | `"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: ${service_name}\n  namespace: ${namespace}\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: ${service_name}\n  template:\n    metadata:\n      labels:\n        app: ${service_name}\n    spec:\n      enableServiceLinks: false\n      {{- with .Values.images.imagePullSecrets }}\n      imagePullSecrets:\n        {{- toYaml . | nindent 8 }}\n      {{- end }}\n      containers:\n      - name: redis\n        image: {{ include \"langsmith.image\" (dict \"Values\" .Values \"Chart\" .Chart \"component\" \"deploymentRedisImage\") }}\n        ports:\n        - containerPort: 6379\n          name: redis\n        livenessProbe:\n          exec:\n            command:\n            - redis-cli\n            - ping\n          initialDelaySeconds: 30\n          periodSeconds: 10\n        readinessProbe:\n          tcpSocket:\n            port: 6379\n          initialDelaySeconds: 10\n          periodSeconds: 5\n"` |  |
 | operator.templates.service | string | `"apiVersion: v1\nkind: Service\nmetadata:\n  name: ${name}\n  namespace: ${namespace}\nspec:\n  type: ClusterIP\n  selector:\n    app: ${name}\n  ports:\n  - name: api-server\n    protocol: TCP\n    port: 8000\n    targetPort: 8000\n"` |  |
-| operator.watchNamespaces | string | `""` |  |
+| operator.watchNamespaces | string | `""` | Comma-separated namespaces where the operator manages deployments, such as `"langsmith"` or `"langsmith,agents"`. Leave out spaces. Empty means the chart's namespace. The operator also manages the namespaces in `config.deployment.namespaces`. The chart grants it a Role in each of these namespaces and no cluster-wide access. See the Deployments operator scope section. |
 
 ## Platform Backend
 
@@ -2693,7 +3222,7 @@ To rotate the signing key, put the new key first in the set and keep the old key
 | platformBackend.pdb.labels | object | `{}` |  |
 | platformBackend.pdb.minAvailable | int | `1` |  |
 | platformBackend.rbac.annotations | object | `{}` |  |
-| platformBackend.rbac.create | bool | `true` | Create the RBAC that lets platform-backend check Fleet's pod tokens: a ClusterRole and ClusterRoleBinding to create TokenReviews and read the cluster's service account keys, and a Role and RoleBinding to read pods, ReplicaSets and Deployments in the release namespace. Used only with `fleet.agentAccessToken.enabled`. Set to false to grant that access yourself. |
+| platformBackend.rbac.create | bool | `true` | Create the RBAC that lets platform-backend check pod tokens: a ClusterRole and ClusterRoleBinding to create TokenReviews and read the cluster's service account keys, and a Role and RoleBinding to read pods, ReplicaSets and Deployments in the release namespace. Used with `fleet.agentAccessToken.enabled` or `config.deployment.podIdentityEnabled`. Set to false to grant that access yourself. |
 | platformBackend.rbac.labels | object | `{}` |  |
 | platformBackend.rollout | object | `{"enabled":false,"strategy":{"canary":{"steps":[{"setWeight":100}]}}}` | ArgoCD Rollouts configuration. If enabled, will create a Rollout resource instead of a Deployment. See https://argo-rollouts.readthedocs.io/ |
 | platformBackend.rollout.strategy | object | `{"canary":{"steps":[{"setWeight":100}]}}` | Rollout strategy configuration. See https://argo-rollouts.readthedocs.io/en/stable/features/specification/ |

@@ -6,7 +6,7 @@ tests:
     set:
       config.existingSecretName: "langsmith-secrets"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: mixed
       redis.external.enabled: true
       redis.external.cluster.enabled: true
     asserts:
@@ -17,7 +17,7 @@ tests:
     set:
       config.existingSecretName: "langsmith-secrets"
       config.oauth.enabled: true
-      config.authType: "oauth"
+      config.authType: mixed
       redis.external.enabled: true
       redis.external.cluster.enabled: true
       redis.external.connectionUrl: "redis://10.1.2.3:6379"

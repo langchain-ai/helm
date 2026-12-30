@@ -1,0 +1,319 @@
+suite: Listener topology
+release:
+  namespace: langsmith
+set:
+  config.existingSecretName: langsmith-secrets
+  config.skipValidation: true
+  config.deployment.enabled: true
+tests:
+  # --- cluster ---
+
+  - it: cluster topology renders the listener deployment
+    template: templates/listener/deployment.yaml
+    set:
+      listener.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: cluster topology renders the listener service account
+    template: templates/listener/service-account.yaml
+    set:
+      listener.topology: cluster
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: cluster topology keeps host jobs on a separate queue
+    template: templates/config-map.yaml
+    set:
+      listener.topology: cluster
+    asserts:
+      - equal:
+          path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
+          value: '["host"]'
+
+  - it: cluster topology enqueues host jobs on the host queue
+    template: templates/queue/deployment.yaml
+    set:
+      listener.topology: cluster
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOST_QUEUE
+            value: host
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOSTED_K8S_CLUSTER_DOMAIN
+            value: cluster.local
+
+  - it: cluster topology binds the listener role to the listener service account
+    template: templates/listener/rbac.yaml
+    set:
+      listener.topology: cluster
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: RoleBinding
+      - equal:
+          path: subjects[0].name
+          value: RELEASE-NAME-langsmith-listener
+
+  # --- unified (default) ---
+
+  - it: defaults to the unified topology
+    template: templates/listener/deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+
+  - it: unified topology omits the listener deployment
+    template: templates/listener/deployment.yaml
+    set:
+      listener.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology omits the listener service account
+    template: templates/listener/service-account.yaml
+    set:
+      listener.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology omits the listener hpa
+    template: templates/listener/hpa.yaml
+    set:
+      listener.topology: unified
+      listener.autoscaling.hpa.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology omits the listener scaled object
+    template: templates/listener/scaled-object.yaml
+    set:
+      listener.topology: unified
+      listener.autoscaling.keda.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology omits the listener pdb
+    template: templates/listener/pdb.yaml
+    set:
+      listener.topology: unified
+      listener.pdb.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: unified topology runs host jobs on the single queue worker
+    template: templates/config-map.yaml
+    set:
+      listener.topology: unified
+    asserts:
+      - equal:
+          path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
+          value: "[]"
+
+  - it: unified topology enqueues host jobs on the default queue from every service
+    templates:
+      - templates/queue/deployment.yaml
+      - templates/backend/deployment.yaml
+    set:
+      listener.topology: unified
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOST_QUEUE
+            value: default
+
+  - it: unified topology gives the queue the listener's deployment settings
+    template: templates/queue/deployment.yaml
+    set:
+      listener.topology: unified
+      config.basePath: smith
+      clusterDomain: example.local
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOSTED_K8S_BASE_PATH
+            value: smith
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOSTED_K8S_CLUSTER_DOMAIN
+            value: example.local
+
+  - it: unified topology keeps the queue resources
+    template: templates/queue/deployment.yaml
+    set:
+      listener.topology: unified
+      queue.deployment.resources:
+        requests:
+          cpu: 3000m
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.cpu
+          value: 3000m
+
+  - it: unified topology binds the listener role to the queue service account
+    template: templates/listener/rbac.yaml
+    set:
+      listener.topology: unified
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: RoleBinding
+        documentIndex: 1
+      - equal:
+          path: subjects[0].name
+          value: RELEASE-NAME-langsmith-queue
+        documentIndex: 1
+
+  - it: unified topology binds deployment namespaces to the queue service account
+    template: templates/host-backend/deployment-namespaces-rbac.yaml
+    set:
+      listener.topology: unified
+      gateway.enabled: true
+      config.deployment.namespaces:
+        00000000-0000-0000-0000-000000000001: [agents-a]
+    asserts:
+      - contains:
+          path: subjects
+          content:
+            kind: ServiceAccount
+            name: RELEASE-NAME-langsmith-queue
+            namespace: langsmith
+        documentIndex: 1
+      - notContains:
+          path: subjects
+          content:
+            kind: ServiceAccount
+            name: RELEASE-NAME-langsmith-listener
+            namespace: langsmith
+        documentIndex: 1
+
+  # --- Deployments disabled ---
+
+  - it: unified has no effect when deployments are disabled
+    template: templates/config-map.yaml
+    set:
+      config.deployment.enabled: false
+      listener.topology: unified
+    asserts:
+      - equal:
+          path: data.SEPARATE_QUEUES_WITH_SINGLE_WORKER
+          value: '["host"]'
+
+  - it: unified adds no queue env when deployments are disabled
+    template: templates/queue/deployment.yaml
+    set:
+      config.deployment.enabled: false
+      listener.topology: unified
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOST_QUEUE
+            value: default
+
+  # --- Validation ---
+
+  - it: rejects an unknown listener topology
+    template: templates/validate.yaml
+    set:
+      listener.topology: embedded
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology must be one of: cluster, unified."
+
+  - it: rejects a unified listener without a queue service account token
+    template: templates/validate.yaml
+    set:
+      listener.topology: unified
+      queue.serviceAccount.automountServiceAccountToken: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "A unified listener topology requires queue.serviceAccount.automountServiceAccountToken: host jobs on the queue manage deployments through the Kubernetes API."
+
+  - it: rejects listener-only values with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.deployment.extraEnv:
+        - name: FOO
+          value: bar
+      listener.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/listener
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.deployment.extraEnv -> queue.deployment.extraEnv, listener.serviceAccount.annotations -> queue.serviceAccount.annotations. To keep a separate listener pod, set listener.topology: cluster."
+
+  - it: rejects an external listener service account with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.serviceAccount.create: false
+      listener.serviceAccount.name: langsmith-listener
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.serviceAccount.create -> queue.serviceAccount.create, listener.serviceAccount.name -> queue.serviceAccount.name. To keep a separate listener pod, set listener.topology: cluster."
+
+  - it: accepts listener-only values with a cluster listener
+    template: templates/validate.yaml
+    set:
+      listener.topology: cluster
+      listener.deployment.extraEnv:
+        - name: FOO
+          value: bar
+      listener.serviceAccount.annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/listener
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts listener-only values when deployments are off
+    template: templates/validate.yaml
+    set:
+      config.deployment.enabled: false
+      listener.deployment.extraEnv:
+        - name: FOO
+          value: bar
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: rejects listener pod metadata and containers with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.deployment.labels:
+        azure.workload.identity/use: "true"
+      listener.deployment.annotations:
+        vault.hashicorp.com/agent-inject: "true"
+      listener.deployment.sidecars:
+        - name: proxy
+          image: proxy
+      listener.deployment.initContainers:
+        - name: init
+          image: init
+      listener.deployment.extraContainerConfig:
+        envFrom:
+          - secretRef:
+              name: listener-secrets
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.deployment.labels -> queue.deployment.labels, listener.deployment.annotations -> queue.deployment.annotations, listener.deployment.sidecars -> queue.deployment.sidecars, listener.deployment.initContainers -> queue.deployment.initContainers, listener.deployment.extraContainerConfig -> queue.deployment.extraContainerConfig. To keep a separate listener pod, set listener.topology: cluster."
+
+  - it: rejects externally managed listener rbac with a unified listener
+    template: templates/validate.yaml
+    set:
+      listener.rbac.create: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "listener.topology is unified, so the queue pods run the listener's work and some listener values have no effect. Move them to the queue pod: listener.rbac.create: false -> bind your RBAC to the queue ServiceAccount. To keep a separate listener pod, set listener.topology: cluster."

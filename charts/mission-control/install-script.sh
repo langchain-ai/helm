@@ -53,7 +53,7 @@ PASSWORD_STDIN=0
 FORCE=0
 SKIP_RBAC_CHECK=0
 PORT_MAP="3000:3000"
-FRONTEND_SERVICE="mission-control-frontend"
+FRONTEND_SERVICE=""   # empty: worked out from the release name after the flags are read
 
 die() { echo "error: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"; }
@@ -136,7 +136,7 @@ needs_public_chart() {
 step_prereqs() {
   need kubectl
   need helm
-  # --rollback-on-failure requires Helm >= 3.11
+  # Helm 3.11 or newer is needed; step_install picks --atomic (Helm 3) or --rollback-on-failure (Helm 4)
   local helm_ver
   helm_ver="$(helm version --short 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)"
   local helm_major helm_minor
@@ -328,11 +328,16 @@ YAML
 step_install() {
   [[ -e "$VALUES_FILE" ]] || die "$VALUES_FILE not found; run 'values' step first"
   resolve_chart_path
+  # Helm 4 renamed --atomic to --rollback-on-failure, and Helm 3 does not have the new name.
+  local helm_major rollback_flag
+  helm_major="$(helm version --short 2>/dev/null | grep -oE '[0-9]+' | head -1)"
+  rollback_flag="--atomic"
+  [[ "${helm_major:-0}" -ge 4 ]] && rollback_flag="--rollback-on-failure"
   helm upgrade --install "$RELEASE" "$CHART_PATH" \
     -n "$NAMESPACE" \
     --create-namespace \
     -f "$VALUES_FILE" \
-    --rollback-on-failure
+    "$rollback_flag"
   kubectl get pods -n "$NAMESPACE"
 }
 
@@ -345,6 +350,12 @@ main() {
   local cmd="${1:-all}"
   [[ $# -gt 0 ]] && shift || true
   parse_flags "$@"
+  # The chart names the Service <release>-frontend when the release name contains "mission-control", else
+  # <release>-mission-control-frontend. --frontend-service overrides this.
+  if [[ -z "$FRONTEND_SERVICE" ]]; then
+    if [[ "$RELEASE" == *mission-control* ]]; then FRONTEND_SERVICE="${RELEASE}-frontend"
+    else FRONTEND_SERVICE="${RELEASE}-mission-control-frontend"; fi
+  fi
 
   case "$cmd" in
     prereqs)   step_prereqs ;;

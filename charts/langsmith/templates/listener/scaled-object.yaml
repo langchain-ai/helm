@@ -1,4 +1,4 @@
-{{- if and .Values.listener.autoscaling.keda.enabled .Values.config.deployment.enabled }}
+{{- if and .Values.listener.autoscaling.keda.enabled (include "langsmith.listenerStandalone" .) }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -48,6 +48,7 @@ spec:
               periodSeconds: {{ .Values.listener.autoscaling.keda.scaleUpPolicy.periodSeconds }}
   triggers:
     - type: metrics-api
+      metricType: AverageValue
       metadata:
         targetValue: "{{ .Values.listener.autoscaling.keda.queueTargetSize }}"
         url: "http://{{ include "langsmith.fullname" . }}-{{ .Values.backend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.backend.service.port }}/metrics/queue/host"

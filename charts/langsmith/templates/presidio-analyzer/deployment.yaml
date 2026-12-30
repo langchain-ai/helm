@@ -1,5 +1,6 @@
 {{- if .Values.presidioAnalyzer.enabled }}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) .Values.presidioAnalyzer.deployment.extraEnv -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "presidio-analyzer") | fromYamlArray -}}
 {{- $presidioEnvVars := list -}}
 {{- range $envVar := $envVars -}}
 {{- if ne $envVar.name "LOG_LEVEL" -}}

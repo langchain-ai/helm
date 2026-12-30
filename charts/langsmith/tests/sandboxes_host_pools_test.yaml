@@ -1,0 +1,298 @@
+suite: sandbox-host pools and guest architecture
+templates:
+  - validate.yaml
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+  - frontend/config-map.yaml
+  - backend/deployment.yaml
+  - platform-backend/deployment.yaml
+  - ingest-queue/deployment.yaml
+  - sandboxes/sandbox-host-deployment.yaml
+  - sandboxes/sandbox-host-rbac.yaml
+  - sandboxes/sandbox-host-pdb.yaml
+tests:
+  - it: should render the default host and one Deployment per enabled pool
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    template: sandboxes/sandbox-host-deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-host
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-host-amd64-next
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-langsmith-sandbox-host-arm64
+        documentIndex: 2
+
+  - it: should leave the default host without pool settings
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    template: sandboxes/sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-host
+    asserts:
+      - notExists:
+          path: spec.selector.matchLabels["sandbox.langsmith.com/host-pool"]
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/arch: amd64
+            sandbox.langsmith.com/host: "true"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_POOL
+            value: arm64
+
+  - it: should run a pool on its own nodes with the default's settings merged
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    template: sandboxes/sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-host-arm64
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["sandbox.langsmith.com/host-pool"]
+          value: arm64
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/component"]
+          value: RELEASE-NAME-langsmith-sandbox-host
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: sandboxes
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/arch: arm64
+            sandbox.langsmith.com/host: "true"
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.cpu
+          value: "4"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_POOL
+            value: arm64
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_DEPLOYMENT_NAME
+            value: RELEASE-NAME-langsmith-sandbox-host-arm64
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_AUTOSCALE_MAX_REPLICAS
+            value: "3"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DEFAULT_ONLY
+            value: "1"
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: juicefs-cache-0
+            hostPath:
+              path: /mnt/nvme/juicefs-cache
+              type: DirectoryOrCreate
+
+  # A newer CPU generation of the default's architecture gets its own pool too:
+  # saved memory resumes only on the CPU that captured it.
+  - it: should run a newer amd64 generation as its own pool on nodes labeled with its pool
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    template: sandboxes/sandbox-host-deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-langsmith-sandbox-host-amd64-next
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            sandbox.langsmith.com/host-pool: amd64-next
+      - equal:
+          path: spec.selector.matchLabels["sandbox.langsmith.com/host-pool"]
+          value: amd64-next
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_POOL
+            value: amd64-next
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DEFAULT_ONLY
+            value: "1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_HOST_AUTOSCALE_MAX_REPLICAS
+            value: "4"
+
+  - it: should let every host Deployment be resized
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    template: sandboxes/sandbox-host-rbac.yaml
+    documentSelector:
+      path: kind
+      value: Role
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - apps
+            resources:
+              - deployments
+            resourceNames:
+              - RELEASE-NAME-langsmith-sandbox-host
+              - RELEASE-NAME-langsmith-sandbox-host-amd64-next
+              - RELEASE-NAME-langsmith-sandbox-host-arm64
+            verbs:
+              - get
+              - patch
+
+  - it: should keep one disruption budget across every pool
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    set:
+      sandboxes.sandboxHost.pdb.enabled: true
+    template: sandboxes/sandbox-host-pdb.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - notExists:
+          path: spec.selector.matchLabels["sandbox.langsmith.com/host-pool"]
+
+  - it: should require the guest architecture with pools enabled
+    values:
+      - ./values/sandboxes-enabled.yaml
+      - ./values/sandboxes-pools.yaml
+    set:
+      sandboxes.guestArchitecture: ""
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxes.guestArchitecture is required with sandboxes.sandboxHost.pools enabled. Set it to the CPU architecture of the default sandbox-host nodes, amd64 or arm64, so sandboxes that name no architecture keep running there."
+
+  - it: should name pool settings by their sandboxes path
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.guestArchitecture: amd64
+      sandboxes.sandboxHost.pools.default.enabled: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxes.sandboxHost.pools.default: a pool name must be a DNS label of up to 50 lowercase letters, digits or hyphens, other than default."
+
+  - it: should refuse pools that an external runtime would ignore
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      config.hostname: https://langsmith.example.com
+      sandboxes.external.enabled: true
+      sandboxes.external.hostIngressEndpoint: https://sandbox-a.example.com
+      sandboxes.serviceAuth.secretKey: sandbox_a_service_auth
+      sandboxes.sandboxHost.pools.arm64.enabled: true
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxes.sandboxHost.pools has no effect when sandboxes.external.enabled is true. Configure sandboxHost.pools in the langsmith-sandbox chart instead."
+
+  - it: should accept the guest architecture with an external runtime
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      config.hostname: https://langsmith.example.com
+      sandboxes.external.enabled: true
+      sandboxes.external.hostIngressEndpoint: https://sandbox-a.example.com
+      sandboxes.serviceAuth.secretKey: sandbox_a_service_auth
+      sandboxes.guestArchitecture: arm64
+    template: validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  # Placement and the queue worker must agree on which hosts serve sandboxes
+  # that name no architecture.
+  - it: should set the guest architecture on platform-backend and ingest-queue
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.guestArchitecture: arm64
+    templates:
+      - platform-backend/deployment.yaml
+      - ingest-queue/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_GUEST_ARCHITECTURE
+            value: arm64
+
+  - it: should not set the guest architecture on other services
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.guestArchitecture: arm64
+    template: backend/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SANDBOX_GUEST_ARCHITECTURE
+            value: arm64
+
+  - it: should leave the guest architecture unset by default
+    values:
+      - ./values/sandboxes-enabled.yaml
+    templates:
+      - platform-backend/deployment.yaml
+      - ingest-queue/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: SANDBOX_GUEST_ARCHITECTURE
+
+  - it: should refuse an unknown guest architecture
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.guestArchitecture: x86_64
+    template: validate.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "sandboxes.guestArchitecture \"x86_64\" is not supported. Valid values are \"\", \"amd64\" and \"arm64\"."
+
+  - it: should fail loudly when the guest architecture is also set by hand
+    values:
+      - ./values/sandboxes-enabled.yaml
+    set:
+      sandboxes.guestArchitecture: arm64
+      platformBackend.deployment.extraEnv:
+        - name: SANDBOX_GUEST_ARCHITECTURE
+          value: arm64
+    template: platform-backend/deployment.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: "Duplicate keys detected: [SANDBOX_GUEST_ARCHITECTURE]"

@@ -1,5 +1,6 @@
 {{- if or .Values.insights.enabled .Values.engine.enabled }}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "langsmith.insights.extraEnv" (dict "root" . "component" "apiServer") | fromYamlArray) .Values.engineInsightsAgent.apiServer.deployment.extraEnv -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "SELF_HOSTED_OBSERVABILITY_SERVICE_NAME" "value" "insights-agent-api-server") | fromYamlArray -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.engineInsightsAgent.apiServer.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.engineInsightsAgent.apiServer.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}

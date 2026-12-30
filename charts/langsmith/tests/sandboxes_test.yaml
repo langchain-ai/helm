@@ -18,12 +18,15 @@ templates:
   - sandboxes/sandbox-host-service-account.yaml
   - sandboxes/sandbox-host-deployment.yaml
   - sandboxes/sandbox-host-pdb.yaml
+set:
+  # validate.yaml requires a blob storage bucket as of v0.18.
+  config.blobStorage.bucketName: "langsmith-test"
 tests:
   - it: should not render sandbox runtime resources by default
     set:
       config.existingSecretName: langsmith-secrets
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
     templates:
       - sandboxes/proxy-ca.yaml
       - sandboxes/juicefs-config.yaml
@@ -582,7 +585,7 @@ tests:
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       sandboxes.enabled: true
       sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
       sandboxes.callbackSigningJwk: test-callback-jwk
@@ -1061,7 +1064,7 @@ tests:
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       sandboxes.enabled: true
       sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
       sandboxes.juicefs.redis.metaURL: redis://langsmith-redis.default.svc.cluster.local:6379/1
@@ -1379,7 +1382,7 @@ tests:
     set:
       config.existingSecretName: langsmith-secrets
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       config.hostname: langsmith.example.com
     template: config-map.yaml
     asserts:
@@ -1549,7 +1552,7 @@ tests:
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       sandboxes.enabled: true
       sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
       sandboxes.callbackSigningJwk: test-callback-jwk
@@ -1572,7 +1575,7 @@ tests:
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       sandboxes.enabled: true
       sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
       sandboxes.callbackSigningJwk: test-callback-jwk
@@ -1608,7 +1611,7 @@ tests:
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       sandboxes.enabled: true
       sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
       sandboxes.callbackSigningJwk: test-callback-jwk
@@ -1630,7 +1633,7 @@ tests:
       config.langsmithLicenseKey: test-license
       config.apiKeySalt: test-api-key-salt
       config.oauth.enabled: true
-      config.authType: oauth
+      config.authType: mixed
       sandboxes.enabled: true
       sandboxes.sandboxHost.deployment.nodeSelector.sandbox\.langsmith\.com/host: "true"
       sandboxes.callbackSigningJwk: test-callback-jwk

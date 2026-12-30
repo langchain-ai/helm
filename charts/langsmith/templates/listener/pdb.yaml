@@ -1,4 +1,4 @@
-{{- if .Values.listener.pdb.enabled }}
+{{- if and .Values.listener.pdb.enabled (include "langsmith.listenerStandalone" .) }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

@@ -1,0 +1,127 @@
+# Unified topologies: the queue pods run the listener, platform-backend serves the agent gateway, and backend serves host-backend.
+
+config:
+  langsmithLicenseKey: "YOUR_LICENSE_KEY"
+  apiKeySalt: "YOUR_API_KEY_SALT"
+  authType: "mixed"
+  basicAuth:
+    enabled: true
+    initialOrgAdminEmail: "youremail@corp.dev"
+    initialOrgAdminPassword: "TestLangSmith123!"
+    jwtSecret: "YOUR_JWT_SECRET"
+  deployment:
+    enabled: true
+  hostname: "test.smith.langchain.dev"
+
+ingress:
+  enabled: true
+
+insights:
+  encryptionKey: "rQ3qW2rSXP6YZF9N_O0Nga4GkQcW9a9tzFXAtJDVEJo="
+
+polly:
+  encryptionKey: "rQ3qW2rSXP6YZF9N_O0Nga4GkQcW9a9tzFXAtJDVEJo="
+
+listener:
+  topology: unified
+
+agentGateway:
+  enabled: true
+  topology: unified
+
+rustfs:
+  statefulSet:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+    persistence:
+      size: 1Gi
+
+aceBackend:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 500Mi
+
+backend:
+  deployment:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1000Mi
+
+frontend:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 500Mi
+
+hostBackend:
+  topology: unified
+
+platformBackend:
+  deployment:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+playground:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 500Mi
+
+queue:
+  deployment:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+postgres:
+  statefulSet:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+redis:
+  statefulSet:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+clickhouse:
+  statefulSet:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+
+ingestQueue:
+  enabled: false
+
+operator:
+  # CI uses a fresh cluster without LGP or KEDA CRDs.
+  createCRDs: true
+  kedaEnabled: false
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 300Mi
+
+fleetToolServer:
+  deployment:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 300Mi

@@ -10,6 +10,14 @@ For information on how to use this chart, up-to-date release notes, and other gu
 
 {{ template "chart.requirementsSection" . }}
 
+## Managed Tools built-ins
+
+The built-in tool server deploys by default, with or without Fleet, so Tool Gateway can offer built-in integrations. It adds only the tool server and its supporting resources; Fleet agents, triggers, and Fleet-specific databases stay disabled unless Fleet is enabled. Built-in calls go through the Managed Tools API. Provider credentials and outbound access to the providers are still required.
+
+Set `fleetToolServer.enabled=false` to skip it, for example on air-gapped installs. Custom MCP servers do not require it.
+
+**Upgrading:** installs that previously ran without Fleet or Agent Builder gain a `fleet-tool-server` Deployment, Service, and ServiceAccount (plus an HPA and PodDisruptionBudget if `fleetToolServer.autoscaling` or `fleetToolServer.pdb` is enabled). Set `fleetToolServer.enabled=false` before upgrading if you do not want it.
+
 ## Sandboxes
 
 Sandboxes support two deployment topologies:
@@ -45,7 +53,7 @@ Things worth planning for before you enable it:
 
 **LangSmith Intelligence.** `engine.intelligenceBaseUrl` defaults to `https://beacon.langchain.com/intelligence`, where Engine reports usage on your own model providers, authenticated with your license key. To also let Engine run on LangSmith Intelligence's models, set it to `https://beacon.aws.langchain.com/intelligence` and select LangSmith Intelligence under **Settings > Engine > Model providers**. Air-gapped installs with an offline license set it to `""`; Engine then runs only on your own model providers, and its usage goes out through **Settings > Usage export**.
 
-**Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox images are published for `linux/amd64` only. A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
+**Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox hosts run on `linux/amd64` or `linux/arm64` nodes; to run both, see [Sandbox host pools](#sandbox-host-pools). A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
@@ -59,13 +67,38 @@ When `sandboxes.enabled=true`, configure limits under `sandboxes.quotas`: `maxSa
 
 **Compatibility:** Configured sandbox quotas now apply to authenticated requests. Review existing Helm and organization-level quota overrides before upgrading.
 
+## Sandbox host pools
+
+`sandboxes.sandboxHost` runs one host Deployment, the default pool. Add a pool under `sandboxes.sandboxHost.pools` for each other kind of sandbox node: arm64 nodes beside amd64 ones, or a newer CPU generation beside the current one. An all-arm64 cluster needs no pool: put the default hosts on arm64 nodes with `sandboxes.sandboxHost.deployment.nodeSelector` and set `sandboxes.guestArchitecture: arm64`. This keeps amd64 hosts as the default pool and adds an arm64 pool and a pool for a newer amd64 generation:
+
+```yaml
+sandboxes:
+  guestArchitecture: amd64
+  sandboxHost:
+    deployment:
+      nodeSelector:
+        sandbox.langsmith.com/host: "true"
+        kubernetes.io/arch: amd64
+    pools:
+      arm64:
+        enabled: true
+        deployment:
+          nodeSelector:
+            sandbox.langsmith.com/host: "true"
+            kubernetes.io/arch: arm64
+      amd64-next:
+        enabled: true
+```
+
+Give each pool nodes that no other pool's node selector, the default's included, matches: `amd64-next` takes its default node selector, `sandbox.langsmith.com/host-pool: amd64-next`, so its nodes carry that label and not `sandbox.langsmith.com/host=true`. Saved memory resumes only on a host with the same CPU model, so a sandbox stopped on one generation resumes on a ready host of it, or boots from its disks when none is ready. `sandboxes.guestArchitecture` names the default pool's architecture, and is required once a pool is enabled: sandboxes that name no architecture, and snapshot builds, run on hosts of it. A pool inherits the default's `deployment` and `autoscaling` settings and overrides what it sets (maps merge key by key; lists and scalars, including `nodeSelector`, replace), takes its own `cacheDirs` for the JuiceFS cache, and runs as `<release-fullname>-<sandboxHost.name>-<pool>`. `sandboxes.sandboxHost.pdb` covers every pool with one budget. Mirror the sandbox-host image with every platform (`crane copy --all-platforms`), enable a pool only after every existing host runs a release that supports pools, and never delete a pool's Deployment with `--cascade=orphan`, which lets the default Deployment adopt its ReplicaSet. The `langsmith-sandbox` chart takes the same settings under `sandboxHost.pools` for a separate sandbox cluster.
+
 ## SmithDB resource tiers
 
 `smithdb.resourceTier` sets per-replica CPU, memory, and cache size for SmithDB components. The default is `small`. Query and ingestion mount a volume named `cache` at `/data`; compaction worker and the migration Job mount it at `/tmp` for scratch files. Each is a per-pod [generic ephemeral volume](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/#generic-ephemeral-volumes) on `smithdb.cache.storageClassName`, or the cluster default StorageClass when empty. Provision that StorageClass with at least 7000 IOPS and 1000 MiB/s. The migration Job's volume is 100Gi in every tier.
 
 Explicit component `resources` or `volumes` replace the tier values. Cache overrides must be named `cache` and use an `emptyDir` or inline ephemeral PVC; existing PVCs are unsupported. To cache on local SSD, set matching `emptyDir.sizeLimit` and `ephemeral-storage` requests and limits.
 
-The query disk cache limit is set automatically from the PVC storage request or, for `emptyDir`, the container's `ephemeral-storage` limit. Enabled `mutations`, `runRules`, and `statsQuery` use the query tier. Replica counts and autoscaling are configured per component.
+The query disk cache limit is set automatically from the PVC storage request or, for `emptyDir`, the container's `ephemeral-storage` limit. Enabled `mutations`, `runRules`, `statsQuery`, and `exportQuery` use the query tier. Replica counts and autoscaling are configured per component.
 
 | Component | Small | Medium | Large |
 |---|---|---|---|
@@ -77,7 +110,7 @@ The query disk cache limit is set automatically from the PVC storage request or,
 
 ### Unified topology
 
-`smithdb.topology: unified` replaces the components above with one `smithdb all` pod: no cluster manager, no compaction workers, and one cache volume. The process splits the volume between the query cache and ingestion staging, and mounts it at `/tmp` for compaction scratch. Memory and disk shares come from the pod's limits. `mutations`, `runRules`, and `statsQuery` are not supported in this topology. The pod runs one replica; use `cluster` when SmithDB needs to scale out.
+`smithdb.topology: unified` replaces the components above with one `smithdb all` pod: no cluster manager, no compaction workers, and one cache volume. The process splits the volume between the query cache and ingestion staging, and mounts it at `/tmp` for compaction scratch. Memory and disk shares come from the pod's limits. `mutations`, `runRules`, `statsQuery`, and `exportQuery` are not supported in this topology. The pod runs one replica; use `cluster` when SmithDB needs to scale out.
 
 | Tier | Small | Medium | Large |
 |---|---|---|---|
@@ -92,6 +125,28 @@ Online evaluations on trajectories use an internal gRPC listener in `platformBac
 
 The trajectory Service is cluster-internal; no public route is added. Trajectory processing can be memory intensive, consider setting [GOMEMLIMIT](https://pkg.go.dev/runtime#hdr-Environment_Variables) relative to your memory limit to mitigate OOMKilled errors for this service. If setting `GOMEMLIMIT` through `platformBackend.deployment.extraEnv`, account for the combined HTTP and trajectory workload and leave headroom below the container memory limit.
 
+## Deployments operator scope
+
+With `config.deployment.enabled=true`, the operator creates and updates the Deployments, StatefulSets, Services, and other resources that run each LangSmith Deployment. It manages:
+
+- the namespaces in `operator.watchNamespaces`, or the chart's namespace when that is empty, and
+- every namespace in `config.deployment.namespaces`.
+
+The chart grants the operator a Role and RoleBinding in each of these namespaces and no cluster-wide access. The chart's listener places deployments only in the chart's namespace and in `config.deployment.namespaces`, so the default covers every deployment it creates.
+
+Set `operator.watchNamespaces` only if deployments run in other namespaces, for example through listener permissions you added yourself:
+
+```yaml
+operator:
+  watchNamespaces: "langsmith,agents"
+```
+
+Use your own namespace names, separated by commas without spaces. Each listed namespace must exist before you install or upgrade. Without Gateway API or Istio, the operator also updates the shared Ingress in the LangSmith namespace, so include that namespace in the list. Do not let two operators manage the same namespace.
+
+Earlier chart versions gave the operator access to every namespace when `operator.watchNamespaces` was empty. Before upgrading, list any namespace that has deployments and is neither the chart's namespace nor in `config.deployment.namespaces`; the operator stops reconciling deployments in namespaces it does not manage.
+
+An operator that can create Deployments in a namespace can run them as any ServiceAccount in that namespace. Keep privileged ServiceAccounts out of the namespaces it manages, and use admission policies to limit which ServiceAccounts and pod settings deployments can use. By default the operator manages the chart's namespace, which also holds the listener's ServiceAccount and the LangSmith Secrets: a Deployment created there can run as that ServiceAccount or mount those Secrets, so protect the operator's token as you would those Secrets. With `operator.rbac.create=false`, the chart still sets which namespaces the operator watches but grants no permissions, so grant them yourself in those namespaces.
+
 ## Extra manifests
 
 `config.deployment.extraManifestsEnabled` defaults to `false`. Set it to `true` to let standalone self-hosted deployments declare extra ServiceAccounts and SecretProviderClasses. It needs `config.deployment.enabled=true` and the operator. The chart passes `LGP_EXTRA_MANIFESTS_ENABLED` to the operator and, through the shared ConfigMap, to the host backend, listener, and platform backend. Deployments on a remote listener are unsupported. Do not override the flag through environment values.
@@ -102,7 +157,7 @@ The API and the operator validate every manifest and return the reason for a rej
 
 Manifests are stored in plaintext in the LangSmith database and in the deployment's custom resource. Do not put credentials in them.
 
-Enabling the feature grants the operator SecretProviderClass `get`, `create`, `patch`, and `delete`. ServiceAccount permissions already exist. It adds no Secret or RBAC permissions. With `operator.rbac.create=false`, provision these permissions yourself.
+Enabling the feature grants the operator ServiceAccount and SecretProviderClass `get`, `create`, `patch`, and `delete`. Without the feature, the operator gets no ServiceAccount permissions. It adds no Secret or RBAC permissions. With `operator.rbac.create=false`, provision these permissions yourself.
 
 Scope each workload identity's federation to the namespace and the full prefixed ServiceAccount name. For Azure Key Vault, install the Secrets Store CSI driver and Azure provider, and configure Azure Workload Identity and the federated identity credential. This chart does not install those prerequisites.
 
@@ -110,17 +165,27 @@ The operator deletes removed objects only after the deployment's rollout complet
 
 ## Fleet agent access tokens
 
-`fleet.agentAccessToken.enabled` defaults to `false`. Set it to `true` to give Fleet's pods agent access tokens: short-lived signed tokens that name the agent and the user it acts for. Each Fleet pod trades its own Kubernetes service account token for them at the platform backend, so no API key is involved. It needs `fleet.enabled=true` and `config.hostname`.
+`fleet.agentAccessToken.enabled` defaults to `false`. Set it to `true` to give Fleet's pods agent access tokens: short-lived signed tokens that name the agent and the user it acts for. Each Fleet pod trades its own Kubernetes service account token for them at the platform backend, so no API key is involved. It needs `fleet.enabled=true`, `config.hostname`, and an RSA key in `config.signingJwks`.
 
 **Coordinated upgrade required:** enable it only with platform backend and Fleet images that support agent access tokens. This chart does not change image tags.
 
-You provide the RSA private key that signs the tokens, as a JSON Web Key Set. One way to create it, with Node.js:
+The tokens are signed by the first RSA key after key 0 in `config.signingJwks`. Key 0 must be an Ed25519 key: it signs LangSmith's own tokens.
+
+If you don't set `config.signingJwks` yet, create a key set with both keys. One way, with Node.js:
 
 ```bash
-node -e 'const c=require("node:crypto"); const {privateKey}=c.generateKeyPairSync("rsa",{modulusLength:3072}); process.stdout.write(JSON.stringify({keys:[{...privateKey.export({format:"jwk"}),kid:c.randomUUID(),alg:"RS256",use:"sig"}]}))' > agent-access-token-jwks.json
+node -e 'const c=require("node:crypto"); const jwk=(k,extra)=>({...k.export({format:"jwk"}),kid:c.randomUUID(),use:"sig",...extra}); const ed=c.generateKeyPairSync("ed25519").privateKey; const rsa=c.generateKeyPairSync("rsa",{modulusLength:3072}).privateKey; process.stdout.write(JSON.stringify({keys:[jwk(ed,{alg:"EdDSA"}),jwk(rsa,{alg:"RS256"})]}))' > signing-jwks.json
 ```
 
-Pass it with `--set-file fleet.agentAccessToken.signingJwks=agent-access-token-jwks.json`, and never commit the file. The chart stores the key set in its managed Secret as `agent_access_token_signing_jwks`. With `config.existingSecretName` or `config.disableSecretCreation`, put the key set in your Secret under that key instead, and leave `fleet.agentAccessToken.signingJwks` empty.
+If you already set it and it has no RSA key after key 0, append one:
+
+```bash
+node -e 'const c=require("node:crypto"); const jwks=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const {privateKey}=c.generateKeyPairSync("rsa",{modulusLength:3072}); jwks.keys.push({...privateKey.export({format:"jwk"}),kid:c.randomUUID(),alg:"RS256",use:"sig"}); process.stdout.write(JSON.stringify(jwks))' < signing-jwks.json > signing-jwks-with-rsa.json
+```
+
+Pass the result with `--set-file config.signingJwks=<file>`, and never commit the file. With `config.existingSecretName` or `config.disableSecretCreation`, put it in your Secret under `langsmith_signing_jwks` instead. Setting `config.signingJwks` also turns on the OAuth authorization server and the remote MCP server, and its first RSA key also signs the workload identity tokens that sandboxes use with cloud providers.
+
+If a release candidate of this chart had you set `fleet.agentAccessToken.signingJwks`, move that RSA key into `config.signingJwks` after key 0, and unset `fleet.agentAccessToken.signingJwks`; the chart refuses to render while it is set. If you kept the key in your own Secret under `agent_access_token_signing_jwks`, move it into `langsmith_signing_jwks` after key 0. With no key set yet, create one with the first command, then replace its RSA key with yours.
 
 When the feature is on, the chart:
 
@@ -128,6 +193,7 @@ When the feature is on, the chart:
 - tells the platform backend which service accounts belong to Fleet. They map to one deployment ID, derived from the release name and namespace, so it stays the same across upgrades. Fleet names the same ID when its sandboxes ask for tokens.
 - creates a ClusterRole and a ClusterRoleBinding for the platform backend. With them, the platform backend checks each pod token's signature against the cluster's service account keys (`/openid/v1/jwks`), then asks the Kubernetes API server to confirm the token with a TokenReview.
 - creates a Role and a RoleBinding in the release namespace. With them, the platform backend reads the pod each token names, then its ReplicaSet and its Deployment, and accepts the token only when Fleet's own Deployment runs that pod. A pod that merely runs as a Fleet service account gets no token.
+- sets the Tool Gateway's audience to the platform backend's in-cluster URL plus `/v1/managed-tools`, the audience Fleet asks for, so the gateway checks the tokens Fleet sends it.
 
 If the cluster does not serve `/openid/v1/jwks`, the platform backend relies on the TokenReview alone and logs a warning.
 
@@ -135,9 +201,21 @@ To grant that access yourself, set `platformBackend.rbac.create=false`. Then giv
 
 Each Fleet pod needs a service account of its own, because the platform backend accepts each account's tokens from one Deployment only: keep `fleet.apiServer.serviceAccount.create` and `fleet.queue.serviceAccount.create` at `true`, or name a different account you created for each. The platform backend needs one too while the chart creates its ClusterRoleBinding, and it must keep `platformBackend.serviceAccount.automountServiceAccountToken=true`. The chart refuses to render otherwise.
 
-Systems that check the tokens, such as an egress gateway, fetch the public keys from `https://<config.hostname>[/<config.basePath>]/api/v1/agent-auth/.well-known/jwks.json`. Set `fleet.agentAccessToken.egressAudience` to the audience your gateway expects. Fleet then sends a token for that audience on its model and tool requests.
+Systems that check the tokens, such as an egress gateway, fetch the public keys from `https://<config.hostname>[/<config.basePath>]/api/v1/agent-auth/.well-known/jwks.json`. They should check each token's issuer (`https://<config.hostname>[/<config.basePath>]/api/v1/agent-auth`), its `typ` header (`at+jwt`) and its audience. Set `fleet.agentAccessToken.egressAudience` to the audience your gateway expects. Fleet then sends a token for that audience on its model and tool requests.
 
-To rotate the signing key, put the new key first in the set and keep the old key after it. The first key signs, and every key in the set verifies. Remove the old key once your gateways have fetched the new public keys and the last tokens signed with the old key have expired; tokens last 5 minutes. With the chart's managed Secret, an upgrade restarts the platform backend. With your own Secret, restart it yourself (`kubectl rollout restart`).
+To rotate the RSA key, append the new key after the old one and upgrade: it is published but does not sign yet. Once the systems that check the tokens have fetched it, move it before the old one and upgrade again; the first RSA key after key 0 signs. Remove the old key once the last tokens it signed have expired; tokens last 5 minutes. With the chart's managed Secret, an upgrade restarts the platform backend. With your own Secret, restart it yourself (`kubectl rollout restart`).
+
+## Pod identity for LangSmith Deployments
+
+`config.deployment.podIdentityEnabled` defaults to `false`. Set it to `true` to give each standalone LangSmith Deployment its own service account and pod token. The platform backend checks the pod token with the Kubernetes TokenReview API and trades it for short-lived agent access tokens.
+
+**Coordinated upgrade required:** turn it on only with a platform backend image that reviews the pod tokens of any LangSmith Deployment, not only Fleet's.
+
+It needs `config.deployment.enabled=true`, `operator.enabled=true`, `config.deployment.extraManifestsEnabled=true`, `config.hostname` and an RSA key after key 0 in `config.signingJwks`. The platform backend needs a service account of its own. Deployments must run in the release namespace, because the platform backend gives no tokens to pods in other namespaces. So the chart refuses `config.deployment.namespaces` entries outside it. From langgraph-api 0.19.0, an Agent Server checks its token when a run starts.
+
+The chart creates the same platform backend roles as for Fleet's tokens. To grant them yourself, set `platformBackend.rbac.create=false` and grant the permissions listed in the Fleet section above.
+
+A deployment gets its service account and pod token at its next deploy, so redeploy existing deployments after you turn this on.
 
 ## General parameters
 
@@ -203,6 +281,19 @@ To rotate the signing key, put the new key first in the set and keep the old key
 
 ## Host Backend (Optional)
 
+### Unified Host Backend
+
+By default (`hostBackend.topology: unified`), the backend pods serve the
+deployments API and no host-backend pod runs. Size `backend.deployment.resources`
+for both. The backend's ServiceAccount gets host-backend's RBAC. Set
+`hostBackend.topology: cluster` for a separate host-backend pod.
+
+With `unified`, the chart fails if host-backend-only values are set: move
+`hostBackend.deployment` `extraEnv`, `volumes`, `volumeMounts`, `labels`,
+`annotations`, `sidecars`, `initContainers` and `extraContainerConfig`, and
+`hostBackend.serviceAccount` settings, to the same keys under `backend`. It also
+fails on `hostBackend.rbac.create: false`, a custom `backend.deployment.command` or a backend image older than 0.19.8.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 {{- range .Values }}
@@ -223,6 +314,33 @@ To rotate the signing key, put the new key first in the set and keep the old key
 
 ## Listener (Optional)
 
+### Unified Listener
+
+By default (`listener.topology: unified`), the queue pods run the listener's
+work and no listener pod runs. Size `queue.deployment.resources` for the extra
+load. The queue's service account gets the listener's RBAC. Set
+`listener.topology: cluster` for a separate listener pod on installations with
+many deployments or frequent builds. Switching modes restarts any in-progress
+builds.
+
+With `unified`, the chart fails if these listener values are set. Move each one to
+the queue pod:
+
+| Listener value | Queue value |
+|---|---|
+| `listener.deployment.extraEnv` | `queue.deployment.extraEnv` |
+| `listener.deployment.volumes` | `queue.deployment.volumes` |
+| `listener.deployment.volumeMounts` | `queue.deployment.volumeMounts` |
+| `listener.deployment.labels`, `.annotations` | `queue.deployment.labels`, `.annotations` |
+| `listener.deployment.sidecars`, `.initContainers` | `queue.deployment.sidecars`, `.initContainers` |
+| `listener.deployment.extraContainerConfig` | `queue.deployment.extraContainerConfig` |
+| `listener.serviceAccount.create`, `.name`, `.annotations` | `queue.serviceAccount.create`, `.name`, `.annotations` |
+| `listener.rbac.create: false` | Bind your RBAC to the queue ServiceAccount |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: the queue's own values apply. On AWS without IRSA, check that the queue
+runs on nodes whose IAM role allows builds.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 {{- range .Values }}
@@ -232,6 +350,34 @@ To rotate the signing key, put the new key first in the set and keep the old key
 {{- end }}
 
 ## Agent Gateway (Optional)
+
+### Unified Agent Gateway
+
+By default (`agentGateway.topology: unified`), platform-backend serves the gateway
+at `/gateway` on its existing port and Service, and no agent-gateway pod runs. This
+requires a backend image with embedded gateway support. Size
+`platformBackend.deployment.resources` and its scaling for the extra load, and attach
+provider IAM permissions to the platform-backend service account. Set
+`agentGateway.topology: cluster` for a separate agent-gateway pod when gateway
+traffic needs its own scaling. Switching modes restarts the affected workloads and
+may interrupt in-flight model streams.
+
+With `unified`, the chart fails if these agentGateway values are set. Move each one
+to platform-backend:
+
+| Agent Gateway value | Platform Backend value |
+|---|---|
+| `agentGateway.deployment.extraEnv` | `platformBackend.deployment.extraEnv` |
+| `agentGateway.deployment.volumes` | `platformBackend.deployment.volumes` |
+| `agentGateway.deployment.volumeMounts` | `platformBackend.deployment.volumeMounts` |
+| `agentGateway.deployment.labels`, `.annotations` | `platformBackend.deployment.labels`, `.annotations` |
+| `agentGateway.deployment.sidecars`, `.initContainers` | `platformBackend.deployment.sidecars`, `.initContainers` |
+| `agentGateway.deployment.extraContainerConfig` | `platformBackend.deployment.extraContainerConfig` |
+| `agentGateway.serviceAccount.create`, `.name`, `.annotations` | `platformBackend.serviceAccount.create`, `.name`, `.annotations` |
+
+Sizing and placement values (`resources`, `autoscaling`, `nodeSelector`, and similar)
+do not fail: platform-backend's own values apply. Presidio Analyzer remains a
+separate service.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|

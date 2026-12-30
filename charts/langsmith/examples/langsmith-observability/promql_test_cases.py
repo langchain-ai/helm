@@ -43,8 +43,11 @@ def cases():
         snapshot=True,
     )
     ready, _ = prom_query(
-        "max:langsmith_sandbox_host_pool_ready_hosts{$env,$cluster,$namespace}.fill(null)",
+        "sum:langsmith_sandbox_host_pool_ready_hosts{$env,$cluster,$namespace}.fill(null)",
         snapshot=True,
+    )
+    ready_by_pool, _ = prom_query(
+        "max:langsmith_sandbox_host_pool_ready_hosts{$env,$cluster,$namespace} by {pool}.fill(null)",
     )
     behavior = {
         "name": "Counter resets, absent stages, stale hosts and leader handoffs",
@@ -167,10 +170,54 @@ def cases():
             },
         ],
     }
+    pools = {
+        "name": "Ready hosts add pools, and a pool's overlapping leaders count once",
+        "interval": "1m",
+        "input_series": [
+            {
+                "series": "langsmith_sandbox_host_pool_ready_hosts"
+                + scope
+                + ',instance="old-leader",pool="default"}',
+                "values": "3 3 3",
+            },
+            {
+                "series": "langsmith_sandbox_host_pool_ready_hosts"
+                + scope
+                + ',instance="new-leader",pool="default"}',
+                "values": "_ _ 2 2 2",
+            },
+            {
+                "series": "langsmith_sandbox_host_pool_ready_hosts"
+                + scope
+                + ',instance="leader",pool="next"}',
+                "values": "4 4 4 4 4",
+            },
+        ],
+        "promql_expr_test": [
+            {
+                "expr": concrete(ready),
+                "eval_time": "150s",
+                "exp_samples": [{"labels": "{}", "value": 7}],
+            },
+            {
+                "expr": concrete(ready),
+                "eval_time": "4m",
+                "exp_samples": [{"labels": "{}", "value": 6}],
+            },
+            {
+                "expr": concrete(ready_by_pool),
+                "eval_time": "4m",
+                "exp_samples": [
+                    {"labels": '{pool="default"}', "value": 2},
+                    {"labels": '{pool="next"}', "value": 4},
+                ],
+            },
+        ],
+    }
     return {
         "rule_files": [],
         "evaluation_interval": "1m",
-        "tests": [empty, behavior, shared],
+        "tests": [empty, behavior, shared, pools],
     }
 
 

@@ -129,6 +129,65 @@ the user or some other secret provisioning mechanism
 {{- end }}
 
 {{/*
+"true" when the chart deploys RustFS for blob storage: config.blobStorage is not external, either explicitly
+(config.blobStorage.external.enabled) or by having a bucket or Azure container configured.
+*/}}
+{{- define "langsmith.blobStorage.bundled" -}}
+{{- $blobStorage := .Values.config.blobStorage -}}
+{{- if or (dig "external" "enabled" false $blobStorage) $blobStorage.bucketName $blobStorage.azureStorageContainerName -}}
+false
+{{- else -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Name of the secret holding the in-chart RustFS credentials.
+*/}}
+{{- define "langsmith.rustfsSecretsName" -}}
+{{- if .Values.rustfs.existingSecretName }}
+{{- .Values.rustfs.existingSecretName }}
+{{- else }}
+{{- include "langsmith.fullname" . }}-{{ .Values.rustfs.name }}
+{{- end }}
+{{- end }}
+
+{{- define "langsmith.rustfsUrl" -}}
+{{- printf "http://%s-%s.%s.svc.%s:%v" (include "langsmith.fullname" .) .Values.rustfs.name (.Values.namespace | default .Release.Namespace) .Values.clusterDomain .Values.rustfs.service.port }}
+{{- end }}
+
+{{/*
+The blob storage settings the application uses, as YAML: config.blobStorage, or the in-chart RustFS when it is bundled.
+*/}}
+{{- define "langsmith.blobStorage.config" -}}
+{{- $blobStorage := deepCopy .Values.config.blobStorage -}}
+{{- if eq (include "langsmith.blobStorage.bundled" .) "true" -}}
+{{- $_ := set $blobStorage "engine" "S3" -}}
+{{- $_ := set $blobStorage "bucketName" .Values.rustfs.bucketName -}}
+{{- $_ := set $blobStorage "apiURL" (include "langsmith.rustfsUrl" .) -}}
+{{- $_ := set $blobStorage "s3UsePathStyle" true -}}
+{{- $_ := set $blobStorage "kmsEncryptionEnabled" false -}}
+{{- $_ := set $blobStorage "kmsKeyArn" "" -}}
+{{- end -}}
+{{- toYaml $blobStorage -}}
+{{- end }}
+
+{{/*
+secretKeyRef fields for an S3 credential. Pass (dict "root" $ "key" "accessKey") or (dict "root" $ "key" "secretKey").
+*/}}
+{{- define "langsmith.blobStorage.secretKeyRef" -}}
+{{- $root := .root -}}
+{{- if eq (include "langsmith.blobStorage.bundled" $root) "true" -}}
+name: {{ include "langsmith.rustfsSecretsName" $root }}
+key: {{ ternary $root.Values.rustfs.accessKeySecretKey $root.Values.rustfs.secretKeySecretKey (eq .key "accessKey") }}
+{{- else -}}
+name: {{ include "langsmith.secretsName" $root }}
+key: {{ ternary "blob_storage_access_key" "blob_storage_access_key_secret" (eq .key "accessKey") }}
+optional: true
+{{- end -}}
+{{- end }}
+
+{{/*
 Name of the secret containing the secrets for clickhouse. This can be overridden by a secrets file created by
 the user or some other secret provisioning mechanism
 */}}
@@ -204,6 +263,9 @@ Allowed long-lived days as JSON. Fails at render time on values the backend refu
 {{- if lt (int .) 14 -}}
 {{- fail (printf "config.ttl.longlivedAllowedDays: %v is below the 14-day minimum" .) -}}
 {{- end -}}
+{{- if gt (int .) 36500 -}}
+{{- fail (printf "config.ttl.longlivedAllowedDays: %v is above the 36500-day maximum" .) -}}
+{{- end -}}
 {{- end -}}
 {{- toJson $days -}}
 {{- end -}}
@@ -212,6 +274,10 @@ Allowed long-lived days as JSON. Fails at render time on values the backend refu
 Template containing common environment variables that are used by several services.
 */}}
 {{- define "langsmith.commonEnv" -}}
+{{- with .Values.config.installationName }}
+- name: LANGSMITH_INSTALLATION_NAME
+  value: {{ . | quote }}
+{{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_BACKEND_SERVICE_URL
   value: "{{ include "langsmith.fullname" . }}-trajectory-backend:8086"
@@ -246,6 +312,10 @@ Template containing common environment variables that are used by several servic
 {{- $fleetApi := printf "http://%s.%s.svc.%s:%v" (include "langsmith.agentFeatures.apiServerK8sServiceName" (dict "root" . "product" "fleet")) $ns $cd .Values.fleet.apiServer.service.httpPort }}
 - name: LANGGRAPH_DEPLOYMENT_URL
   value: {{ $fleetApi | quote }}
+{{- end }}
+{{- if .Values.polly.enabled }}
+- name: POLLY_DEPLOYMENT_URL
+  value: {{ printf "http://%s.%s.svc.%s:%v" (include "langsmith.agentFeatures.apiServerK8sServiceName" (dict "root" . "product" "polly")) (.Values.namespace | default .Release.Namespace) .Values.clusterDomain .Values.polly.apiServer.service.httpPort | quote }}
 {{- end }}
 - name: FLEET_FEATURE_ENABLED
   value: {{ .Values.fleet.enabled | quote }}
@@ -398,6 +468,18 @@ Template containing common environment variables that are used by several servic
       key: jwt_secret
       optional: {{ .Values.config.disableSecretCreation }}
 {{- end }}
+- name: RECOVERY_ADMIN_ENABLED
+  value: {{ .Values.config.recoveryAdmin.enabled | quote }}
+{{- if .Values.config.recoveryAdmin.enabled }}
+- name: RECOVERY_ADMIN_EMAIL
+  value: {{ .Values.config.recoveryAdmin.email | quote }}
+- name: RECOVERY_ADMIN_PASSWORD_HASH
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "langsmith.secretsName" . }}
+      key: recovery_admin_password_hash
+      optional: {{ .Values.config.disableSecretCreation }}
+{{- end }}
 - name: FF_ORG_CREATION_DISABLED
   value: {{ .Values.config.userOrgCreationDisabled | quote }}
 - name: FF_PERSONAL_ORGS_DISABLED
@@ -407,11 +489,20 @@ Template containing common environment variables that are used by several servic
   value: {{ .Values.config.ttl.enabled | quote }}
 - name: FF_UPGRADE_TRACE_TIER_ENABLED
   value: "true"
+{{- if gt (int64 .Values.config.ttl.ttl_period_seconds.longlived) 3153600000 }}
+{{- fail (printf "config.ttl.ttl_period_seconds.longlived: %v is above the 36500-day maximum (3153600000 seconds)" .Values.config.ttl.ttl_period_seconds.longlived) }}
+{{- end }}
 - name: TRACE_TIER_TTL_DURATION_SEC_MAP
   value: "{ \"longlived\": {{ .Values.config.ttl.ttl_period_seconds.longlived }}, \"shortlived\": {{ .Values.config.ttl.ttl_period_seconds.shortlived }} }"
 {{- if .Values.config.ttl.longlivedAllowedDays }}
 - name: LONGLIVED_TTL_ALLOWED_DAYS
   value: {{ include "langsmith.longlivedAllowedDays" . | quote }}
+{{- end }}
+{{- if (.Values.config.ttl.perProjectRetention | default dict).enabled }}
+- name: FF_PER_PROJECT_RETENTION_ENABLED
+  value: "true"
+- name: PROJECT_TTL_SMITHDB_SYNC_ENABLED
+  value: "true"
 {{- end }}
 {{- end }}
 {{- if .Values.config.workspaceScopeOrgInvitesEnabled }}
@@ -422,52 +513,49 @@ Template containing common environment variables that are used by several servic
 - name: FF_INFO_ENDPOINT_AUTH_REQUIRED
   value: {{ .Values.config.infoEndpointAuthRequired | quote }}
 {{- end }}
-{{- if .Values.config.blobStorage.enabled }}
+{{- /* Blob storage is required and always on as of v0.18. */}}
 - name: FF_S3_STORAGE_ENABLED
-  value: {{ .Values.config.blobStorage.enabled | quote }}
+  value: "true"
 - name: FF_BLOB_STORAGE_ENABLED
-  value: {{ .Values.config.blobStorage.enabled | quote }}
+  value: "true"
+{{- $blobStorage := include "langsmith.blobStorage.config" . | fromYaml }}
 - name: BLOB_STORAGE_ENGINE
-  value: {{ .Values.config.blobStorage.engine | quote }}
+  value: {{ $blobStorage.engine | quote }}
 - name: MIN_BLOB_STORAGE_SIZE_KB
-  value: {{ ternary 0 .Values.config.blobStorage.minBlobStorageSizeKb .Values.clickhouse.external.hybrid | quote }}
-{{- if (or (eq .Values.config.blobStorage.engine "S3") (eq .Values.config.blobStorage.engine "s3") (eq .Values.config.blobStorage.engine "GCS") (eq .Values.config.blobStorage.engine "gcs")) }}
+  value: {{ ternary 0 $blobStorage.minBlobStorageSizeKb .Values.clickhouse.external.hybrid | quote }}
+{{- if (or (eq $blobStorage.engine "S3") (eq $blobStorage.engine "s3") (eq $blobStorage.engine "GCS") (eq $blobStorage.engine "gcs")) }}
 - name: S3_BUCKET_NAME
-  value: {{ .Values.config.blobStorage.bucketName | quote }}
+  value: {{ $blobStorage.bucketName | quote }}
 - name: S3_RUN_MANIFEST_BUCKET_NAME
-  value: {{ .Values.config.blobStorage.bucketName | quote }}
+  value: {{ $blobStorage.bucketName | quote }}
 - name: S3_API_URL
-  value: {{ .Values.config.blobStorage.apiURL | quote }}
+  value: {{ $blobStorage.apiURL | quote }}
 - name: S3_ACCESS_KEY
   valueFrom:
     secretKeyRef:
-      name: {{ include "langsmith.secretsName" . }}
-      key: blob_storage_access_key
-      optional: true
+      {{- include "langsmith.blobStorage.secretKeyRef" (dict "root" . "key" "accessKey") | nindent 6 }}
 - name: S3_ACCESS_KEY_SECRET
   valueFrom:
     secretKeyRef:
-      name: {{ include "langsmith.secretsName" . }}
-      key: blob_storage_access_key_secret
-      optional: true
+      {{- include "langsmith.blobStorage.secretKeyRef" (dict "root" . "key" "secretKey") | nindent 6 }}
 - name: S3_USE_PATH_STYLE
-  value: {{ .Values.config.blobStorage.s3UsePathStyle | quote }}
-{{- if .Values.config.blobStorage.kmsEncryptionEnabled }}
+  value: {{ $blobStorage.s3UsePathStyle | quote }}
+{{- if $blobStorage.kmsEncryptionEnabled }}
 - name: S3_KMS_ENCRYPTION_ENABLED
-  value: {{ .Values.config.blobStorage.kmsEncryptionEnabled | quote }}
-{{- if .Values.config.blobStorage.kmsKeyArn }}
+  value: {{ $blobStorage.kmsEncryptionEnabled | quote }}
+{{- if $blobStorage.kmsKeyArn }}
 - name: S3_KMS_KEY_ARN
-  value: {{ .Values.config.blobStorage.kmsKeyArn | quote }}
+  value: {{ $blobStorage.kmsKeyArn | quote }}
 {{- end }}
 {{- end }}
 {{- end }}
-{{- if (or (eq .Values.config.blobStorage.engine "Azure") (eq .Values.config.blobStorage.engine "azure")) }}
+{{- if (or (eq $blobStorage.engine "Azure") (eq $blobStorage.engine "azure")) }}
 - name: AZURE_STORAGE_ACCOUNT_NAME
-  value: {{ .Values.config.blobStorage.azureStorageAccountName | quote }}
+  value: {{ $blobStorage.azureStorageAccountName | quote }}
 - name: AZURE_STORAGE_CONTAINER_NAME
-  value: {{ .Values.config.blobStorage.azureStorageContainerName | quote }}
+  value: {{ $blobStorage.azureStorageContainerName | quote }}
 - name: AZURE_STORAGE_SERVICE_URL_OVERRIDE
-  value: {{ .Values.config.blobStorage.azureStorageServiceUrlOverride | quote }}
+  value: {{ $blobStorage.azureStorageServiceUrlOverride | quote }}
 - name: AZURE_STORAGE_ACCOUNT_KEY
   valueFrom:
     secretKeyRef:
@@ -481,7 +569,6 @@ Template containing common environment variables that are used by several servic
       key: azure_storage_connection_string
       optional: true
 {{- end }}
-{{- end }}
 - name: FF_CH_SEARCH_ENABLED
   value: {{ and .Values.clickhouse.enabled (not .Values.clickhouse.external.hybrid) .Values.config.blobStorage.chSearchEnabled | quote }}
 {{ include "langsmith.conditionalEnvVarsResolved" . }}
@@ -494,8 +581,9 @@ Template containing common environment variables that are used by several servic
       key: langsmith_license_key
       optional: {{ .Values.config.disableSecretCreation }}
 {{- if .Values.config.deployment.enabled }}
+{{- /* The single queue worker only reads SINGLE_WORKER_QUEUE ("default"), so a unified listener needs host jobs enqueued there. */}}
 - name: HOST_QUEUE
-  value: "host"
+  value: {{ ternary "default" "host" (eq (include "langsmith.listenerEmbedded" .) "true") | quote }}
 - name: HOST_WORKER_RECONCILIATION_CRON_ENABLED
   value: "true"
 - name: HOSTED_K8S_ROOT_DOMAIN
@@ -542,7 +630,7 @@ Template containing common environment variables that are used by several servic
       key: insights_encryption_key_previous
       optional: true
 {{- end }}
-{{- if .Values.polly.enabled }}
+{{- if or .Values.polly.enabled .Values.askEngine.enabled }}
 - name: POLLY_ENCRYPTION_KEY
   valueFrom:
     secretKeyRef:
@@ -785,7 +873,7 @@ JSON list of the smithdb.* keys of the rendered SmithDB service workloads.
 {{- if include "langsmith.smithdb.unifiedTopology" . -}}
 {{- $components = list "unified" -}}
 {{- else if include "langsmith.smithdb.clusterTopology" . -}}
-{{- range $component := list "query" "mutations" "runRules" "statsQuery" "ingestion" "compaction" "compactionWorker" "clusterManager" -}}
+{{- range $component := list "query" "mutations" "runRules" "statsQuery" "exportQuery" "ingestion" "compaction" "compactionWorker" "clusterManager" -}}
 {{- if dig "enabled" true (index $.Values.smithdb $component) -}}
 {{- $components = append $components $component -}}
 {{- end -}}
@@ -952,14 +1040,19 @@ Args: root, prefix, fields (dict of source suffix to SmithDB field).
 {{- end }}
 
 {{/*
-S3 env for the SmithDB migration's BYOC destination store.
+Env for the SmithDB migration's BYOC destination store: S3 on aws, GCS on gcp. GCS uses the pod's Google
+identity, so only the bucket carries over.
 Args: root, prefix (for example SMITHDB_MIGRATION__OUTPUT__OBJECT_STORE).
 */}}
 {{- define "langsmith.smithdb.migration.byocObjectStoreEnv" -}}
+{{- $store := ternary "gcs" "s3" (eq .root.Values.smithdb.migration.byocDestination.cloud "gcp") -}}
 {{- $fields := dict "BUCKET" "S3__BUCKET" "REGION" "S3__REGION" "ENDPOINT" "S3__ENDPOINT" "ROLE_ARN" "S3__ROLE_ARN" -}}
+{{- if eq $store "gcs" -}}
+{{- $fields = dict "BUCKET" "GCS__BUCKET" -}}
+{{- end -}}
 {{- $envVars := list
-  (dict "name" (printf "%s__TYPE" .prefix) "value" "s3")
-  (dict "name" (printf "%s__S3__ROOT_FOLDER" .prefix) "value" "smithdb")
+  (dict "name" (printf "%s__TYPE" .prefix) "value" $store)
+  (dict "name" (printf "%s__%s__ROOT_FOLDER" .prefix (upper $store)) "value" "smithdb")
 -}}
 {{- $mapped := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" .root "prefix" .prefix "fields" $fields) | fromYamlArray -}}
 {{- toYaml (concat $envVars $mapped) -}}
@@ -980,6 +1073,19 @@ destination. Only the migration Job uses it, so other SmithDB workloads keep thi
 {{- end -}}
 {{- end -}}
 {{- $objectStoreEnv := include "langsmith.smithdb.migration.byocObjectStoreEnv" (dict "root" $root "prefix" (printf "%s__OBJECT_STORE" $prefix)) | fromYamlArray -}}
+{{- if eq $root.Values.smithdb.migration.byocDestination.cloud "gcp" -}}
+{{- /* The proxy logs in with the pod's IAM token and encrypts the hop to Cloud SQL, so SmithDB sends no password over the loopback. */ -}}
+{{- $metastoreEnv := list
+  (dict "name" (printf "%s__METASTORE__TYPE" $prefix) "value" "postgres")
+  (dict "name" (printf "%s__METASTORE__DEFAULT_URI" $prefix) "value" "gs://")
+  (dict "name" (printf "%s__METASTORE__HOST" $prefix) "value" "127.0.0.1")
+  (dict "name" (printf "%s__METASTORE__PORT" $prefix) "value" (include "langsmith.smithdb.migration.cloudSqlProxyPort" .))
+  (dict "name" (printf "%s__METASTORE__DATABASE" $prefix) "value" (toString $metastore.database))
+  (dict "name" (printf "%s__METASTORE__USERNAME" $prefix) "value" (toString $metastore.username))
+  (dict "name" (printf "%s__METASTORE__USE_SSL" $prefix) "value" "false")
+-}}
+{{- toYaml (concat $envVars $objectStoreEnv $metastoreEnv) }}
+{{- else -}}
 {{- $metastoreEnv := list
   (dict "name" (printf "%s__METASTORE__TYPE" $prefix) "value" "postgres")
   (dict "name" (printf "%s__METASTORE__DEFAULT_URI" $prefix) "value" "s3://")
@@ -993,6 +1099,61 @@ destination. Only the migration Job uses it, so other SmithDB workloads keep thi
 {{- $overrideFields := dict "REGION" "REGION" "ROLE_ARN" "ROLE_ARN" -}}
 {{- $overrideEnv := include "langsmith.smithdb.migration.byocMappedEnv" (dict "root" $root "prefix" (printf "%s__METASTORE__AWS_CREDENTIAL_OVERRIDES" $prefix) "fields" $overrideFields) | fromYamlArray -}}
 {{- toYaml (concat $envVars $objectStoreEnv $metastoreEnv $overrideEnv) }}
+{{- end -}}
+{{- end }}
+
+{{/*
+Loopback port of the BYOC migration's Cloud SQL Auth Proxy. It and the proxy's health port avoid 5432 and 9801,
+which a SmithDB init container that proxies this installation's own Cloud SQL may already hold.
+*/}}
+{{- define "langsmith.smithdb.migration.cloudSqlProxyPort" -}}15432{{- end }}
+
+{{/*
+Cloud SQL Auth Proxy for a gcp BYOC destination, as a native sidecar: it starts before the migration and
+stops after it, so the Job completes. It reaches the metastore over Private Service Connect and logs in
+as the pod's Google service account (--auto-iam-authn).
+*/}}
+{{- define "langsmith.smithdb.migration.cloudSqlProxy" -}}
+{{- $healthPort := 19801 -}}
+name: byoc-cloud-sql-proxy
+image: {{ include "langsmith.image" (dict "Values" .Values "Chart" .Chart "component" "cloudSqlProxyImage") | quote }}
+imagePullPolicy: {{ .Values.images.cloudSqlProxyImage.pullPolicy }}
+restartPolicy: Always
+args:
+  - "--psc"
+  - "--auto-iam-authn"
+  - "--address=127.0.0.1"
+  - "--port={{ include "langsmith.smithdb.migration.cloudSqlProxyPort" . }}"
+  - "--health-check"
+  - "--http-address=0.0.0.0"
+  - "--http-port={{ $healthPort }}"
+  - "--exit-zero-on-sigterm"
+  - "--structured-logs"
+  - {{ .Values.smithdb.migration.byocDestination.metastore.instanceConnectionName | quote }}
+startupProbe:
+  httpGet:
+    path: /startup
+    port: {{ $healthPort }}
+  periodSeconds: 1
+  failureThreshold: 60
+livenessProbe:
+  httpGet:
+    path: /liveness
+    port: {{ $healthPort }}
+  periodSeconds: 10
+  failureThreshold: 3
+securityContext:
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
 {{- end }}
 
 {{/*
@@ -1032,6 +1193,7 @@ SmithDB Beacon log export environment.
 
 {{/*
 Common per-process SmithDB env: metrics profile, logging, OpenTelemetry, pod identity, allocator.
+With config.customCa, SmithDB trusts that bundle and the image's own CA certificates.
 Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>).
 */}}
 {{- define "langsmith.smithdb.baseEnv" -}}
@@ -1085,6 +1247,12 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{ include "langsmith.smithdb.beaconEnv" $root }}
 - name: _RJEM_MALLOC_CONF
   value: "prof:true,prof_active:false,lg_prof_sample:19"
+{{- if and $root.Values.config.customCa.secretName $root.Values.config.customCa.secretKey }}
+- name: SSL_CERT_FILE
+  value: /etc/ssl/certs/custom-ca-certificates.crt
+- name: SSL_CERT_DIR
+  value: /etc/ssl/certs
+{{- end }}
 {{- end }}
 
 {{/*
@@ -1260,11 +1428,68 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 {{- end -}}
 
+{{/* "true" when the backend pods serve the host-backend API. */}}
+{{- define "langsmith.hostBackendEmbedded" -}}
+{{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (eq .Values.hostBackend.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "langsmith.hostBackendStandalone" -}}
+{{- if and (or .Values.config.deployment.enabled .Values.hostBackend.enabled) (ne .Values.hostBackend.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/* The ServiceAccount that gets host-backend's RBAC. */}}
+{{- define "langsmith.hostApiServiceAccountName" -}}
+{{- if include "langsmith.hostBackendEmbedded" . -}}
+{{ include "backend.serviceAccountName" . }}
+{{- else -}}
+{{ include "hostBackend.serviceAccountName" . }}
+{{- end -}}
+{{- end -}}
+
+{{- define "langsmith.hostBackendUrl" -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.hostBackend.service.port }}{{ if include "langsmith.hostBackendEmbedded" . }}/host{{ end }}
+{{- end -}}
+
 {{- define "listener.serviceAccountName" -}}
 {{- if .Values.listener.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.listener.name) .Values.listener.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.listener.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when the queue workers run the listener's host jobs and crons (unified
+topology), so no listener Deployment renders. Only applies to deployments.
+*/}}
+{{- define "langsmith.listenerEmbedded" -}}
+{{- if and .Values.config.deployment.enabled (eq .Values.listener.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+"true" when a separate listener Deployment runs (cluster topology).
+*/}}
+{{- define "langsmith.listenerStandalone" -}}
+{{- if and .Values.config.deployment.enabled (ne .Values.listener.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+The ServiceAccount that runs host jobs: the queue's with a unified listener
+topology, else the listener's. It gets the listener's deployment RBAC.
+*/}}
+{{- define "langsmith.hostWorkerServiceAccountName" -}}
+{{- if include "langsmith.listenerEmbedded" . -}}
+{{ include "queue.serviceAccountName" . }}
+{{- else -}}
+{{ include "listener.serviceAccountName" . }}
 {{- end -}}
 {{- end -}}
 
@@ -1324,6 +1549,14 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 {{- end -}}
 
+{{- define "rustfs.serviceAccountName" -}}
+{{- if .Values.rustfs.serviceAccount.create -}}
+    {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.rustfs.name) .Values.rustfs.serviceAccount.name | trunc 63 | trimSuffix "-" }}
+{{- else -}}
+    {{ default "default" .Values.rustfs.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
 {{- define "fleetToolServer.serviceAccountName" -}}
 {{- if .Values.fleetToolServer.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.fleetToolServer.name) .Values.fleetToolServer.serviceAccount.name | trunc 63 | trimSuffix "-" }}
@@ -1340,12 +1573,48 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
 {{- end -}}
 {{- end -}}
 
+{{/*
+"true" when platform-backend serves the gateway (unified topology).
+*/}}
+{{- define "langsmith.agentGatewayUnified" -}}
+{{- if and .Values.agentGateway.enabled (eq .Values.agentGateway.topology "unified") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "agentGatewayEnvVars" -}}
+{{- if include "langsmith.agentGatewayUnified" . }}
+- name: EMBEDDED_AGENT_GATEWAY_ENABLED
+  value: "true"
+{{- else }}
+- name: PORT
+  value: {{ .Values.agentGateway.containerPort | quote }}
+{{- end }}
+{{- if .Values.presidioAnalyzer.enabled }}
+{{- $presidioAnalyzerBaseUrl := include "presidioAnalyzer.baseUrl" . }}
+- name: PRESIDIO_ANALYZER_URL
+  value: "{{ $presidioAnalyzerBaseUrl }}:{{ .Values.presidioAnalyzer.service.port }}"
+{{- end }}
+{{- end -}}
+
+{{- define "agentGateway.endpoint" -}}
+{{- if include "langsmith.agentGatewayUnified" . -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.platformBackend.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.platformBackend.service.port }}/gateway/
+{{- else -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.agentGateway.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}:{{ .Values.agentGateway.service.port }}
+{{- end -}}
+{{- end -}}
+
 {{- define "agentGateway.serviceAccountName" -}}
 {{- if .Values.agentGateway.serviceAccount.create -}}
     {{ default (printf "%s-%s" (include "langsmith.fullname" .) .Values.agentGateway.name) .Values.agentGateway.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.agentGateway.serviceAccount.name }}
 {{- end -}}
+{{- end -}}
+
+{{- define "presidioAnalyzer.baseUrl" -}}
+http://{{ include "langsmith.fullname" . }}-{{ .Values.presidioAnalyzer.name }}.{{ .Values.namespace | default .Release.Namespace }}.svc.{{ .Values.clusterDomain }}
 {{- end -}}
 
 {{- define "presidioAnalyzer.serviceAccountName" -}}
@@ -1401,6 +1670,22 @@ Args: root, service, displayName, optional prefix (defaults to SMITHDB_<service>
     {{ default (printf "%s-%s" (include "langsmith.agentFeatures.fullname" (dict "root" . "product" "polly")) .Values.polly.queue.name) .Values.polly.queue.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.polly.queue.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{- define "askEngineApiServer.serviceAccountName" -}}
+{{- if .Values.askEngine.apiServer.serviceAccount.create -}}
+    {{ default (printf "%s-%s" (include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine")) .Values.askEngine.apiServer.name) .Values.askEngine.apiServer.serviceAccount.name | trunc 63 | trimSuffix "-" }}
+{{- else -}}
+    {{ default "default" .Values.askEngine.apiServer.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{- define "askEngineQueue.serviceAccountName" -}}
+{{- if .Values.askEngine.queue.serviceAccount.create -}}
+    {{ default (printf "%s-%s" (include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine")) .Values.askEngine.queue.name) .Values.askEngine.queue.serviceAccount.name | trunc 63 | trimSuffix "-" }}
+{{- else -}}
+    {{ default "default" .Values.askEngine.queue.serviceAccount.name }}
 {{- end -}}
 {{- end -}}
 
@@ -1534,6 +1819,52 @@ Extra env vars for fleet api-server and queue pods.
 
 {{- define "langsmith.fleet.agentAccessTokenEnabled" -}}
 {{- and .Values.fleet.enabled .Values.fleet.agentAccessToken.enabled -}}
+{{- end -}}
+
+{{- define "langsmith.podIdentityEnabled" -}}
+{{- and .Values.config.deployment.enabled .Values.operator.enabled (.Values.config.deployment.podIdentityEnabled | default false) -}}
+{{- end -}}
+
+{{- define "langsmith.agentAccessTokenEnabled" -}}
+{{- or (eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true") (eq (include "langsmith.podIdentityEnabled" .) "true") -}}
+{{- end -}}
+
+{{- define "langsmith.agentAccessTokenSwitch" -}}
+{{- if eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" -}}
+name: fleet.agentAccessToken.enabled
+pods: "Fleet's"
+{{- else -}}
+name: config.deployment.podIdentityEnabled
+pods: "deployments'"
+{{- end -}}
+{{- end -}}
+
+{{- define "langsmith.agentAccessToken.validateSigningJwks" -}}
+{{- $setting := .setting -}}
+{{- $keys := (fromJson (.jwks | default "{}")).keys -}}
+{{- if not (and (kindIs "slice" $keys) $keys) -}}
+{{- fail (printf "%s needs config.signingJwks: a JSON Web Key Set with an Ed25519 key 0 and an RSA key after it. With config.existingSecretName or config.disableSecretCreation, put it in your Secret under langsmith_signing_jwks instead." $setting) -}}
+{{- end -}}
+{{- $keyZero := first $keys -}}
+{{- if not (and (kindIs "map" $keyZero) (eq (get $keyZero "kty") "OKP") (eq (get $keyZero "crv") "Ed25519") (get $keyZero "d")) -}}
+{{- fail "Key 0 of config.signingJwks must be an Ed25519 private key: it signs LangSmith's own tokens. Put RSA keys after it." -}}
+{{- end -}}
+{{- $signingKey := dict -}}
+{{- range rest $keys -}}
+{{- if and (not $signingKey) (kindIs "map" .) (eq (get . "kty") "RSA") -}}
+{{- $signingKey = . -}}
+{{- end -}}
+{{- end -}}
+{{- if not $signingKey -}}
+{{- fail (printf "%s needs an RSA key after key 0 in config.signingJwks: the first one signs agent access tokens." $setting) -}}
+{{- end -}}
+{{- if not (and (get $signingKey "kid") (get $signingKey "d") (eq (get $signingKey "alg" | default "RS256") "RS256") (eq (get $signingKey "use" | default "sig") "sig")) -}}
+{{- fail "The first RSA key after key 0 in config.signingJwks signs agent access tokens, so it needs a kid and its private part, and alg RS256 and use sig when they are set." -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "langsmith.managedToolsEndpoint" -}}
+{{- printf "%s/v1/managed-tools" (include "langsmith.platformBackendEndpoint" .) -}}
 {{- end -}}
 
 {{- define "langsmith.fleet.serviceAccountNames" -}}
@@ -1698,6 +2029,59 @@ Extra env vars for polly api-server and queue pods.
 {{- end -}}
 {{- toYaml $out }}
 {{- end -}}
+
+{{/*
+Extra env vars for ask-engine api-server and queue pods.
+*/}}
+{{- define "langsmith.askEngine.extraEnv" -}}
+{{- $root := index . "root" -}}
+{{- $componentName := index . "component" -}}
+{{- $feature := $root.Values.askEngine -}}
+{{- $component := index $feature $componentName -}}
+{{- $ns := $root.Values.namespace | default $root.Release.Namespace -}}
+{{- $cd := $root.Values.clusterDomain -}}
+{{- $backend := printf "http://%s-%s.%s.svc.%s:%v" (include "langsmith.fullname" $root) $root.Values.backend.name $ns $cd $root.Values.backend.service.port -}}
+{{- $out := list
+  (dict "name" "PORT" "value" (toString $component.containerPort))
+  (dict "name" "POSTGRES_URI" "valueFrom" (dict "secretKeyRef" (dict "name" (include "langsmith.agentFeatures.postgresSecretName" (dict "root" $root "product" "askEngine")) "key" "postgres_connection_url")))
+  (dict "name" "REDIS_URI" "valueFrom" (dict "secretKeyRef" (dict "name" (include "langsmith.agentFeatures.redisSecretName" (dict "root" $root "product" "askEngine")) "key" "redis_connection_url")))
+  (dict "name" "LANGSMITH_ENDPOINT" "value" $backend)
+  (dict "name" "LANGSMITH_DISABLE_RUN_COMPRESSION" "value" "true")
+  (dict "name" "LANGSMITH_TRACING" "value" "false")
+  (dict "name" "MDA_TELEMETRY_DISABLED" "value" "true")
+-}}
+{{- if $feature.postgres.external.iamProvider -}}
+{{- $out = append $out (dict "name" "AGENT_POSTGRES_IAM_AUTH_PROVIDER" "value" $feature.postgres.external.iamProvider) -}}
+{{- end -}}
+{{- if $feature.redis.external.iamProvider -}}
+{{- $out = append $out (dict "name" "AGENT_REDIS_IAM_AUTH_PROVIDER" "value" $feature.redis.external.iamProvider) -}}
+{{- end -}}
+{{- if and (eq $componentName "apiServer") $feature.queue.enabled -}}
+{{- $out = append $out (dict "name" "N_JOBS_PER_WORKER" "value" "0") -}}
+{{- else -}}
+{{- $out = append $out (dict "name" "N_JOBS_PER_WORKER" "value" (toString $feature.queue.numberOfJobsPerWorker)) -}}
+{{- end -}}
+{{- toYaml $out }}
+{{- end -}}
+
+{{/*
+Appends an env var unless the list already sets it, so a value from commonEnv
+or extraEnv wins. Args: env (list), name, value.
+*/}}
+{{- define "langsmith.envDefault" -}}
+{{- $env := .env -}}
+{{- $name := .name -}}
+{{- $found := false -}}
+{{- range $env -}}
+{{- if eq .name $name -}}
+{{- $found = true -}}
+{{- end -}}
+{{- end -}}
+{{- if not $found -}}
+{{- $env = append $env (dict "name" $name "value" .value) -}}
+{{- end -}}
+{{- toYaml $env -}}
+{{- end }}
 
 {{/* Fail on duplicate keys in the inputted list of environment variables */}}
 {{- define "langsmith.detectDuplicates" -}}
@@ -1919,7 +2303,9 @@ the Secret name only because Helm cannot safely hash live external Secret data.
 */}}
 {{- define "langsmith.sandboxes.juicefsConfigSecretChecksum" -}}
 {{- if .Values.sandboxes.juicefs.existingSecretName -}}
-{{- printf "existing:%s" (include "langsmith.sandboxes.juicefsConfigSecretName" .) | sha256sum -}}
+{{- $key := printf "existing:%s" (include "langsmith.sandboxes.juicefsConfigSecretName" .) -}}
+{{- with .Values.sandboxes.juicefs.existingSecretRevision }}{{ $key = printf "%s:%s" $key . }}{{ end -}}
+{{- $key | sha256sum -}}
 {{- else -}}
 {{- include "langsmith.sandboxes.juicefsConfigSecretData" . | sha256sum -}}
 {{- end -}}
@@ -2061,6 +2447,12 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- end -}}
 {{- end -}}
 
+{{- define "langsmith.agentBuilderOAuthProviderOrgId" -}}
+{{- if or .Values.config.agentBuilder.enabled .Values.fleet.enabled -}}
+{{- .Values.config.agentBuilder.oauthProviderOrgId | default .Values.fleet.oauth.providerOrgId -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "agentBuilderOAuthEnvVars" -}}
 {{- $googleOAuth := .Values.config.agentBuilder.oauth.googleOAuthProvider | default .Values.fleet.oauth.googleOAuthProvider }}
 {{- $slackOAuth := .Values.config.agentBuilder.oauth.slackOAuthProvider | default .Values.fleet.oauth.slackOAuthProvider }}
@@ -2114,7 +2506,7 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 - name: "PORT"
   value: "{{ .Values.fleetTriggerServer.containerPort }}"
 - name: "TRIGGER_SERVER_HOST_API_URL"
-  value: "http://{{ include "langsmith.fullname" . }}-{{ .Values.hostBackend.name }}.{{ $ns }}.svc.{{ $cd }}:{{ .Values.hostBackend.service.port }}"
+  value: {{ include "langsmith.hostBackendUrl" . | quote }}
 {{- if .Values.config.hostname }}
 - name: TRIGGER_SERVER_PUBLIC_URL
   value: {{ include "langsmith.triggerServerPublicUrl" . | quote }}
@@ -2169,3 +2561,34 @@ Served through the frontend at /mcp (or /<basePath>/mcp).
 {{- end }}
 {{- end }}
 {{- end -}}
+
+{{/* Namespaces outside the release namespace that LangSmith Deployments may be placed in, comma-separated. */}}
+{{- define "langsmith.deploymentNamespaces" -}}
+{{- $release := .Values.namespace | default .Release.Namespace -}}
+{{- $all := list -}}
+{{- range $_, $namespaces := (.Values.config.deployment.namespaces | default dict) -}}
+{{- $all = concat $all $namespaces -}}
+{{- end -}}
+{{- without ($all | uniq) $release | sortAlpha | join "," -}}
+{{- end -}}
+
+{{/*
+The namespaces the operator watches and gets a Role in: operator.watchNamespaces,
+or the chart's namespace when that is empty, plus the deployment namespaces. The
+chart's listener places deployments only in the chart's namespace and the
+deployment namespaces, so the operator gets no cluster-wide access.
+*/}}
+{{- define "langsmith.operatorWatchNamespaces" -}}
+{{- $watch := list -}}
+{{- range $ns := splitList "," (.Values.operator.watchNamespaces | default "") -}}
+{{- if trim $ns }}{{- $watch = append $watch (trim $ns) }}{{- end -}}
+{{- end -}}
+{{- if not $watch -}}
+{{- $watch = list (.Values.namespace | default .Release.Namespace) -}}
+{{- end -}}
+{{- if .Values.config.deployment.enabled -}}
+{{- $watch = concat $watch (include "langsmith.deploymentNamespaces" . | splitList "," | compact) -}}
+{{- end -}}
+{{- $watch | uniq | join "," -}}
+{{- end -}}
+

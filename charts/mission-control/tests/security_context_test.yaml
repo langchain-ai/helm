@@ -1,0 +1,56 @@
+suite: Pod and container security defaults
+templates:
+  - backend/statefulset.yaml
+  - frontend/deployment.yaml
+tests:
+  - it: runs the backend as an unprivileged user with a writable volume group and no extra privileges
+    template: backend/statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+  - it: runs the frontend as an unprivileged user on a read-only filesystem with no API token
+    template: frontend/deployment.yaml
+    # Set explicitly: the default for this value lives in values.yaml, which this repository does not hold
+    # (CI downloads the published one), so the test must not depend on it.
+    set:
+      frontend.automountServiceAccountToken: false
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 65532
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: lets an explicit setting override the backend defaults
+    template: backend/statefulset.yaml
+    set:
+      backend.podSecurityContext:
+        runAsUser: 2000
+        fsGroup: 2000
+    asserts:
+      # Only these two are asserted: where values.yaml carries the defaults, Helm merges an override key by key, so the
+      # other defaults stay; where it does not (an older values file), the override stands alone. Either way these hold.
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 2000
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 2000

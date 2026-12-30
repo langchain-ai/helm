@@ -117,7 +117,9 @@ access-key: {{ .Values.juicefs.storageAccountName | quote }}
 
 {{- define "langsmithSandbox.juicefsConfigSecretChecksum" -}}
 {{- if .Values.juicefs.existingSecretName -}}
-{{- printf "existing:%s" (include "langsmithSandbox.juicefsConfigSecretName" .) | sha256sum -}}
+{{- $key := printf "existing:%s" (include "langsmithSandbox.juicefsConfigSecretName" .) -}}
+{{- with .Values.juicefs.existingSecretRevision }}{{ $key = printf "%s:%s" $key . }}{{ end -}}
+{{- $key | sha256sum -}}
 {{- else -}}
 {{- include "langsmithSandbox.juicefsConfigSecretData" . | sha256sum -}}
 {{- end -}}

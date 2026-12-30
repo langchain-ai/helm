@@ -104,7 +104,7 @@ metadata:
     {{- end }}
 subjects:
   - kind: ServiceAccount
-    name: {{ include "hostBackend.serviceAccountName" $ }}
+    name: {{ include "langsmith.hostApiServiceAccountName" $ }}
     namespace: {{ $.Release.Namespace }}
 roleRef:
   kind: Role

@@ -1,0 +1,45 @@
+{{/*
+Install mode with LangSmith in a different namespace from Mission Control:
+grant the backend ServiceAccount the same namespace-scoped Role in the LangSmith
+namespace. The namespace itself must already exist (this chart creates no
+Namespace; the kubectl langsmith plugin and the console create it). Nothing is
+rendered when LangSmith shares the Mission Control namespace, or outside install
+mode, so existing installs are unaffected.
+*/}}
+{{- $mcNamespace := .Values.namespace | default .Release.Namespace }}
+{{- $lsNamespace := include "missionControl.langsmithNamespace" . }}
+{{- $roleEnabled := eq (include "missionControl.roleEnabled" .) "true" }}
+{{- if and .Values.backend.rbac.create $roleEnabled (eq (include "missionControl.mode" .) "install") (ne $lsNamespace $mcNamespace) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "missionControl.fullname" . }}
+  namespace: {{ $lsNamespace }}
+  labels:
+    {{- include "missionControl.labels" . | nindent 4 }}
+  {{- with (include "missionControl.annotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+rules:{{ include "missionControl.roleRules" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "missionControl.fullname" . }}
+  namespace: {{ $lsNamespace }}
+  labels:
+    {{- include "missionControl.labels" . | nindent 4 }}
+  {{- with (include "missionControl.annotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "missionControl.serviceAccountName" . }}
+    namespace: {{ $mcNamespace }}
+roleRef:
+  kind: Role
+  name: {{ include "missionControl.fullname" . }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

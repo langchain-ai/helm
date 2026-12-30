@@ -1,8 +1,14 @@
 {{- if and .Values.sandboxHost.enabled .Values.sandboxHost.rbac.create }}
+{{- $name := include "langsmithSandbox.sandboxHostFullname" . }}
+{{- $deploymentNames := list $name }}
+{{- range $pool := include "langsmithSandbox.enabledPools" (dict "pools" .Values.sandboxHost.pools) | fromJsonArray }}
+{{- $deploymentNames = append $deploymentNames (printf "%s-%s" $name $pool) }}
+{{- end }}
 {{- include "langsmithSandbox.render.rbac" (dict
-  "name" (include "langsmithSandbox.sandboxHostFullname" .)
+  "name" $name
   "namespace" (include "langsmithSandbox.namespace" .)
   "labels" (mergeOverwrite (include "langsmithSandbox.labels" . | fromYaml) (default dict .Values.sandboxHost.rbac.labels))
   "annotations" (mergeOverwrite (include "langsmithSandbox.annotations" . | fromYaml) (default dict .Values.sandboxHost.rbac.annotations))
-  "serviceAccountName" (include "langsmithSandbox.serviceAccountName" .)) }}
+  "serviceAccountName" (include "langsmithSandbox.serviceAccountName" .)
+  "deploymentNames" $deploymentNames) }}
 {{- end }}

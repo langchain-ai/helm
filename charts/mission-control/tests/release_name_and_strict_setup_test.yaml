@@ -1,0 +1,67 @@
+suite: backend URL follows the release name; no setup token when read-only
+templates:
+  - frontend/deployment.yaml
+  - backend/setup-token-secret.yaml
+release:
+  name: mc
+  namespace: mcns
+tests:
+  - it: points the frontend at the backend Service of a custom release
+    template: frontend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_BACKEND_URL
+            value: "http://mc-mission-control-backend:8000"
+
+  - it: uses the backend service port
+    template: frontend/deployment.yaml
+    set:
+      backend.service.port: 9000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_BACKEND_URL
+            value: "http://mc-mission-control-backend:9000"
+
+  - it: keeps the user's extra env alongside it
+    template: frontend/deployment.yaml
+    set:
+      frontend.extraEnv:
+        - name: FOO
+          value: bar
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: FOO
+            value: bar
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_BACKEND_URL
+            value: "http://mc-mission-control-backend:8000"
+
+  - it: renders the setup token by default
+    template: backend/setup-token-secret.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: renders no setup token under strictReadOnly
+    template: backend/setup-token-secret.yaml
+    set:
+      config.strictReadOnly: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no setup token in observability mode
+    template: backend/setup-token-secret.yaml
+    set:
+      config.mode: observability
+    asserts:
+      - hasDocuments:
+          count: 0

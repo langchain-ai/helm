@@ -1,4 +1,4 @@
-{{- if and (eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true") .Values.platformBackend.rbac.create }}
+{{- if and (eq (include "langsmith.agentAccessTokenEnabled" .) "true") .Values.platformBackend.rbac.create }}
 {{- $namespace := .Values.namespace | default .Release.Namespace }}
 {{- $name := include "langsmith.platformBackend.podTokenReviewName" . }}
 apiVersion: rbac.authorization.k8s.io/v1

@@ -1,0 +1,86 @@
+suite: OTel service names
+templates:
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+  - frontend/config-map.yaml
+  - operator/config-map.yaml
+  - backend/deployment.yaml
+  - queue/deployment.yaml
+  - ingest-queue/deployment.yaml
+  - platform-backend/deployment.yaml
+  - agent-features/polly/queue/deployment.yaml
+tests:
+  - it: names the Go queue worker asynq-queue
+    template: ingest-queue/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: asynq-queue
+
+  - it: names the Python queue saq-queue
+    template: queue/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: saq-queue
+
+  - it: names platform-backend
+    template: platform-backend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: platform-backend
+
+  - it: names the Polly queue for self-hosted observability
+    template: agent-features/polly/queue/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SELF_HOSTED_OBSERVABILITY_SERVICE_NAME
+            value: polly-agent-queue
+
+  - it: keeps an extraEnv service name
+    template: backend/deployment.yaml
+    set:
+      backend.deployment.extraEnv:
+        - name: OTEL_SERVICE_NAME
+          value: custom-backend
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: custom-backend
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: backend
+
+  - it: keeps a commonEnv service name
+    template: queue/deployment.yaml
+    set:
+      commonEnv:
+        - name: OTEL_SERVICE_NAME
+          value: shared
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: shared
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: saq-queue

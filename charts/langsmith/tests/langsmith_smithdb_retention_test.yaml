@@ -12,6 +12,7 @@ templates:
   - smithdb/query-services-deployments.yaml
   - smithdb/compaction-deployment.yaml
   - smithdb/compaction-worker-deployment.yaml
+  - smithdb/migration-job.yaml
 tests:
   - it: should render the existing 400-day chart default with a duration suffix
     values:
@@ -99,6 +100,58 @@ tests:
         notExists:
           path: spec.template.spec.containers[0].env[?(@.name == "SMITHDB_COMPACTION_WORKER__EXECUTOR__LONG_TERM_RETENTION")]
 
+  - it: should give the migration Job the same retention as query and compaction
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.ttl_period_seconds.longlived: 2592000
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+    template: smithdb/migration-job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+            value: "2592000s"
+
+  - it: should let the operator's retention replace the chart's on the migration Job
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+      smithdb.migration.job.extraEnv:
+        - name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+          value: "7776000s"
+    template: smithdb/migration-job.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+            value: "7776000s"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SMITHDB_MIGRATION__LONG_TERM_RETENTION
+            value: "34560000s"
+
+  - it: should omit the retention from the migration Job when chart TTL configuration is disabled
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.enabled: false
+      smithdb.langsmith.migration.enabled: true
+      smithdb.langsmith.query.enabled: false
+      smithdb.migration.taskdb.postgres.auth.password: taskdb-password
+    template: smithdb/migration-job.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "SMITHDB_MIGRATION__LONG_TERM_RETENTION")]
+
   - it: should render the allowed days and keep the long-lived retention
     values:
       - ./values/smithdb-enabled.yaml
@@ -142,6 +195,40 @@ tests:
       - failedTemplate:
           errorPattern: "below the 14-day minimum"
 
+  - it: should accept an allowed day value of 36500
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.longlivedAllowedDays: [30, 36500]
+      config.ttl.ttl_period_seconds.longlived: "3153600000"
+    template: backend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LONGLIVED_TTL_ALLOWED_DAYS
+            value: "[30,36500]"
+
+  - it: should reject an allowed day value above 36500
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.longlivedAllowedDays: [30, 36501]
+    template: backend/deployment.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "above the 36500-day maximum"
+
+  - it: should reject a long-lived retention above 36500 days
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.ttl_period_seconds.longlived: "3153600001"
+    template: backend/deployment.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "above the 36500-day maximum"
+
   - it: should reject more than 10 allowed day values
     values:
       - ./values/smithdb-enabled.yaml
@@ -151,3 +238,44 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "at most 10 values"
+
+  - it: should turn on per-project retention and its SmithDB sync job when enabled
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.perProjectRetention.enabled: true
+    template: backend/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: FF_PER_PROJECT_RETENTION_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PROJECT_TTL_SMITHDB_SYNC_ENABLED
+            value: "true"
+
+  - it: should leave per-project retention and its SmithDB sync job off by default
+    values:
+      - ./values/smithdb-enabled.yaml
+    template: backend/deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "FF_PER_PROJECT_RETENTION_ENABLED")]
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "PROJECT_TTL_SMITHDB_SYNC_ENABLED")]
+
+  - it: should not turn on per-project retention when TTL is off
+    values:
+      - ./values/smithdb-enabled.yaml
+    set:
+      config.ttl.enabled: false
+      config.ttl.perProjectRetention.enabled: true
+    template: backend/deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "FF_PER_PROJECT_RETENTION_ENABLED")]
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "PROJECT_TTL_SMITHDB_SYNC_ENABLED")]

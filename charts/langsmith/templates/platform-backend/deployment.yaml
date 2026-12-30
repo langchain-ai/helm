@@ -1,6 +1,9 @@
 {{- define "platformBackendEnvVars" -}}
 - name: PORT
   value: {{ .Values.platformBackend.containerPort | quote }}
+{{- if include "langsmith.agentGatewayUnified" . }}
+{{ include "agentGatewayEnvVars" . }}
+{{- end }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 - name: TRAJECTORY_GRPC_ENABLED
   value: "true"
@@ -14,8 +17,8 @@
 - name: DOCS_PREFIX
   value: /{{ . }}/api
 {{- end }}
-# OAuth AS / remote MCP (and LLM-auth-proxy) signing key. Always wired (optional) from
-# the chart secret, so don't set LANGSMITH_SIGNING_JWKS manually — it trips detectDuplicates.
+# Always wired (optional) from the chart secret, so don't set LANGSMITH_SIGNING_JWKS
+# manually — it trips detectDuplicates.
 - name: LANGSMITH_SIGNING_JWKS
   valueFrom:
     secretKeyRef:
@@ -41,7 +44,7 @@
 - name: LANGSMITH_APP_VERSION
   value: {{ include "langsmith.sandboxes.hostImageTag" . | quote }}
 - name: SANDBOX_DEPLOYMENT_MODE
-  value: {{ ternary "separateCluster" "sameCluster" .Values.sandboxes.external.enabled | quote }}
+  value: {{ ternary "sameCluster" "separateCluster" (eq (include "langsmith.sandboxes.ownClusterEnabled" .) "true") | quote }}
 {{- with include "langsmith.sandboxes.serviceAuthPreviousSecretKey" . }}
 - name: SANDBOX_X_SERVICE_AUTH_JWT_SECRET_PREVIOUS
   valueFrom:
@@ -54,6 +57,10 @@
 - name: SANDBOX_K8S_CLUSTER_NAME
   value: {{ . | quote }}
 {{- end }}
+{{- with .Values.sandboxes.guestArchitecture }}
+- name: SANDBOX_GUEST_ARCHITECTURE
+  value: {{ . | quote }}
+{{- end }}
 {{- if .Values.sandboxes.serviceUrlBaseUrl }}
 {{- /* Keyed by the name the runtime resolves and stores on each sandbox. */}}
 - name: SANDBOX_SERVICE_URLS
@@ -63,6 +70,7 @@
 - name: SANDBOX_HOST_INGRESS_ENDPOINT
   value: {{ . | quote }}
 {{- end }}
+{{- include "langsmith.sandboxes.ownClusterEnv" . }}
 - name: LANGSMITH_SANDBOX_CALLBACK_SIGNING_JWK
   valueFrom:
     secretKeyRef:
@@ -70,30 +78,35 @@
       key: sandbox_callback_signing_jwk
       optional: true
 {{- end }}
-{{- if eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" }}
-- name: AGENT_ACCESS_TOKEN_SIGNING_JWKS
-  valueFrom:
-    secretKeyRef:
-      name: {{ include "langsmith.secretsName" . }}
-      key: agent_access_token_signing_jwks
+{{- if eq (include "langsmith.agentAccessTokenEnabled" .) "true" }}
+{{- $fleetTokens := eq (include "langsmith.fleet.agentAccessTokenEnabled" .) "true" }}
+- name: AGENT_ACCESS_TOKEN_ENABLED
+  value: "true"
+{{- if $fleetTokens }}
 - name: AGENT_ACCESS_TOKEN_FLEET_DEPLOYMENT_IDS
   value: {{ include "langsmith.fleet.deploymentId" . | quote }}
 - name: AGENT_ACCESS_TOKEN_FLEET_SERVICE_ACCOUNTS
   value: {{ include "langsmith.fleet.agentAccessTokenServiceAccounts" . | quote }}
 - name: AGENT_ACCESS_TOKEN_FLEET_WORKLOADS
   value: {{ include "langsmith.fleet.agentAccessTokenWorkloads" . | quote }}
+{{- end }}
 - name: AGENT_ACCESS_TOKEN_POD_TOKEN_REVIEW_ENABLED
   value: "true"
+- name: MANAGED_TOOLS_ENDPOINT
+  value: {{ include "langsmith.managedToolsEndpoint" . | quote }}
+{{- if $fleetTokens }}
 {{- with .Values.fleet.agentAccessToken.egressAudience }}
 - name: AGENT_ACCESS_TOKEN_EGRESS_AUDIENCES
   value: {{ . | quote }}
 {{- end }}
 {{- end }}
+{{- end }}
 {{- end -}}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "platformBackendEnvVars" . | fromYamlArray) .Values.platformBackend.deployment.extraEnv -}}
-{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.platformBackend.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.platformBackend.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "platform-backend") | fromYamlArray -}}
+{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $readinessProbe := .Values.platformBackend.deployment.readinessProbe }}
 {{- if eq (include "langsmith.trajectoryEnabled" .) "true" }}
 {{- /* Embedded gRPC readiness is part of the shared process's HTTP /ready endpoint. */}}

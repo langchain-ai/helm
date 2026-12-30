@@ -1,0 +1,41 @@
+suite: polly deployment url env
+templates:
+  - templates/platform-backend/deployment.yaml
+  - templates/config-map.yaml
+  - templates/frontend/config-map.yaml
+  - templates/secrets.yaml
+  - templates/redis/secrets.yaml
+  - templates/postgres/secrets.yaml
+  - templates/clickhouse/secrets.yaml
+set:
+  config.blobStorage.bucketName: "langsmith-test"
+  insights.enabled: false
+  config.langsmithLicenseKey: "lic"
+  config.apiKeySalt: "salt"
+  config.basicAuth.enabled: true
+  config.basicAuth.jwtSecret: "jwt"
+  config.basicAuth.initialOrgAdminEmail: "admin@example.com"
+  config.basicAuth.initialOrgAdminPassword: "password"
+tests:
+  - it: points POLLY_DEPLOYMENT_URL at the Polly API server
+    template: templates/platform-backend/deployment.yaml
+    set:
+      polly.enabled: true
+      polly.encryptionKey: "polly-key"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: POLLY_DEPLOYMENT_URL
+            value: "http://RELEASE-NAME-langsmith-standalone-polly-api-server.NAMESPACE.svc.cluster.local:80"
+
+  - it: omits POLLY_DEPLOYMENT_URL when Polly is disabled
+    template: templates/platform-backend/deployment.yaml
+    set:
+      polly.enabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: POLLY_DEPLOYMENT_URL
+          any: true

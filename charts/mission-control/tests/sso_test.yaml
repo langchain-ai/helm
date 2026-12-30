@@ -1,0 +1,66 @@
+suite: single sign-on (forcePasswordLogin and the mission-control-sso Secret RBAC)
+templates:
+  - backend/statefulset.yaml
+  - backend/role.yaml
+release:
+  name: mc
+  namespace: mcns
+tests:
+  - it: does not set MC_FORCE_PASSWORD_LOGIN by default
+    template: backend/statefulset.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FORCE_PASSWORD_LOGIN
+            value: "true"
+
+  - it: sets MC_FORCE_PASSWORD_LOGIN when config.auth.forcePasswordLogin is true
+    template: backend/statefulset.yaml
+    set:
+      config.auth.forcePasswordLogin: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_FORCE_PASSWORD_LOGIN
+            value: "true"
+
+  - it: lets the backend update and delete only the mission-control-sso Secret
+    template: backend/role.yaml
+    set:
+      config.auth.enabled: true
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: ["secrets"]
+            verbs: ["update", "delete"]
+            resourceNames: ["mission-control-sso"]
+
+  - it: never grants an unscoped update or delete on secrets for SSO
+    template: backend/role.yaml
+    set:
+      config.auth.enabled: true
+    asserts:
+      - notContains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: ["secrets"]
+            verbs: ["update", "delete"]
+
+  - it: grants no write access to the SSO Secret under strictReadOnly
+    template: backend/role.yaml
+    set:
+      config.auth.enabled: true
+      config.strictReadOnly: true
+    asserts:
+      - notContains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: ["secrets"]
+            verbs: ["update", "delete"]
+            resourceNames: ["mission-control-sso"]
