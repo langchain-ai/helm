@@ -42,6 +42,9 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: TMPDIR, value: /var/lib/smith-ingest-tmp}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPOOL_LIMIT_GB, value: "8"}
       - notExists:
           path: spec.template.spec.containers[0].env[?(@.name == "INGEST_S3_SPOOL_ENABLED")]
       - contains:
@@ -53,6 +56,35 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
           value: 12Gi
+
+  - it: uses the configured WAL-only budget for the disk cap and volume
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+      ingestQueue.walWorker.diskBudgetGi: 3
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPOOL_LIMIT_GB, value: "3"}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 5Gi}}
+
+  - it: preserves an explicit WAL-only disk cap
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+      ingestQueue.deployment.extraEnv:
+        - name: SPOOL_LIMIT_GB
+          valueFrom:
+            configMapKeyRef: {name: ingest-config, key: spool-limit}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SPOOL_LIMIT_GB
+            valueFrom:
+              configMapKeyRef: {name: ingest-config, key: spool-limit}
 
   - it: shares one managed worker temp mount and adds both disk budgets
     template: ingest-queue/deployment.yaml
@@ -69,6 +101,21 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
           value: 22Gi
+
+  - it: keeps the object spool cap when combined with a WAL worker
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+      ingestQueue.walWorker.diskBudgetGi: 3
+      ingestQueue.s3Spool.enabled: true
+      ingestQueue.s3Spool.diskLimitGB: 4
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPOOL_LIMIT_GB, value: "4"}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 9Gi}}
 
   - it: wires the WAL writer with runtime env, /ready, disk and graceful shutdown
     template: platform-backend/deployment.yaml

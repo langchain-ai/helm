@@ -148,7 +148,9 @@ The platform backend can buffer eligible run writes in a local write-ahead log (
 
 **Local disk.** The default WAL volume is 12 GiB (`maxDiskGB` + `volume.sizeLimitBufferGB`) with a 14 GiB ephemeral-storage request and limit including overhead. Explicit resource values are preserved: keep them large enough for the volume, logs and container writable layer. For a persistent volume, use `volume.override` and ensure each writer pod owns a writable, unshared WAL directory and can recover that volume after replacement.
 
-**Worker disk.** WAL workers also spool each batch to `TMPDIR`, even with object spooling disabled. The managed temp volume defaults to 10 GiB for WAL alone, or 20 GiB with the default object spool; the request covers the volume and the limit adds 2 GiB. Budget `ingestQueue.walWorker.diskBudgetGi` for up to 512 MiB per concurrent WAL task (8 GiB at the stock 2-CPU worker's maximum of 16 tasks). Recalculate it when you change worker concurrency or CPU limits; see [Ingest object spool](#ingest-object-spool) for custom mounts.
+**Worker disk.** WAL workers also spool each batch to `TMPDIR`, even with object spooling disabled. The managed temp volume defaults to 10 GiB for WAL alone, or 20 GiB with the default object spool; the request covers the volume and the limit adds 2 GiB. The chart adds `ingestQueue.walWorker.diskBudgetGi` to any object-spool budget before adding the temp storage buffer. Keep the WAL allocation large enough for up to 512 MiB per concurrent WAL task (8 GiB at the stock 2-CPU worker's maximum of 16 tasks). If you reduce the WAL allocation, reduce worker concurrency or the CPU limit accordingly; older images do not enforce a process-wide disk cap on WAL downloads. See [Ingest object spool](#ingest-object-spool) for custom mounts.
+
+Worker images that account for WAL downloads in `SPOOL_LIMIT_GB` use one process-wide cap. With WAL alone, the chart defaults it to `walWorker.diskBudgetGi`; with both features on, it uses `s3Spool.diskLimitGB` (10 GiB application default). The chart still sizes the volume additively for older images. If you set `SPOOL_LIMIT_GB` directly, keep it positive and within the usable capacity of your temp volume; zero rejects nonempty WAL downloads on images with the shared cap.
 
 ## Deployments operator scope
 
@@ -1110,7 +1112,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | ingestQueue.tempStorage.bufferGi | int | `2` | Extra space in the temp volume for non-spool files, in GiB. |
 | ingestQueue.tempStorage.managed | bool | `true` | Mount a disk-backed emptyDir for ingest temp files when a disk-backed feature is enabled. Set false if you already provide a writable TMPDIR and volume. |
 | ingestQueue.walWorker.decodeConcurrency | int | `4` | Number of runs a batch task decodes in parallel. |
-| ingestQueue.walWorker.diskBudgetGi | int | `8` | Extra temp disk in GiB for concurrently downloaded WAL batches. Size for up to 512 MiB per concurrent batch task (default stock worker: 16 tasks). |
+| ingestQueue.walWorker.diskBudgetGi | int | `8` | Temp disk allocation in GiB for concurrently downloaded WAL batches. Size for up to 512 MiB per concurrent batch task (stock worker: up to 16 tasks). When WAL is enabled without object spool, also sets SPOOL_LIMIT_GB unless provided explicitly. |
 | ingestQueue.walWorker.enabled | bool | `false` | Prepare ingest queue workers for WAL batch tasks. Enable and roll out before enabling the writer. |
 | ingestQueue.walWorker.memoryMB | int | `512` | Shared decoded batch memory budget in MiB per worker process. |
 | ingress.annotations | object | `{}` |  |

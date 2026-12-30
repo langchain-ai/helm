@@ -4357,7 +4357,7 @@ ingestQueue:
     memoryMB: 512
     # -- Number of runs a batch task decodes in parallel.
     decodeConcurrency: 4
-    # -- Extra temp disk in GiB for concurrently downloaded WAL batches. Size for up to 512 MiB per concurrent batch task (default stock worker: 16 tasks).
+    # -- Temp disk allocation in GiB for concurrently downloaded WAL batches. Size for up to 512 MiB per concurrent batch task (stock worker: up to 16 tasks). When WAL is enabled without object spool, also sets SPOOL_LIMIT_GB unless provided explicitly.
     diskBudgetGi: 8
   pdb:
     enabled: false

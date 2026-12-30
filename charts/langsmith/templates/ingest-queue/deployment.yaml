@@ -41,6 +41,9 @@
 {{- if .Values.ingestQueue.enabled }}
 {{- $walEnv := ternary (include "langsmith.walBatching.workerEnv" . | fromYamlArray) (list) .Values.ingestQueue.walWorker.enabled -}}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "ingestQueueEnvVars" . | fromYamlArray) $walEnv .Values.ingestQueue.deployment.extraEnv -}}
+{{- if and .Values.ingestQueue.walWorker.enabled (not .Values.ingestQueue.s3Spool.enabled) -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "SPOOL_LIMIT_GB" "value" (toString .Values.ingestQueue.walWorker.diskBudgetGi)) | fromYamlArray -}}
+{{- end -}}
 {{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "asynq-queue") | fromYamlArray -}}
 {{- $volumes := concat .Values.commonVolumes .Values.ingestQueue.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray)  -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.ingestQueue.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
