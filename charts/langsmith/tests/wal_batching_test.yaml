@@ -148,9 +148,8 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
           value: 14Gi
-      - equal:
+      - notExists:
           path: spec.template.spec.securityContext.fsGroup
-          value: 1000
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /ready
@@ -160,6 +159,40 @@ tests:
       - equal:
           path: spec.template.spec.terminationGracePeriodSeconds
           value: 330
+
+  - it: does not add a limit to a request-only writer storage override
+    template: platform-backend/deployment.yaml
+    set:
+      smithdb.enabled: true
+      smithdb.langsmith.ingestion.enabled: true
+      clickhouse.enabled: false
+      ingestQueue.walWorker.enabled: true
+      platformBackend.walBatching.enabled: true
+      platformBackend.walBatching.enabledTenants: ["*"]
+      platformBackend.deployment.resources.requests.ephemeral-storage: 24Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 24Gi
+      - notExists:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+
+  - it: does not add a request to a limit-only writer storage override
+    template: platform-backend/deployment.yaml
+    set:
+      smithdb.enabled: true
+      smithdb.langsmith.ingestion.enabled: true
+      clickhouse.enabled: false
+      ingestQueue.walWorker.enabled: true
+      platformBackend.walBatching.enabled: true
+      platformBackend.walBatching.enabledTenants: ["*"]
+      platformBackend.deployment.resources.limits.ephemeral-storage: 8Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 8Gi
+      - notExists:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
 
   - it: sizes grace from the effective hook, HTTP and WAL budgets and preserves custom settings
     template: platform-backend/deployment.yaml

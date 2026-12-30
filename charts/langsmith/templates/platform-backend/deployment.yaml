@@ -128,13 +128,10 @@
 {{- $size := add (int $wal.maxDiskGB) (int $wal.volume.sizeLimitBufferGB) -}}
 {{- $budget := printf "%dGi" (add $size (int $wal.volume.logsBufferGB)) -}}
 {{- $source = dict "emptyDir" (dict "sizeLimit" (printf "%dGi" $size)) -}}
-{{- $resources = merge (deepCopy (default dict $resources)) (dict "requests" (dict "ephemeral-storage" $budget) "limits" (dict "ephemeral-storage" $budget)) -}}
+{{- $resources = include "langsmith.ephemeralStorageDefaults" (dict "resources" $resources "request" $budget "limit" $budget) | fromYaml -}}
 {{- end -}}
 {{- $volumes = append $volumes (merge (dict "name" "smith-wal") $source) -}}
 {{- $volumeMounts = append $volumeMounts (dict "name" "smith-wal" "mountPath" $wal.dir) -}}
-{{- if not (hasKey $podSecurityContext "fsGroup") -}}
-{{- $_ := set $podSecurityContext "fsGroup" 1000 -}}
-{{- end -}}
 {{- $grace = include "langsmith.walBatching.terminationGracePeriodSeconds" (dict "values" .Values "env" $envVars) -}}
 {{- $readinessProbe = default dict $readinessProbe -}}
 {{- if or $readinessProbe.exec $readinessProbe.grpc $readinessProbe.tcpSocket -}}
