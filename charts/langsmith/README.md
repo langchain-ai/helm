@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.44](https://img.shields.io/badge/Version-0.19.0--rc.44-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.45](https://img.shields.io/badge/Version-0.19.0--rc.45-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -133,6 +133,22 @@ The query disk cache limit is set automatically from the PVC storage request or,
 Online evaluations on trajectories use an internal gRPC listener in `platformBackend` on port `8086`, enabled when both `smithdb.enabled` and `smithdb.langsmith.query.enabled` are true. Otherwise, no trajectory listener, Service, or endpoint is configured. It shares the HTTP backend's SmithDB routing, resources, and scaling; readiness uses `/ready` while active.
 
 The trajectory Service is cluster-internal; no public route is added. Trajectory processing can be memory intensive, consider setting [GOMEMLIMIT](https://pkg.go.dev/runtime#hdr-Environment_Variables) relative to your memory limit to mitigate OOMKilled errors for this service. If setting `GOMEMLIMIT` through `platformBackend.deployment.extraEnv`, account for the combined HTTP and trajectory workload and leave headroom below the container memory limit.
+
+## WAL batching (opt-in)
+
+The platform backend can buffer eligible run writes in a local write-ahead log (WAL), upload one object per batch, and enqueue `persist_s3_batch` for the ingest workers. Use S3-compatible blob storage or GCS and SmithDB-only ingestion (`smithdb.enabled: true`, `smithdb.langsmith.ingestion.enabled: true`, `clickhouse.enabled: false`). Azure is not supported. Use a backend image that supports both the WAL and its queue handler.
+
+1. Set `ingestQueue.enabled: true` and `ingestQueue.walWorker.enabled: true`, then wait for all ingest workers to roll out.
+2. Set `platformBackend.walBatching.enabled: true` and `platformBackend.walBatching.enabledTenants: ["<tenant UUID>"]`. Check `/ready`, queue backlog and persisted runs before expanding the list. `["*"]` opts in all tenants. The object spool (`ingestQueue.s3Spool.enabled`) is independent.
+3. To roll back, disable the writer or remove the canary tenant while leaving the worker preparation enabled until old writers have drained and pending WAL tasks have finished.
+
+**Durability.** A write can be acknowledged before it reaches object storage. An eviction, node loss or forced shutdown can lose every unuploaded batch on a pod's default `emptyDir`, not just the currently open batch. The chart switches writer readiness to `/ready` (startup and liveness are unchanged); it budgets at least 330 seconds for shutdown by default, and accounts for the preStop hook, `SHUTDOWN_TIMEOUT_SEC` (30 seconds by default), `drainTimeoutSec` (180), and 10 seconds of margin. Set `preStopBudgetSec` to cover custom hooks if they take longer than 10 seconds. A longer deployment grace period is preserved.
+
+**Object lifecycle.** The worker deletes successfully persisted batches; add a lifecycle rule scoped to the writer's `tmpBatchPrefix` (default `ttl_1d/wal-batches`) to clean up orphans. Retain objects longer than the normal queue retry/downtime window and Redis run-state expiry. The chart does not configure lifecycle on the bundled RustFS bucket; configure and verify it yourself or choose a managed bucket before enabling WAL.
+
+**Local disk.** The default WAL volume is 12 GiB (`maxDiskGB` + `volume.sizeLimitBufferGB`) with a 14 GiB ephemeral-storage request and limit including overhead. Explicit resource values are preserved: keep them large enough for the volume, logs and container writable layer. For a persistent volume, use `volume.override` and ensure each writer pod owns a writable, unshared WAL directory and can recover that volume after replacement.
+
+**Worker disk.** WAL workers also spool each batch to `TMPDIR`, even with object spooling disabled. The managed temp volume defaults to 10 GiB for WAL alone, or 20 GiB with the default object spool; the request covers the volume and the limit adds 2 GiB. Budget `ingestQueue.walWorker.diskBudgetGi` for up to 512 MiB per concurrent WAL task (8 GiB at the stock 2-CPU worker's maximum of 16 tasks). Recalculate it when you change worker concurrency or CPU limits; see [Ingest object spool](#ingest-object-spool) for custom mounts.
 
 ## Deployments operator scope
 
@@ -1093,6 +1109,10 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | ingestQueue.serviceAccount.name | string | `""` |  |
 | ingestQueue.tempStorage.bufferGi | int | `2` | Extra space in the temp volume for non-spool files, in GiB. |
 | ingestQueue.tempStorage.managed | bool | `true` | Mount a disk-backed emptyDir for ingest temp files when a disk-backed feature is enabled. Set false if you already provide a writable TMPDIR and volume. |
+| ingestQueue.walWorker.decodeConcurrency | int | `4` | Number of runs a batch task decodes in parallel. |
+| ingestQueue.walWorker.diskBudgetGi | int | `8` | Extra temp disk in GiB for concurrently downloaded WAL batches. Size for up to 512 MiB per concurrent batch task (default stock worker: 16 tasks). |
+| ingestQueue.walWorker.enabled | bool | `false` | Prepare ingest queue workers for WAL batch tasks. Enable and roll out before enabling the writer. |
+| ingestQueue.walWorker.memoryMB | int | `512` | Shared decoded batch memory budget in MiB per worker process. |
 | ingress.annotations | object | `{}` |  |
 | ingress.enabled | bool | `false` |  |
 | ingress.ingressClassName | string | `""` |  |
@@ -3243,6 +3263,20 @@ separate service.
 | platformBackend.serviceAccount.create | bool | `true` |  |
 | platformBackend.serviceAccount.labels | object | `{}` |  |
 | platformBackend.serviceAccount.name | string | `""` |  |
+| platformBackend.walBatching.dir | string | `"/var/lib/smith-wal"` | WAL volume mount path. |
+| platformBackend.walBatching.drainTimeoutSec | int | `180` | Time in seconds allowed for WAL drain after HTTP stops. |
+| platformBackend.walBatching.enabled | bool | `false` | Enable disk-backed WAL batching for selected tenants. Requires a prepared WAL worker and SmithDB-only ingestion. |
+| platformBackend.walBatching.enabledTenants | list | `[]` | Tenant IDs to canary. ["*"] includes all tenants. |
+| platformBackend.walBatching.fsyncIntervalMs | string | `nil` | WAL fsync interval in milliseconds. Null keeps the application default (5). |
+| platformBackend.walBatching.maxBatchAgeMs | int | `500` | Maximum age in milliseconds for an open batch before sealing it. Does not bound unuploaded backlog age. |
+| platformBackend.walBatching.maxBatchMB | int | `64` | Target batch size in MiB. |
+| platformBackend.walBatching.maxDiskGB | int | `10` | WAL disk budget in GiB. Above this, the app refuses additional WAL writes. |
+| platformBackend.walBatching.preStopBudgetSec | int | `10` | Time in seconds budgeted for platformBackend.deployment.lifecycle.preStop. Increase for longer custom hooks. |
+| platformBackend.walBatching.terminationGracePeriodSeconds | int | `330` | Minimum pod grace period in seconds while WAL is enabled; never lowers deployment.terminationGracePeriodSeconds or the computed drain budget. |
+| platformBackend.walBatching.tmpBatchPrefix | string | `"ttl_1d/wal-batches"` | Object prefix for sealed WAL batches. Configure bucket lifecycle for this prefix. |
+| platformBackend.walBatching.volume.logsBufferGB | int | `2` | Space in GiB for logs and the writable layer, added to the default emptyDir size when setting ephemeral-storage resources. |
+| platformBackend.walBatching.volume.override | object | `{}` | Replace the default emptyDir with a Kubernetes volume source. Use separate storage per WAL pod, never a shared directory. |
+| platformBackend.walBatching.volume.sizeLimitBufferGB | int | `2` | Space in GiB above the WAL disk budget in the default emptyDir. |
 
 ## Playground
 

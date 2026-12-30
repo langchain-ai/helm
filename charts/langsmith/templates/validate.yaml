@@ -1161,38 +1161,57 @@ template and GitOps renders, so those skip this check. */ -}}
 {{- end }}
 {{- end }}
 {{- end }}
-{{- /* WAL batching preconditions. See platformBackend.walBatching in values.yaml. */ -}}
 {{- $wal := .Values.platformBackend.walBatching -}}
-{{- if or (not (kindIs "bool" $wal.enabled)) (not (kindIs "bool" $wal.multiTenant.enabled)) -}}
-{{- fail "platformBackend.walBatching.enabled and platformBackend.walBatching.multiTenant.enabled must be booleans. Do not quote true or false." -}}
+{{- $worker := .Values.ingestQueue.walWorker -}}
+{{- if or (not (kindIs "bool" $wal.enabled)) (not (kindIs "bool" $worker.enabled)) -}}
+{{- fail "platformBackend.walBatching.enabled and ingestQueue.walWorker.enabled must be booleans." -}}
+{{- end -}}
+{{- if $worker.enabled -}}
+{{- if not .Values.ingestQueue.enabled -}}
+{{- fail "ingestQueue.walWorker.enabled requires ingestQueue.enabled." -}}
+{{- end -}}
+{{- if and (not .Values.ingestQueue.autoscaling.hpa.enabled) (not .Values.ingestQueue.autoscaling.keda.enabled) (lt (int .Values.ingestQueue.deployment.replicas) 1) -}}
+{{- fail "ingestQueue.walWorker.enabled requires at least one worker replica or autoscaling." -}}
+{{- end -}}
+{{- range $key := list "memoryMB" "decodeConcurrency" "diskBudgetGi" -}}
+{{- if not (regexMatch "^[1-9][0-9]*$" (toString (get $worker $key))) -}}
+{{- fail (printf "ingestQueue.walWorker.%s must be a positive integer." $key) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- if $wal.enabled -}}
-{{- if not (and (kindIs "slice" $wal.enabledTenants) (kindIs "slice" $wal.disabledTenants)) -}}
-{{- fail "platformBackend.walBatching.enabledTenants and disabledTenants must be lists of tenant ids." -}}
+{{- if not (has (lower .Values.config.blobStorage.engine) (list "s3" "gcs")) -}}
+{{- fail "platformBackend.walBatching.enabled requires S3 or GCS blob storage." -}}
 {{- end -}}
-{{- if not (has (lower (.Values.config.blobStorage.engine | default "")) (list "s3" "gcs")) -}}
-{{- fail "platformBackend.walBatching.enabled requires S3 or GCS blob storage: set config.blobStorage.engine to S3 or GCS (S3-compatible services and the bundled RustFS are fine)." -}}
+{{- if not (and .Values.smithdb.enabled .Values.smithdb.langsmith.ingestion.enabled (not .Values.clickhouse.enabled)) -}}
+{{- fail "platformBackend.walBatching.enabled requires SmithDB-only ingestion (smithdb.enabled and smithdb.langsmith.ingestion.enabled true, clickhouse.enabled false)." -}}
 {{- end -}}
-{{- if not .Values.smithdb.langsmith.ingestion.enabled -}}
-{{- fail "platformBackend.walBatching.enabled requires SmithDB ingestion: set smithdb.langsmith.ingestion.enabled to true." -}}
+{{- if not $worker.enabled -}}
+{{- fail "platformBackend.walBatching.enabled requires ingestQueue.walWorker.enabled; deploy the workers first." -}}
 {{- end -}}
-{{- if .Values.clickhouse.enabled -}}
-{{- fail "platformBackend.walBatching.enabled requires ClickHouse ingestion to be off: set clickhouse.enabled to false." -}}
+{{- if not (and (kindIs "slice" $wal.enabledTenants) $wal.enabledTenants) -}}
+{{- fail "platformBackend.walBatching.enabledTenants must be a non-empty list of tenant IDs or ['*']." -}}
 {{- end -}}
-{{- if not .Values.ingestQueue.enabled -}}
-{{- fail "platformBackend.walBatching.enabled requires ingestQueue.enabled: the ingest queue workers persist the uploaded batches." -}}
+{{- range $wal.enabledTenants -}}
+{{- if not (and (kindIs "string" .) (or (eq (toString .) "*") (regexMatch "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$" (toString .)))) -}}
+{{- fail "platformBackend.walBatching.enabledTenants must contain tenant UUIDs or '*'." -}}
 {{- end -}}
-{{- /* Zonal batching (WAL_ZONE and friends) needs a separate zone-worker deployment, which this chart does not render. */ -}}
-{{- if or $wal.zone $wal.zonalBucket .Values.ingestQueue.walWorker.zone .Values.ingestQueue.walWorker.zoneWorkerOnly .Values.ingestQueue.walWorker.zonalBucket -}}
-{{- fail "Zonal WAL batching is not supported by this chart: remove platformBackend.walBatching.zone/zonalBucket and ingestQueue.walWorker.zone/zoneWorkerOnly/zonalBucket." -}}
 {{- end -}}
-{{- if not (and (kindIs "string" $wal.dir) (hasPrefix "/" $wal.dir)) -}}
-{{- fail "platformBackend.walBatching.dir must be an absolute path." -}}
+{{- if not (and (kindIs "string" $wal.dir) (hasPrefix "/" $wal.dir) (ne $wal.dir "/") (eq (clean $wal.dir) $wal.dir)) -}}
+{{- fail "platformBackend.walBatching.dir must be a normalized absolute path other than /." -}}
 {{- end -}}
-{{- if and (empty $wal.volume.override) (lt (int $wal.volume.sizeLimitBufferGB) 1) -}}
-{{- fail "platformBackend.walBatching.volume.sizeLimitBufferGB must be at least 1 so the app backs off before the kubelet evicts the pod." -}}
+{{- if not $wal.tmpBatchPrefix -}}
+{{- fail "platformBackend.walBatching.tmpBatchPrefix must not be empty." -}}
 {{- end -}}
-{{- if ne (toString .Values.ingestQueue.walWorker.multiTenantEnabled) (toString $wal.multiTenant.enabled) -}}
-{{- fail "ingestQueue.walWorker.multiTenantEnabled must equal platformBackend.walBatching.multiTenant.enabled: the workers need the plan_s3_batch handler for multi-tenant batches." -}}
+{{- range $key := list "maxDiskGB" "maxBatchMB" "maxBatchAgeMs" "drainTimeoutSec" -}}
+{{- if not (regexMatch "^[1-9][0-9]*$" (toString (get $wal $key))) -}}
+{{- fail (printf "platformBackend.walBatching.%s must be a positive integer." $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (regexMatch "^[0-9]+$" (toString $wal.preStopBudgetSec)) -}}
+{{- fail "platformBackend.walBatching.preStopBudgetSec must be a non-negative integer." -}}
+{{- end -}}
+{{- if and (not $wal.volume.override) (or (not (regexMatch "^[1-9][0-9]*$" (toString $wal.volume.sizeLimitBufferGB))) (not (regexMatch "^[1-9][0-9]*$" (toString $wal.volume.logsBufferGB)))) -}}
+{{- fail "platformBackend.walBatching.volume.sizeLimitBufferGB and logsBufferGB must be positive integers." -}}
 {{- end -}}
 {{- end -}}
