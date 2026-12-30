@@ -76,10 +76,7 @@
 {{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "TMPDIR" "value" $path) | fromYamlArray -}}
 {{- $volumes = append $volumes (dict "name" "smith-ingest-tmp" "emptyDir" (dict "sizeLimit" (printf "%dGi" $size))) -}}
 {{- $volumeMounts = append $volumeMounts (dict "name" "smith-ingest-tmp" "mountPath" $path) -}}
-{{- if not (hasKey $podSecurityContext "fsGroup") -}}
-{{- $_ := set $podSecurityContext "fsGroup" 1000 -}}
-{{- end -}}
-{{- $resources = merge (deepCopy (default dict $resources)) (dict "requests" (dict "ephemeral-storage" (printf "%dGi" $size)) "limits" (dict "ephemeral-storage" (printf "%dGi" (add $size 2)))) -}}
+{{- $resources = include "langsmith.ephemeralStorageDefaults" (dict "resources" $resources "request" (printf "%dGi" $size) "limit" (printf "%dGi" (add $size 2))) | fromYaml -}}
 {{- end -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- if .Values.ingestQueue.rollout.enabled }}

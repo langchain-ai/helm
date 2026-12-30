@@ -55,9 +55,8 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].volumeMounts
           content: {name: smith-ingest-tmp, mountPath: /var/lib/smith-ingest-tmp}
-      - equal:
+      - notExists:
           path: spec.template.spec.securityContext.fsGroup
-          value: 1000
       - equal:
           path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
           value: 12Gi
@@ -100,6 +99,30 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 4Gi
+
+  - it: does not add a limit to a request-only storage override
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.s3Spool.enabled: true
+      ingestQueue.deployment.resources.requests.ephemeral-storage: 24Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 24Gi
+      - notExists:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+
+  - it: does not add a request to a limit-only storage override
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.s3Spool.enabled: true
+      ingestQueue.deployment.resources.limits.ephemeral-storage: 8Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 8Gi
+      - notExists:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
 
   - it: leaves a customer temp mount and env alone when managed storage is disabled
     template: ingest-queue/deployment.yaml
