@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.40](https://img.shields.io/badge/Version-0.19.0--rc.40-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.12rc1](https://img.shields.io/badge/AppVersion-0.19.12rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.43](https://img.shields.io/badge/Version-0.19.0--rc.43-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -128,26 +128,6 @@ Online evaluations on trajectories use an internal gRPC listener in `platformBac
 
 The trajectory Service is cluster-internal; no public route is added. Trajectory processing can be memory intensive, consider setting [GOMEMLIMIT](https://pkg.go.dev/runtime#hdr-Environment_Variables) relative to your memory limit to mitigate OOMKilled errors for this service. If setting `GOMEMLIMIT` through `platformBackend.deployment.extraEnv`, account for the combined HTTP and trajectory workload and leave headroom below the container memory limit.
 
-## WAL batching (opt-in)
-
-By default every `/runs`, `/runs/batch` and `/runs/multipart` write is persisted individually. With WAL batching the platform backend (`platformBackend`, which serves those routes) instead appends runs to a write-ahead log on local disk, uploads one S3 object per batch, and enqueues a small pointer task that the ingest queue workers (`ingestQueue`) turn into persisted runs. This cuts S3 requests and queue traffic at high ingest rates. Everything is off by default; upgrading the chart changes nothing until you set `platformBackend.walBatching.enabled`.
-
-**Durability trade-off.** A write is acknowledged once it is in the local WAL, before the batch is in S3. On a clean shutdown the WAL drains (the chart raises `terminationGracePeriodSeconds` to at least 330 and keeps the `preStop` sleep; never lower them while the WAL is on). After a node loss, eviction or `SIGKILL`, batches not yet uploaded are lost with the default `emptyDir`, at most `maxBatchAgeSec` (10 s) of writes per pod. To keep them, point `platformBackend.walBatching.volume.override` at a persistent volume (for example `ephemeral.volumeClaimTemplate`, or `persistentVolumeClaim.claimName` with one replica).
-
-**Requirements** (the chart fails to render otherwise): S3 or GCS blob storage (`config.blobStorage.engine: S3` or `GCS`; S3-compatible storage and the bundled RustFS are fine; Azure is not supported), SmithDB ingestion on (`smithdb.langsmith.ingestion.enabled`), ClickHouse ingestion off (`clickhouse.enabled: false`), and `ingestQueue.enabled`.
-
-**Rollout order.**
-
-1. Upgrade the ingest queue workers to an image that has the `persist_s3_batch` handler (also `plan_s3_batch` and the group tasks if you plan to use `multiTenant`). Old workers cannot process the pointer tasks.
-2. Set `platformBackend.walBatching.enabled: true` with `enabledTenants` listing a single tenant id. The chart then mounts the WAL volume, sets the `FF_WAL_BATCHING_*` and `WAL_*` env vars, and raises the grace period. Use `["*"]` for all tenants and `disabledTenants` to exclude some.
-3. Widen `enabledTenants` once the first tenant looks healthy.
-
-**Turning it off.** Add the tenant to `disabledTenants` or set `enabled: false`. New writes go back to the direct path; leave the workers on a WAL-capable image until the WAL has drained and queued tasks are done.
-
-**Disk sizing.** The default volume is an `emptyDir` whose `sizeLimit` is `maxDiskGB` + `volume.sizeLimitBufferGB` (2), so the app backs off before the kubelet evicts the pod. The chart adds an `ephemeral-storage` request for that limit plus `volume.logsBufferGB` (1) to the platform backend `resources.requests`, unless you set one yourself.
-
-**Multi-tenant batching (optional).** `multiTenant.enabled` keeps one WAL per pod for all tenants and uploads batches under `multiTenant.tmpBatchPrefix` (`tmp/batches`); set `ingestQueue.walWorker.multiTenantEnabled` to the same value. Add a bucket lifecycle rule that expires that prefix, with a retention longer than the Redis run-state expiry; otherwise a batch can be deleted before its runs are persisted. Zonal batching (`WAL_ZONE`) needs a separate zone-worker deployment that this chart does not render, so it is not exposed and the chart rejects those settings.
-
 ## Deployments operator scope
 
 With `config.deployment.enabled=true`, the operator creates and updates the Deployments, StatefulSets, Services, and other resources that run each LangSmith Deployment. It manages:
@@ -244,6 +224,197 @@ A deployment gets its service account and pod token at its next deploy, so redep
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| askEngine.apiServer.autoscaling.enabled | bool | `false` |  |
+| askEngine.apiServer.autoscaling.keda.cooldownPeriod | int | `300` |  |
+| askEngine.apiServer.autoscaling.keda.enabled | bool | `false` |  |
+| askEngine.apiServer.autoscaling.keda.pollingInterval | int | `30` |  |
+| askEngine.apiServer.autoscaling.keda.scaleDownStabilizationWindowSeconds | int | `300` |  |
+| askEngine.apiServer.autoscaling.maxReplicas | int | `5` |  |
+| askEngine.apiServer.autoscaling.minReplicas | int | `1` |  |
+| askEngine.apiServer.autoscaling.targetCPUUtilizationPercentage | int | `80` |  |
+| askEngine.apiServer.containerPort | int | `8000` |  |
+| askEngine.apiServer.deployment.affinity | object | `{}` |  |
+| askEngine.apiServer.deployment.annotations | object | `{}` |  |
+| askEngine.apiServer.deployment.envFrom | list | `[]` |  |
+| askEngine.apiServer.deployment.extraEnv | list | `[]` |  |
+| askEngine.apiServer.deployment.initContainers | list | `[]` |  |
+| askEngine.apiServer.deployment.labels | object | `{}` |  |
+| askEngine.apiServer.deployment.lifecycle | object | `{}` |  |
+| askEngine.apiServer.deployment.livenessProbe.failureThreshold | int | `6` |  |
+| askEngine.apiServer.deployment.livenessProbe.httpGet.path | string | `"/ok?check_db=0"` |  |
+| askEngine.apiServer.deployment.livenessProbe.httpGet.port | int | `8000` |  |
+| askEngine.apiServer.deployment.livenessProbe.periodSeconds | int | `10` |  |
+| askEngine.apiServer.deployment.livenessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.apiServer.deployment.nodeSelector | object | `{}` |  |
+| askEngine.apiServer.deployment.podSecurityContext | object | `{}` |  |
+| askEngine.apiServer.deployment.priorityClassName | string | `""` |  |
+| askEngine.apiServer.deployment.readinessProbe.failureThreshold | int | `3` |  |
+| askEngine.apiServer.deployment.readinessProbe.httpGet.path | string | `"/ok?check_db=0"` |  |
+| askEngine.apiServer.deployment.readinessProbe.httpGet.port | int | `8000` |  |
+| askEngine.apiServer.deployment.readinessProbe.periodSeconds | int | `10` |  |
+| askEngine.apiServer.deployment.readinessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.apiServer.deployment.replicaCount | int | `1` |  |
+| askEngine.apiServer.deployment.resources | object | `{}` |  |
+| askEngine.apiServer.deployment.securityContext | object | `{}` |  |
+| askEngine.apiServer.deployment.sidecars | list | `[]` |  |
+| askEngine.apiServer.deployment.startupProbe.failureThreshold | int | `6` |  |
+| askEngine.apiServer.deployment.startupProbe.httpGet.path | string | `"/ok?check_db=1"` |  |
+| askEngine.apiServer.deployment.startupProbe.httpGet.port | int | `8000` |  |
+| askEngine.apiServer.deployment.startupProbe.periodSeconds | int | `10` |  |
+| askEngine.apiServer.deployment.startupProbe.timeoutSeconds | int | `1` |  |
+| askEngine.apiServer.deployment.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.apiServer.deployment.tolerations | list | `[]` |  |
+| askEngine.apiServer.deployment.volumeMounts | list | `[]` |  |
+| askEngine.apiServer.deployment.volumes | list | `[]` |  |
+| askEngine.apiServer.name | string | `"api-server"` |  |
+| askEngine.apiServer.pdb.enabled | bool | `false` |  |
+| askEngine.apiServer.pdb.minAvailable | int | `1` |  |
+| askEngine.apiServer.service.annotations | object | `{}` |  |
+| askEngine.apiServer.service.httpPort | int | `80` |  |
+| askEngine.apiServer.service.labels | object | `{}` |  |
+| askEngine.apiServer.service.type | string | `"ClusterIP"` |  |
+| askEngine.apiServer.serviceAccount.annotations | object | `{}` |  |
+| askEngine.apiServer.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.apiServer.serviceAccount.create | bool | `true` |  |
+| askEngine.apiServer.serviceAccount.labels | object | `{}` |  |
+| askEngine.apiServer.serviceAccount.name | string | `""` |  |
+| askEngine.enabled | bool | `false` | Runs LangSmith Chat (ask-engine). Needs config.hostname and polly.encryptionKey. |
+| askEngine.namePrefix | string | `"ask-engine"` |  |
+| askEngine.postgres.containerPort | int | `5432` |  |
+| askEngine.postgres.external.connectionUrl | string | `""` |  |
+| askEngine.postgres.external.database | string | `"postgres"` |  |
+| askEngine.postgres.external.enabled | bool | `false` |  |
+| askEngine.postgres.external.existingSecretName | string | `""` |  |
+| askEngine.postgres.external.host | string | `""` |  |
+| askEngine.postgres.external.iamProvider | string | `""` |  |
+| askEngine.postgres.external.password | string | `"postgres"` |  |
+| askEngine.postgres.external.port | string | `"5432"` |  |
+| askEngine.postgres.external.schema | string | `"public"` |  |
+| askEngine.postgres.external.user | string | `"postgres"` |  |
+| askEngine.postgres.name | string | `"postgres"` |  |
+| askEngine.postgres.pdb.enabled | bool | `false` |  |
+| askEngine.postgres.pdb.minAvailable | int | `1` |  |
+| askEngine.postgres.service.annotations | object | `{}` |  |
+| askEngine.postgres.service.labels | object | `{}` |  |
+| askEngine.postgres.service.port | int | `5432` |  |
+| askEngine.postgres.service.type | string | `"ClusterIP"` |  |
+| askEngine.postgres.serviceAccount.annotations | object | `{}` |  |
+| askEngine.postgres.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.postgres.serviceAccount.create | bool | `true` |  |
+| askEngine.postgres.serviceAccount.labels | object | `{}` |  |
+| askEngine.postgres.serviceAccount.name | string | `""` |  |
+| askEngine.postgres.statefulSet.affinity | object | `{}` |  |
+| askEngine.postgres.statefulSet.annotations | object | `{}` |  |
+| askEngine.postgres.statefulSet.command | list | `[]` |  |
+| askEngine.postgres.statefulSet.extraContainerConfig | object | `{}` |  |
+| askEngine.postgres.statefulSet.extraEnv | list | `[]` |  |
+| askEngine.postgres.statefulSet.labels | object | `{}` |  |
+| askEngine.postgres.statefulSet.lifecycle | object | `{}` |  |
+| askEngine.postgres.statefulSet.nodeSelector | object | `{}` |  |
+| askEngine.postgres.statefulSet.persistence.enabled | bool | `true` |  |
+| askEngine.postgres.statefulSet.persistence.size | string | `"8Gi"` |  |
+| askEngine.postgres.statefulSet.persistence.storageClassName | string | `""` |  |
+| askEngine.postgres.statefulSet.persistentVolumeClaimRetentionPolicy | object | `{}` |  |
+| askEngine.postgres.statefulSet.podSecurityContext | object | `{}` |  |
+| askEngine.postgres.statefulSet.priorityClassName | string | `""` |  |
+| askEngine.postgres.statefulSet.resources | object | `{}` |  |
+| askEngine.postgres.statefulSet.securityContext | object | `{}` |  |
+| askEngine.postgres.statefulSet.sidecars | list | `[]` |  |
+| askEngine.postgres.statefulSet.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.postgres.statefulSet.tolerations | list | `[]` |  |
+| askEngine.postgres.statefulSet.updateStrategy | object | `{}` | Optional StatefulSet update strategy for the in-chart ask-engine PostgreSQL instance. Leave unset to keep the Kubernetes default RollingUpdate behavior. |
+| askEngine.postgres.statefulSet.volumeMounts | list | `[]` |  |
+| askEngine.postgres.statefulSet.volumes | list | `[]` |  |
+| askEngine.queue.autoscaling.enabled | bool | `false` |  |
+| askEngine.queue.autoscaling.keda.cooldownPeriod | int | `300` |  |
+| askEngine.queue.autoscaling.keda.enabled | bool | `false` |  |
+| askEngine.queue.autoscaling.keda.pollingInterval | int | `30` |  |
+| askEngine.queue.autoscaling.keda.scaleDownStabilizationWindowSeconds | int | `300` |  |
+| askEngine.queue.autoscaling.maxReplicas | int | `5` |  |
+| askEngine.queue.autoscaling.minReplicas | int | `1` |  |
+| askEngine.queue.autoscaling.targetCPUUtilizationPercentage | int | `80` |  |
+| askEngine.queue.containerPort | int | `8000` |  |
+| askEngine.queue.deployment.affinity | object | `{}` |  |
+| askEngine.queue.deployment.annotations | object | `{}` |  |
+| askEngine.queue.deployment.envFrom | list | `[]` |  |
+| askEngine.queue.deployment.extraEnv | list | `[]` |  |
+| askEngine.queue.deployment.labels | object | `{}` |  |
+| askEngine.queue.deployment.lifecycle | object | `{}` |  |
+| askEngine.queue.deployment.livenessProbe.failureThreshold | int | `6` |  |
+| askEngine.queue.deployment.livenessProbe.httpGet.path | string | `"/ok"` |  |
+| askEngine.queue.deployment.livenessProbe.httpGet.port | int | `8000` |  |
+| askEngine.queue.deployment.livenessProbe.periodSeconds | int | `10` |  |
+| askEngine.queue.deployment.livenessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.queue.deployment.nodeSelector | object | `{}` |  |
+| askEngine.queue.deployment.podSecurityContext | object | `{}` |  |
+| askEngine.queue.deployment.priorityClassName | string | `""` |  |
+| askEngine.queue.deployment.readinessProbe.failureThreshold | int | `6` |  |
+| askEngine.queue.deployment.readinessProbe.httpGet.path | string | `"/ok"` |  |
+| askEngine.queue.deployment.readinessProbe.httpGet.port | int | `8000` |  |
+| askEngine.queue.deployment.readinessProbe.periodSeconds | int | `10` |  |
+| askEngine.queue.deployment.readinessProbe.timeoutSeconds | int | `1` |  |
+| askEngine.queue.deployment.replicaCount | int | `1` |  |
+| askEngine.queue.deployment.resources | object | `{}` |  |
+| askEngine.queue.deployment.securityContext | object | `{}` |  |
+| askEngine.queue.deployment.sidecars | list | `[]` |  |
+| askEngine.queue.deployment.startupProbe.failureThreshold | int | `6` |  |
+| askEngine.queue.deployment.startupProbe.httpGet.path | string | `"/ok"` |  |
+| askEngine.queue.deployment.startupProbe.httpGet.port | int | `8000` |  |
+| askEngine.queue.deployment.startupProbe.periodSeconds | int | `10` |  |
+| askEngine.queue.deployment.startupProbe.timeoutSeconds | int | `1` |  |
+| askEngine.queue.deployment.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.queue.deployment.tolerations | list | `[]` |  |
+| askEngine.queue.deployment.volumeMounts | list | `[]` |  |
+| askEngine.queue.deployment.volumes | list | `[]` |  |
+| askEngine.queue.enabled | bool | `true` |  |
+| askEngine.queue.name | string | `"queue"` |  |
+| askEngine.queue.numberOfJobsPerWorker | int | `10` |  |
+| askEngine.queue.pdb.enabled | bool | `false` |  |
+| askEngine.queue.pdb.minAvailable | int | `1` |  |
+| askEngine.queue.serviceAccount.annotations | object | `{}` |  |
+| askEngine.queue.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.queue.serviceAccount.create | bool | `true` |  |
+| askEngine.queue.serviceAccount.labels | object | `{}` |  |
+| askEngine.queue.serviceAccount.name | string | `""` |  |
+| askEngine.redis.containerPort | int | `6379` |  |
+| askEngine.redis.external.connectionUrl | string | `""` |  |
+| askEngine.redis.external.enabled | bool | `false` |  |
+| askEngine.redis.external.existingSecretName | string | `""` |  |
+| askEngine.redis.external.iamProvider | string | `""` |  |
+| askEngine.redis.name | string | `"redis"` |  |
+| askEngine.redis.pdb.enabled | bool | `false` |  |
+| askEngine.redis.pdb.minAvailable | int | `1` |  |
+| askEngine.redis.service.annotations | object | `{}` |  |
+| askEngine.redis.service.labels | object | `{}` |  |
+| askEngine.redis.service.port | int | `6379` |  |
+| askEngine.redis.service.type | string | `"ClusterIP"` |  |
+| askEngine.redis.serviceAccount.annotations | object | `{}` |  |
+| askEngine.redis.serviceAccount.automountServiceAccountToken | bool | `true` |  |
+| askEngine.redis.serviceAccount.create | bool | `true` |  |
+| askEngine.redis.serviceAccount.labels | object | `{}` |  |
+| askEngine.redis.serviceAccount.name | string | `""` |  |
+| askEngine.redis.statefulSet.affinity | object | `{}` |  |
+| askEngine.redis.statefulSet.annotations | object | `{}` |  |
+| askEngine.redis.statefulSet.command | list | `[]` |  |
+| askEngine.redis.statefulSet.extraContainerConfig | object | `{}` |  |
+| askEngine.redis.statefulSet.extraEnv | list | `[]` |  |
+| askEngine.redis.statefulSet.labels | object | `{}` |  |
+| askEngine.redis.statefulSet.lifecycle | object | `{}` |  |
+| askEngine.redis.statefulSet.nodeSelector | object | `{}` |  |
+| askEngine.redis.statefulSet.persistence.enabled | bool | `true` |  |
+| askEngine.redis.statefulSet.persistence.size | string | `"8Gi"` |  |
+| askEngine.redis.statefulSet.persistence.storageClassName | string | `""` |  |
+| askEngine.redis.statefulSet.persistentVolumeClaimRetentionPolicy | object | `{}` |  |
+| askEngine.redis.statefulSet.podSecurityContext | object | `{}` |  |
+| askEngine.redis.statefulSet.priorityClassName | string | `""` |  |
+| askEngine.redis.statefulSet.resources | object | `{}` |  |
+| askEngine.redis.statefulSet.securityContext | object | `{}` |  |
+| askEngine.redis.statefulSet.sidecars | list | `[]` |  |
+| askEngine.redis.statefulSet.terminationGracePeriodSeconds | int | `30` |  |
+| askEngine.redis.statefulSet.tolerations | list | `[]` |  |
+| askEngine.redis.statefulSet.updateStrategy | object | `{}` | Optional StatefulSet update strategy for the in-chart ask-engine Redis instance. Leave unset to keep the Kubernetes default RollingUpdate behavior. |
+| askEngine.redis.statefulSet.volumeMounts | list | `[]` |  |
+| askEngine.redis.statefulSet.volumes | list | `[]` |  |
 | clusterDomain | string | `"cluster.local"` | Kubernetes cluster domain. Only change if not using 'cluster.local' |
 | commonAnnotations | object | `{}` | Annotations that will be applied to all resources created by the chart |
 | commonDnsConfig | object | `{"options":[{"name":"ndots","value":"4"}]}` | Set to null to disable and use Kubernetes defaults (ndots: 5). |
@@ -784,13 +955,16 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | gateway.sectionName | string | `""` |  |
 | images.aceBackendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.aceBackendImage.repository | string | `"docker.io/langchain/langsmith-ace-backend"` |  |
-| images.aceBackendImage.tag | string | `"0.19.12rc1"` |  |
+| images.aceBackendImage.tag | string | `"0.19.14rc1"` |  |
 | images.agentBuilderImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.agentBuilderImage.repository | string | `"docker.io/langchain/agent-builder-deep-agent"` |  |
-| images.agentBuilderImage.tag | string | `"0.19.12rc1"` |  |
+| images.agentBuilderImage.tag | string | `"0.19.14rc1"` |  |
+| images.askEngineImage.pullPolicy | string | `"IfNotPresent"` |  |
+| images.askEngineImage.repository | string | `"docker.io/langchain/langsmith-ask-engine"` |  |
+| images.askEngineImage.tag | string | `""` | Release tag. Empty resolves to the chart's appVersion. |
 | images.backendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.backendImage.repository | string | `"docker.io/langchain/langsmith-backend"` |  |
-| images.backendImage.tag | string | `"0.19.12rc1"` |  |
+| images.backendImage.tag | string | `"0.19.14rc1"` |  |
 | images.clickhouseImage.pullPolicy | string | `"Always"` |  |
 | images.clickhouseImage.repository | string | `"docker.io/clickhouse/clickhouse-server"` |  |
 | images.clickhouseImage.tag | string | `"26.3.62.3"` |  |
@@ -803,17 +977,17 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | images.deploymentRedisImage.tag | string | `"7"` |  |
 | images.engineInsightsAgentImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.engineInsightsAgentImage.repository | string | `"docker.io/langchain/langsmith-insights-engine"` |  |
-| images.engineInsightsAgentImage.tag | string | `"0.19.12rc1"` |  |
+| images.engineInsightsAgentImage.tag | string | `"0.19.14rc1"` |  |
 | images.frontendImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.frontendImage.repository | string | `"docker.io/langchain/langsmith-frontend"` |  |
-| images.frontendImage.tag | string | `"0.19.12rc1"` |  |
+| images.frontendImage.tag | string | `"0.19.14rc1"` |  |
 | images.imagePullSecrets | list | `[]` | Secrets with credentials to pull images from a private registry. Specified as name: value. |
 | images.operatorImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.operatorImage.repository | string | `"docker.io/langchain/langgraph-operator"` |  |
 | images.operatorImage.tag | string | `"0.1.67"` |  |
 | images.pollyAgentImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.pollyAgentImage.repository | string | `"docker.io/langchain/langsmith-polly"` |  |
-| images.pollyAgentImage.tag | string | `"0.19.12rc1"` |  |
+| images.pollyAgentImage.tag | string | `"0.19.14rc1"` |  |
 | images.postgresImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.postgresImage.repository | string | `"docker.io/postgres"` |  |
 | images.postgresImage.tag | string | `"14.7"` |  |
@@ -827,11 +1001,11 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | images.rustfsImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.rustfsImage.repository | string | `"docker.io/rustfs/rustfs"` |  |
 | images.rustfsImage.tag | string | `"1.0.0-beta.7"` |  |
-| images.sandboxHostImage | object | `{"pullPolicy":"IfNotPresent","repository":"docker.io/langchain/sandbox-host","tag":"0.19.12rc1"}` | sandbox-host image. Only used when sandboxes.enabled is true. |
-| images.sandboxHostImage.tag | string | `"0.19.12rc1"` | Release tag, kept equal to the chart's appVersion and the other LangSmith image tags so the release bump moves them together, including on a Helm upgrade that reuses the previous values. An empty tag also resolves to the appVersion. |
+| images.sandboxHostImage | object | `{"pullPolicy":"IfNotPresent","repository":"docker.io/langchain/sandbox-host","tag":"0.19.14rc1"}` | sandbox-host image. Only used when sandboxes.enabled is true. |
+| images.sandboxHostImage.tag | string | `"0.19.14rc1"` | Release tag, kept equal to the chart's appVersion and the other LangSmith image tags so the release bump moves them together, including on a Helm upgrade that reuses the previous values. An empty tag also resolves to the appVersion. |
 | images.smithdbImage.pullPolicy | string | `"IfNotPresent"` |  |
 | images.smithdbImage.repository | string | `"docker.io/langchain/smithdb"` |  |
-| images.smithdbImage.tag | string | `"0.19.12rc1"` |  |
+| images.smithdbImage.tag | string | `"0.19.14rc1"` |  |
 | ingestQueue.autoscaling.hpa.enabled | bool | `false` |  |
 | ingestQueue.autoscaling.hpa.maxReplicas | int | `10` |  |
 | ingestQueue.autoscaling.hpa.minReplicas | int | `3` |  |

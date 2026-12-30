@@ -37,11 +37,12 @@ PLATFORM="linux/amd64"
 DRY_RUN=false
 DEST_REPO=""
 INCLUDE_SANDBOXES=false
+INCLUDE_ASK_ENGINE=false
 FIPS=false
 
 usage() {
     cat <<EOF
-Usage: $0 --registry <registry-prefix> [--dest-repo <repo>] [--version <version>] [--platform linux/arm64] [--fips] [--include-sandboxes] [--dry-run]
+Usage: $0 --registry <registry-prefix> [--dest-repo <repo>] [--version <version>] [--platform linux/arm64] [--fips] [--include-sandboxes] [--include-ask-engine] [--dry-run]
 
     --registry  Mandatory. Destination registry (e.g. myregistry or 12345678.dkr.ecr.us-east-1.amazonaws.com)
     --dest-repo Single destination repo (e.g. langchain/langchain_repository). Tags become <image-name>-<version>.
@@ -52,6 +53,7 @@ Usage: $0 --registry <registry-prefix> [--dest-repo <repo>] [--version <version>
     --fips               Mirror the -fips variant of each LangSmith image that has one at the requested tag. Images
                          without one, and third-party images, are mirrored as-is.
     --include-sandboxes  Also mirror sandbox runtime images. Requires --platform linux/amd64.
+    --include-ask-engine Also mirror the ask-engine image, for installs that set askEngine.enabled.
     --dry-run            Only print the docker pull, tag, and push commands. Still checks that each image exists.
 
 Every source image is checked for the requested tag and platform before anything is pushed. Each check
@@ -70,6 +72,7 @@ while [[ $# -gt 0 ]]; do
         --platform) PLATFORM="$2"; shift 2 ;;
         --fips) FIPS=true; shift ;;
         --include-sandboxes) INCLUDE_SANDBOXES=true; shift ;;
+        --include-ask-engine) INCLUDE_ASK_ENGINE=true; shift ;;
         --dry-run) DRY_RUN=true; shift ;;
         *) usage ;;
     esac
@@ -129,6 +132,7 @@ while read -r key repo tag; do
     [[ -n $key ]] || continue
     case $key in
         sandboxHostImage|juicefs*) $INCLUDE_SANDBOXES || continue ;;
+        askEngineImage) $INCLUDE_ASK_ENGINE || continue ;;
         # The Agent Gateway's Presidio analyzer is optional and amd64-only, so it is not mirrored.
         presidioAnalyzerImage) continue ;;
     esac
@@ -154,6 +158,7 @@ echo "Registry: ${REGISTRY}"
 echo "Platform: ${PLATFORM}"
 echo "FIPS: ${FIPS}"
 echo "Include sandboxes: ${INCLUDE_SANDBOXES}"
+echo "Include ask-engine: ${INCLUDE_ASK_ENGINE}"
 echo "Dry-run: ${DRY_RUN}"
 echo
 

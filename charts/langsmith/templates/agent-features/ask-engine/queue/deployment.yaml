@@ -1,0 +1,120 @@
+{{- if .Values.askEngine.enabled }}
+{{- if .Values.askEngine.queue.enabled -}}
+{{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "langsmith.askEngine.extraEnv" (dict "root" . "component" "queue") | fromYamlArray) .Values.askEngine.queue.deployment.extraEnv -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "SELF_HOSTED_OBSERVABILITY_SERVICE_NAME" "value" "ask-engine-queue") | fromYamlArray -}}
+{{- include "langsmith.detectDuplicates" $envVars -}}
+{{- $volumes := concat .Values.commonVolumes .Values.askEngine.queue.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray) -}}
+{{- $volumeMounts := concat .Values.commonVolumeMounts .Values.askEngine.queue.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine") }}-{{ .Values.askEngine.queue.name }}
+  namespace: {{ .Values.namespace | default .Release.Namespace | quote }}
+  labels:
+    {{- include "langsmith.labels" . | nindent 4 }}
+    {{- with .Values.askEngine.queue.deployment.labels }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- include "langsmith.annotations" . | nindent 4 }}
+    {{- with .Values.askEngine.queue.deployment.annotations }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if not .Values.askEngine.queue.autoscaling.enabled }}
+  replicas: {{ .Values.askEngine.queue.deployment.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "langsmith.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: {{ include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine") }}-{{ .Values.askEngine.queue.name }}
+  template:
+    metadata:
+      annotations:
+      {{- include "langsmith.commonPodAnnotations" . | nindent 8 }}
+      {{- with .Values.askEngine.queue.deployment.annotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- with .Values.askEngine.queue.deployment.labels }}
+            {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- include "langsmith.labels" . | nindent 8 }}
+        app.kubernetes.io/component: {{ include "langsmith.agentFeatures.fullname" (dict "root" . "product" "askEngine") }}-{{ .Values.askEngine.queue.name }}
+    spec:
+      serviceAccountName: {{ include "askEngineQueue.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.askEngine.queue.serviceAccount.automountServiceAccountToken }}
+      {{- include "langsmith.dnsConfig" . | nindent 6 }}
+      {{- with .Values.images.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.askEngine.queue.deployment.priorityClassName }}
+      priorityClassName: {{ .Values.askEngine.queue.deployment.priorityClassName }}
+      {{- end }}
+      terminationGracePeriodSeconds: {{ .Values.askEngine.queue.deployment.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- merge .Values.askEngine.queue.deployment.podSecurityContext (.Values.commonPodSecurityContext | default dict) | toYaml | nindent 8 }}
+      {{- with .Values.commonInitContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.askEngine.queue.name }}
+          command:
+            - "/storage/queue_entrypoint.sh"
+          env:
+            {{- with $envVars }}
+              {{- toYaml . | nindent 12 }}
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "langsmith.fullname" . }}-config
+            {{- with .Values.askEngine.queue.deployment.envFrom }}
+              {{- toYaml . | nindent 12 }}
+            {{- end }}
+          image: {{ include "langsmith.image" (dict "Values" .Values "Chart" .Chart "component" "askEngineImage") | quote }}
+          imagePullPolicy: {{ .Values.images.askEngineImage.pullPolicy }}
+          ports:
+            - name: queue
+              containerPort: {{ .Values.askEngine.queue.containerPort }}
+              protocol: TCP
+          startupProbe:
+            {{- toYaml .Values.askEngine.queue.deployment.startupProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.askEngine.queue.deployment.readinessProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.askEngine.queue.deployment.livenessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.askEngine.queue.deployment.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.askEngine.queue.deployment.securityContext | nindent 12 }}
+          {{- with .Values.askEngine.queue.deployment.lifecycle }}
+          lifecycle:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $volumeMounts }}
+          volumeMounts:
+              {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- with .Values.askEngine.queue.deployment.sidecars }}
+          {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.askEngine.queue.deployment.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.askEngine.queue.deployment.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.askEngine.queue.deployment.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $volumes }}
+      volumes:
+          {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end}}
+{{- end }}
