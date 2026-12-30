@@ -4262,7 +4262,7 @@ ingestQueue:
     enabled: false
     # -- Minimum distinct ranges read before downloading an object. Empty uses the application default (2).
     minRefs: ""
-    # -- Maximum object size eligible for download in MiB. Empty uses the application default (256).
+    # -- Total object spool budget per ingest task in MiB. Empty uses the application default (256).
     maxMB: ""
     # -- Process-wide spool budget in GiB. Empty uses the application default (10).
     diskLimitGB: ""

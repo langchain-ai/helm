@@ -2083,6 +2083,14 @@ or extraEnv wins. Args: env (list), name, value.
 {{- toYaml $env -}}
 {{- end }}
 
+{{- define "langsmith.ephemeralStorageDefaults" -}}
+{{- $resources := .resources | default dict -}}
+{{- if and (not (hasKey ($resources.requests | default dict) "ephemeral-storage")) (not (hasKey ($resources.limits | default dict) "ephemeral-storage")) -}}
+{{- $resources = merge (deepCopy $resources) (dict "requests" (dict "ephemeral-storage" .request) "limits" (dict "ephemeral-storage" .limit)) -}}
+{{- end -}}
+{{- toYaml $resources -}}
+{{- end -}}
+
 {{/* Fail on duplicate keys in the inputted list of environment variables */}}
 {{- define "langsmith.detectDuplicates" -}}
 {{- $inputList := . -}}

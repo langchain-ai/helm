@@ -65,7 +65,7 @@ Things worth planning for before you enable it:
 
 On S3-compatible blob storage (including bundled RustFS) or GCS, set `ingestQueue.s3Spool.enabled: true` to download frequently read objects once per ingest task rather than fetch individual ranges. Leave it off on Azure. This is independent of WAL batching and is off by default.
 
-By default the worker mounts a writable, disk-backed `emptyDir` at `TMPDIR`. With default spool settings, the volume is 12 GiB (10 GiB spool budget plus a 2 GiB buffer); the worker requests 12 GiB and limits ephemeral storage to 14 GiB. The chart preserves explicit ephemeral-storage resources and pod `fsGroup`. Ensure custom resources cover the volume size plus logs and the container writable layer, and that your `fsGroup` can write the volume. To keep your own writable `TMPDIR` mount and resource sizing, set `ingestQueue.tempStorage.managed: false`.
+By default the worker mounts a writable, disk-backed `emptyDir` at `TMPDIR`. With default spool settings, the volume is 12 GiB (10 GiB spool budget plus a 2 GiB buffer); the worker requests 12 GiB and limits ephemeral storage to 14 GiB. Setting either ephemeral-storage field disables the chart defaults for both fields. Size custom resources for the volume, logs, and the container writable layer. The chart does not set `fsGroup`; for custom volumes, use a pod security context that can write to the mount. To keep your own writable `TMPDIR` mount and resource sizing, set `ingestQueue.tempStorage.managed: false`.
 
 ## Observability dashboards
 
@@ -1084,7 +1084,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | ingestQueue.rollout.strategy | object | `{"canary":{"steps":[{"setWeight":100}]}}` | Rollout strategy configuration. See https://argo-rollouts.readthedocs.io/en/stable/features/specification/ |
 | ingestQueue.s3Spool.diskLimitGB | string | `""` | Process-wide spool budget in GiB. Empty uses the application default (10). |
 | ingestQueue.s3Spool.enabled | bool | `false` | Download frequently read objects once per ingest task on S3 or GCS. Off by default. |
-| ingestQueue.s3Spool.maxMB | string | `""` | Maximum object size eligible for download in MiB. Empty uses the application default (256). |
+| ingestQueue.s3Spool.maxMB | string | `""` | Total object spool budget per ingest task in MiB. Empty uses the application default (256). |
 | ingestQueue.s3Spool.minRefs | string | `""` | Minimum distinct ranges read before downloading an object. Empty uses the application default (2). |
 | ingestQueue.serviceAccount.annotations | object | `{}` |  |
 | ingestQueue.serviceAccount.automountServiceAccountToken | bool | `true` |  |
