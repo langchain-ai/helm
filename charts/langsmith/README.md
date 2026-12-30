@@ -1,6 +1,6 @@
 # langsmith
 
-![Version: 0.19.0-rc.43](https://img.shields.io/badge/Version-0.19.0--rc.43-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
+![Version: 0.19.0-rc.46](https://img.shields.io/badge/Version-0.19.0--rc.46-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.19.14rc1](https://img.shields.io/badge/AppVersion-0.19.14rc1-informational?style=flat-square)
 
 Helm chart to deploy the langsmith application and all services it depends on.
 
@@ -60,6 +60,12 @@ Things worth planning for before you enable it:
 **Sandbox nodes.** Sandboxes are Firecracker microVMs, so `sandboxes.sandboxHost.deployment.nodeSelector` must place host pods on KVM-capable nodes — bare-metal instances, or instance types with nested virtualization explicitly enabled. Sandbox hosts run on `linux/amd64` or `linux/arm64` nodes; to run both, see [Sandbox host pools](#sandbox-host-pools). A dedicated, tainted node pool is the usual arrangement, since rolling a sandbox-host pod suspends every microVM on it.
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
+
+## Bundled RustFS temporary object expiry
+
+Set `rustfs.bucketJob.installTTL1dLifecycle: true` to expire objects under `ttl_1d/` after one day on the bundled RustFS bucket. This affects any object under the prefix, including existing ones. Confirm your temporary objects do not need to survive that long while queued or retrying. Expiry is asynchronous and this setting is off by default.
+
+The bucket Job installs the rule only when no lifecycle policy exists. If you already use a policy, or need longer retention, manage the appropriate prefix rule yourself instead. Do not edit the bucket policy concurrently with the Job. Turning this setting off does not remove a rule already installed. External object stores are not changed.
 
 ## Observability dashboards
 
@@ -1298,6 +1304,7 @@ A deployment gets its service account and pod token at its next deploy, so redep
 | rustfs.bucketJob.backoffLimit | int | `10` |  |
 | rustfs.bucketJob.extraEnv | list | `[]` |  |
 | rustfs.bucketJob.initContainers | list | `[]` |  |
+| rustfs.bucketJob.installTTL1dLifecycle | bool | `false` | Install a one-day expiration for the ttl_1d/ prefix on the bundled RustFS bucket, only if it has no lifecycle configuration. Disabling this setting does not remove a rule already installed. |
 | rustfs.bucketJob.labels | object | `{}` |  |
 | rustfs.bucketJob.nodeSelector | object | `{}` |  |
 | rustfs.bucketJob.podSecurityContext.runAsGroup | int | `10001` |  |

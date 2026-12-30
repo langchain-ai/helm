@@ -33,6 +33,7 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
 */}}
 {{- define "langsmith.rustfs.bucketJob.podTemplate" }}
 {{- $bucketJob := .Values.rustfs.bucketJob -}}
+{{- $installLifecycle := eq $bucketJob.installTTL1dLifecycle true -}}
 {{- $envVars := concat .Values.commonEnv $bucketJob.extraEnv -}}
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes $bucketJob.volumes -}}
@@ -84,7 +85,7 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
                 printf 'user = "%s:%s"\n' \
                   "$(printf '%s' "$RUSTFS_ACCESS_KEY" | sed 's/[\\"]/\\&/g')" \
                   "$(printf '%s' "$RUSTFS_SECRET_KEY" | sed 's/[\\"]/\\&/g')" |
-                  curl --config - --silent --output /dev/null --write-out '%{http_code}' \
+                  curl --config - --silent --output {{ ternary `"${s3_output:-/dev/null}"` "/dev/null" $installLifecycle }} --write-out '%{http_code}' \
                     --connect-timeout 5 --max-time 30 \
                     --aws-sigv4 "aws:amz:us-east-1:s3" "$@" "$url" || true
               }
@@ -93,11 +94,11 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
                 code=$(s3 --request PUT)
                 # RustFS answers 200 for a bucket that already exists; S3 answers 409.
                 case "$code" in
-                  200) echo "Bucket $RUSTFS_BUCKET is ready"; exit 0 ;;
+                  200) echo "Bucket $RUSTFS_BUCKET is ready"; {{ ternary "break" "exit 0" $installLifecycle }} ;;
                   409)
                     if [ "$(s3 --head)" = 200 ]; then
                       echo "Bucket $RUSTFS_BUCKET already exists"
-                      exit 0
+                      {{ ternary "break" "exit 0" $installLifecycle }}
                     fi
                     ;;
                 esac
@@ -109,6 +110,25 @@ and keeps the indentation, so the Job can hash it and inline it as-is.
                 echo "RustFS returned status $code; retrying" >&2
                 sleep 2
               done
+              {{- if $installLifecycle }}
+              url="$url?lifecycle"
+              response=$(s3_output=/dev/stdout s3 --request GET)
+              case "$response" in
+                *200)
+                  echo "Existing lifecycle configuration preserved; verify expiration for ttl_1d/ separately"
+                  exit 0
+                  ;;
+                *'<Code>NoSuchLifecycleConfiguration</Code>'*404) ;;
+                *) echo "Could not determine whether a lifecycle configuration exists (HTTP ${response#"${response%???}"})" >&2; exit 1 ;;
+              esac
+              policy='<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ID>langsmith-ttl-1d</ID><Filter><Prefix>ttl_1d/</Prefix></Filter><Status>Enabled</Status><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>'
+              code=$(s3 --request PUT --header 'Content-Type: application/xml' --data-binary "$policy")
+              if [ "$code" != 200 ]; then
+                echo "Failed to install ttl_1d/ lifecycle configuration (HTTP $code)" >&2
+                exit 1
+              fi
+              echo "Installed one-day expiration for ttl_1d/"
+              {{- end }}
           env:
             - name: RUSTFS_ENDPOINT
               value: {{ include "langsmith.rustfsUrl" . | quote }}

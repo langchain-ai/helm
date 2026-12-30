@@ -4561,6 +4561,8 @@ rustfs:
   # Job that creates the bucket, using the RustFS image. It is renamed whenever its pod template changes,
   # so upgrades run it again.
   bucketJob:
+    # -- Install a one-day expiration for the ttl_1d/ prefix on the bundled RustFS bucket, only if it has no lifecycle configuration. Disabling this setting does not remove a rule already installed.
+    installTTL1dLifecycle: false
     labels: {}
     annotations: {}
     # -- Optional priority class for the bucket Job.
