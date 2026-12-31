@@ -1,0 +1,48 @@
+suite: WAL batching preconditions
+templates:
+  - validate.yaml
+set:
+  config.skipValidation: true
+  insights.enabled: false
+  polly.enabled: false
+  smithdb.enabled: true
+  smithdb.langsmith.ingestion.enabled: true
+  clickhouse.enabled: false
+  platformBackend.walBatching.enabled: true
+  platformBackend.walBatching.enabledTenants: ["*"]
+  ingestQueue.walWorker.enabled: true
+tests:
+  - it: accepts GCS storage for SmithDB-only ingestion
+    set:
+      config.blobStorage.engine: GCS
+      config.blobStorage.bucketName: traces
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: rejects Azure before native runtime support
+    set:
+      config.blobStorage.engine: Azure
+    asserts:
+      - failedTemplate:
+          errorMessage: platformBackend.walBatching.enabled requires S3 or GCS blob storage.
+
+  - it: rejects dual ingestion
+    set:
+      clickhouse.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: platformBackend.walBatching.enabled requires SmithDB-only ingestion (smithdb.enabled and smithdb.langsmith.ingestion.enabled true, clickhouse.enabled false).
+
+  - it: requires prepared workers before enabling the writer
+    set:
+      ingestQueue.walWorker.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: platformBackend.walBatching.enabled requires ingestQueue.walWorker.enabled; deploy the workers first.
+
+  - it: rejects a missing tenant list
+    set:
+      platformBackend.walBatching.enabledTenants: []
+    asserts:
+      - failedTemplate:
+          errorMessage: platformBackend.walBatching.enabledTenants must be a non-empty list of tenant IDs or ['*'].

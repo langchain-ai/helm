@@ -39,14 +39,24 @@
 {{- end }}
 {{- end -}}
 {{- if .Values.ingestQueue.enabled }}
-{{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "ingestQueueEnvVars" . | fromYamlArray) .Values.ingestQueue.deployment.extraEnv -}}
+{{- $walEnv := ternary (include "langsmith.walBatching.workerEnv" . | fromYamlArray) (list) .Values.ingestQueue.walWorker.enabled -}}
+{{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "ingestQueueEnvVars" . | fromYamlArray) $walEnv .Values.ingestQueue.deployment.extraEnv -}}
+{{- if and .Values.ingestQueue.walWorker.enabled (not .Values.ingestQueue.s3Spool.enabled) -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "SPOOL_LIMIT_GB" "value" (toString .Values.ingestQueue.walWorker.diskBudgetGi)) | fromYamlArray -}}
+{{- end -}}
 {{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "asynq-queue") | fromYamlArray -}}
 {{- $volumes := concat .Values.commonVolumes .Values.ingestQueue.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray)  -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.ingestQueue.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
 {{- $resources := .Values.ingestQueue.deployment.resources -}}
 {{- $podSecurityContext := include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" .Values.ingestQueue.deployment.podSecurityContext) | fromYaml -}}
-{{- if and .Values.ingestQueue.s3Spool.enabled .Values.ingestQueue.tempStorage.managed -}}
-{{- $size := add (int (.Values.ingestQueue.s3Spool.diskLimitGB | default 10)) (int .Values.ingestQueue.tempStorage.bufferGi) -}}
+{{- if and (or .Values.ingestQueue.s3Spool.enabled .Values.ingestQueue.walWorker.enabled) .Values.ingestQueue.tempStorage.managed -}}
+{{- $size := int .Values.ingestQueue.tempStorage.bufferGi -}}
+{{- if .Values.ingestQueue.s3Spool.enabled -}}
+{{- $size = add $size (int (.Values.ingestQueue.s3Spool.diskLimitGB | default 10)) -}}
+{{- end -}}
+{{- if .Values.ingestQueue.walWorker.enabled -}}
+{{- $size = add $size (int .Values.ingestQueue.walWorker.diskBudgetGi) -}}
+{{- end -}}
 {{- $path := "/var/lib/smith-ingest-tmp" -}}
 {{- range $env := $envVars -}}
 {{- if and (eq $env.name "TMPDIR") (ne (toString $env.value) $path) -}}

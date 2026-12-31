@@ -1,0 +1,227 @@
+suite: WAL batching is opt-in
+templates:
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+  - frontend/config-map.yaml
+  - operator/config-map.yaml
+  - platform-backend/deployment.yaml
+  - ingest-queue/deployment.yaml
+  - validate.yaml
+set:
+  config.skipValidation: true
+  insights.enabled: false
+  polly.enabled: false
+tests:
+  - it: leaves the writer pod unchanged when the WAL is off
+    template: platform-backend/deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "FF_WAL_BATCHING_ENABLED")]
+      - notExists:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /ok
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 60
+
+  - it: prepares WAL workers independently of the writer and object spool
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: WAL_WORKER_BATCH_MEMORY_BUDGET_MB, value: "512"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TMPDIR, value: /var/lib/smith-ingest-tmp}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPOOL_LIMIT_GB, value: "8"}
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "INGEST_S3_SPOOL_ENABLED")]
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 10Gi}}
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 10Gi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 12Gi
+
+  - it: uses the configured WAL-only budget for the disk cap and volume
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+      ingestQueue.walWorker.diskBudgetGi: 3
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPOOL_LIMIT_GB, value: "3"}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 5Gi}}
+
+  - it: preserves an explicit WAL-only disk cap
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+      ingestQueue.deployment.extraEnv:
+        - name: SPOOL_LIMIT_GB
+          valueFrom:
+            configMapKeyRef: {name: ingest-config, key: spool-limit}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SPOOL_LIMIT_GB
+            valueFrom:
+              configMapKeyRef: {name: ingest-config, key: spool-limit}
+
+  - it: shares one managed worker temp mount and adds both disk budgets
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+      ingestQueue.s3Spool.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 1
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 20Gi}}
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 22Gi
+
+  - it: keeps the object spool cap when combined with a WAL worker
+    template: ingest-queue/deployment.yaml
+    set:
+      ingestQueue.walWorker.enabled: true
+      ingestQueue.walWorker.diskBudgetGi: 3
+      ingestQueue.s3Spool.enabled: true
+      ingestQueue.s3Spool.diskLimitGB: 4
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SPOOL_LIMIT_GB, value: "4"}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-ingest-tmp, emptyDir: {sizeLimit: 9Gi}}
+
+  - it: wires the WAL writer with runtime env, /ready, disk and graceful shutdown
+    template: platform-backend/deployment.yaml
+    set:
+      smithdb.enabled: true
+      smithdb.langsmith.ingestion.enabled: true
+      clickhouse.enabled: false
+      ingestQueue.walWorker.enabled: true
+      platformBackend.walBatching.enabled: true
+      platformBackend.walBatching.enabledTenants: ["*"]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: FF_WAL_BATCHING_ENABLED_TENANTS, value: '["*"]'}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: WAL_MAX_BATCH_AGE_MS, value: "500"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: WAL_TMP_BATCH_PREFIX, value: ttl_1d/wal-batches}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-wal, emptyDir: {sizeLimit: 12Gi}}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: smith-wal, mountPath: /var/lib/smith-wal}
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 14Gi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 14Gi
+      - notExists:
+          path: spec.template.spec.securityContext.fsGroup
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /ready
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /ok
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 330
+
+  - it: does not add a limit to a request-only writer storage override
+    template: platform-backend/deployment.yaml
+    set:
+      smithdb.enabled: true
+      smithdb.langsmith.ingestion.enabled: true
+      clickhouse.enabled: false
+      ingestQueue.walWorker.enabled: true
+      platformBackend.walBatching.enabled: true
+      platformBackend.walBatching.enabledTenants: ["*"]
+      platformBackend.deployment.resources.requests.ephemeral-storage: 24Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 24Gi
+      - notExists:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+
+  - it: does not add a request to a limit-only writer storage override
+    template: platform-backend/deployment.yaml
+    set:
+      smithdb.enabled: true
+      smithdb.langsmith.ingestion.enabled: true
+      clickhouse.enabled: false
+      ingestQueue.walWorker.enabled: true
+      platformBackend.walBatching.enabled: true
+      platformBackend.walBatching.enabledTenants: ["*"]
+      platformBackend.deployment.resources.limits.ephemeral-storage: 8Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 8Gi
+      - notExists:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+
+  - it: sizes grace from the effective hook, HTTP and WAL budgets and preserves custom settings
+    template: platform-backend/deployment.yaml
+    set:
+      smithdb.enabled: true
+      smithdb.langsmith.ingestion.enabled: true
+      clickhouse.enabled: false
+      ingestQueue.walWorker.enabled: true
+      platformBackend.walBatching.enabled: true
+      platformBackend.walBatching.enabledTenants: ["*"]
+      platformBackend.walBatching.drainTimeoutSec: 245
+      platformBackend.walBatching.volume.override.persistentVolumeClaim.claimName: custom-wal
+      platformBackend.deployment.lifecycle.preStop.exec.command: [sleep, "57"]
+      platformBackend.deployment.extraEnv:
+        - {name: SHUTDOWN_TIMEOUT_SEC, value: "90"}
+      platformBackend.deployment.readinessProbe.timeoutSeconds: 4
+      platformBackend.deployment.podSecurityContext.fsGroup: 4000
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 402
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: smith-wal, persistentVolumeClaim: {claimName: custom-wal}}
+      - notExists:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 4000
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.timeoutSeconds
+          value: 4

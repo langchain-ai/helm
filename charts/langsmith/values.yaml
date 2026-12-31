@@ -3654,6 +3654,36 @@ platformBackend:
     volumes: []
     volumeMounts: []
     terminationGracePeriodSeconds: 60
+  walBatching:
+    # -- Enable disk-backed WAL batching for selected tenants. Requires a prepared WAL worker and SmithDB-only ingestion.
+    enabled: false
+    # -- Tenant IDs to canary. ["*"] includes all tenants.
+    enabledTenants: []
+    # -- WAL volume mount path.
+    dir: /var/lib/smith-wal
+    # -- WAL disk budget in GiB. Above this, the app refuses additional WAL writes.
+    maxDiskGB: 10
+    # -- Target batch size in MiB.
+    maxBatchMB: 64
+    # -- Maximum age in milliseconds for an open batch before sealing it. Does not bound unuploaded backlog age.
+    maxBatchAgeMs: 500
+    # -- WAL fsync interval in milliseconds. Null keeps the application default (5).
+    fsyncIntervalMs: null
+    # -- Object prefix for sealed WAL batches. Configure bucket lifecycle for this prefix.
+    tmpBatchPrefix: ttl_1d/wal-batches
+    # -- Time in seconds allowed for WAL drain after HTTP stops.
+    drainTimeoutSec: 180
+    # -- Time in seconds budgeted for platformBackend.deployment.lifecycle.preStop. Increase for longer custom hooks.
+    preStopBudgetSec: 10
+    # -- Minimum pod grace period in seconds while WAL is enabled; never lowers deployment.terminationGracePeriodSeconds or the computed drain budget.
+    terminationGracePeriodSeconds: 330
+    volume:
+      # -- Space in GiB above the WAL disk budget in the default emptyDir.
+      sizeLimitBufferGB: 2
+      # -- Space in GiB for logs and the writable layer, added to the default emptyDir size when setting ephemeral-storage resources.
+      logsBufferGB: 2
+      # -- Replace the default emptyDir with a Kubernetes volume source. Use separate storage per WAL pod, never a shared directory.
+      override: {}
   # Autoscaling configuration. Either HPA or KEDA can be enabled, not both.
   autoscaling:
     # HPA-specific configuration
@@ -4320,6 +4350,15 @@ ingestQueue:
     volumes: []
     volumeMounts: []
     terminationGracePeriodSeconds: 30
+  walWorker:
+    # -- Prepare ingest queue workers for WAL batch tasks. Enable and roll out before enabling the writer.
+    enabled: false
+    # -- Shared decoded batch memory budget in MiB per worker process.
+    memoryMB: 512
+    # -- Number of runs a batch task decodes in parallel.
+    decodeConcurrency: 4
+    # -- Temp disk allocation in GiB for concurrently downloaded WAL batches. Size for up to 512 MiB per concurrent batch task (stock worker: up to 16 tasks). When WAL is enabled without object spool, also sets SPOOL_LIMIT_GB unless provided explicitly.
+    diskBudgetGi: 8
   pdb:
     enabled: false
     minAvailable: 1

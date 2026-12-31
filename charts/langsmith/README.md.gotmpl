@@ -131,6 +131,24 @@ Online evaluations on trajectories use an internal gRPC listener in `platformBac
 
 The trajectory Service is cluster-internal; no public route is added. Trajectory processing can be memory intensive, consider setting [GOMEMLIMIT](https://pkg.go.dev/runtime#hdr-Environment_Variables) relative to your memory limit to mitigate OOMKilled errors for this service. If setting `GOMEMLIMIT` through `platformBackend.deployment.extraEnv`, account for the combined HTTP and trajectory workload and leave headroom below the container memory limit.
 
+## WAL batching (opt-in)
+
+The platform backend can buffer eligible run writes in a local write-ahead log (WAL), upload one object per batch, and enqueue `persist_s3_batch` for the ingest workers. Use S3-compatible blob storage or GCS and SmithDB-only ingestion (`smithdb.enabled: true`, `smithdb.langsmith.ingestion.enabled: true`, `clickhouse.enabled: false`). Azure is not supported. Use a backend image that supports both the WAL and its queue handler.
+
+1. Set `ingestQueue.enabled: true` and `ingestQueue.walWorker.enabled: true`, then wait for all ingest workers to roll out.
+2. Set `platformBackend.walBatching.enabled: true` and `platformBackend.walBatching.enabledTenants: ["<tenant UUID>"]`. Check `/ready`, queue backlog and persisted runs before expanding the list. `["*"]` opts in all tenants. The object spool (`ingestQueue.s3Spool.enabled`) is independent.
+3. To roll back, disable the writer or remove the canary tenant while leaving the worker preparation enabled until old writers have drained and pending WAL tasks have finished.
+
+**Durability.** A write can be acknowledged before it reaches object storage. An eviction, node loss or forced shutdown can lose every unuploaded batch on a pod's default `emptyDir`, not just the currently open batch. The chart switches writer readiness to `/ready` (startup and liveness are unchanged); it budgets at least 330 seconds for shutdown by default, and accounts for the preStop hook, `SHUTDOWN_TIMEOUT_SEC` (30 seconds by default), `drainTimeoutSec` (180), and 10 seconds of margin. Set `preStopBudgetSec` to cover custom hooks if they take longer than 10 seconds. A longer deployment grace period is preserved.
+
+**Object lifecycle.** The worker deletes successfully persisted batches; add a lifecycle rule scoped to the writer's `tmpBatchPrefix` (default `ttl_1d/wal-batches`) to clean up orphans. Retain objects longer than the normal queue retry/downtime window and Redis run-state expiry. The chart does not configure lifecycle on the bundled RustFS bucket; configure and verify it yourself or choose a managed bucket before enabling WAL.
+
+**Local disk.** The default WAL volume is 12 GiB (`maxDiskGB` + `volume.sizeLimitBufferGB`) with a 14 GiB ephemeral-storage request and limit including overhead. Setting either ephemeral-storage field disables the chart defaults for both fields; size custom resources for the volume, logs, and container writable layer. For a persistent volume, use `volume.override` and ensure each writer pod owns a writable, unshared WAL directory and can recover that volume after replacement. Use an explicit pod security context if your volume requires one.
+
+**Worker disk.** WAL workers also spool each batch to `TMPDIR`, even with object spooling disabled. The managed temp volume defaults to 10 GiB for WAL alone, or 20 GiB with the default object spool; the request covers the volume and the limit adds 2 GiB. The chart adds `ingestQueue.walWorker.diskBudgetGi` to any object-spool budget before adding the temp storage buffer. Keep the WAL allocation large enough for up to 512 MiB per concurrent WAL task (8 GiB at the stock 2-CPU worker's maximum of 16 tasks). If you reduce the WAL allocation, reduce worker concurrency or the CPU limit accordingly; older images do not enforce a process-wide disk cap on WAL downloads. See [Ingest object spool](#ingest-object-spool) for custom mounts.
+
+Worker images that account for WAL downloads in `SPOOL_LIMIT_GB` use one process-wide cap. With WAL alone, the chart defaults it to `walWorker.diskBudgetGi`; with both features on, it uses `s3Spool.diskLimitGB` (10 GiB application default). The chart still sizes the volume additively for older images. If you set `SPOOL_LIMIT_GB` directly, keep it positive and within the usable capacity of your temp volume; zero rejects nonempty WAL downloads on images with the shared cap.
+
 ## Deployments operator scope
 
 With `config.deployment.enabled=true`, the operator creates and updates the Deployments, StatefulSets, Services, and other resources that run each LangSmith Deployment. It manages:
