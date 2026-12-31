@@ -1,5 +1,4 @@
-{{- $roleEnabled := eq (include "missionControl.roleEnabled" .) "true" }}
-{{- if and .Values.backend.rbac.create $roleEnabled }}
+{{- if .Values.backend.rbac.create }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:

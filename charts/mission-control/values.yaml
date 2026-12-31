@@ -18,9 +18,10 @@ config:
   # -- Single switch for locked-down / GitOps installs. When true, every
   # `config.features.*` flag below is treated as false regardless of its
   # individual setting, so the rendered ClusterRole is reduced to its
-  # read-only base (get/list/watch on cluster resources, get/list on
-  # secrets - no create/update/delete/patch verbs anywhere) and the backend
-  # 403s every write/disclosure endpoint (deploy, contention, discover,
+  # read-only base (get/list/watch on cluster resources, no secrets access)
+  # and the namespace-scoped Role grants only get/list on secrets in Mission
+  # Control's namespace (no create/update/delete/patch verbs anywhere). The
+  # backend 403s every write/disclosure endpoint (deploy, contention, discover,
   # dbTools, adopt, fixIssue, alerts, configSave, valuesOverride, chat).
   # Replaces manually setting each `features.*` flag to false, which is easy
   # to get wrong (e.g. forgetting `deploy`, the single largest RBAC grant).
@@ -136,11 +137,16 @@ config:
     # install charts that create cluster-level objects.
     deployClusterScopedResources: false
 
-  # -- Extra namespaces (comma-separated) the discover feature is allowed to scan.
-  # Default scans only the chart's release namespace to prevent cross-namespace secret
-  # disclosure on shared clusters. Add namespaces only when you trust every listed namespace.
-  # Example: "langsmith,monitoring"
+  # -- Extra namespaces to scan for discovery (comma-separated). By default,
+  # discovery scans only Mission Control's namespace. This setting grants no RBAC.
+  # To discover Secrets in other namespaces, also list them in config.secretReadNamespaces.
   discoverNamespaces: ""
+  # -- Extra namespaces where Mission Control can get and list all Secrets
+  # (comma-separated). Applies in all modes, including strictReadOnly and observability.
+  # By default, access is limited to Mission Control's namespace and, in install mode,
+  # config.install.langsmithNamespace. Each extra namespace must exist and the Helm
+  # installer must be able to create Roles and RoleBindings there.
+  secretReadNamespaces: ""
 
 images:
   # -- If supplied, all child <image>.repository values will be prepended with this registry name + `/`

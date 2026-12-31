@@ -314,13 +314,18 @@ namespace; config.install.langsmithNamespace overrides it.
 {{- $install.langsmithNamespace | default (.Values.namespace | default .Release.Namespace) -}}
 {{- end }}
 
-{{/*
-Renders "true" when the namespace-scoped Role is needed (any write feature on).
-*/}}
-{{- define "missionControl.roleEnabled" -}}
-{{- $strict := eq (include "missionControl.strict" .) "true" -}}
-{{- $features := include "missionControl.features" . | fromYaml -}}
-{{- if or (and $features.configSave (not $strict)) (and $features.deploy (not $strict)) (and $features.alerts (not $strict)) (and $features.valuesOverride (not $strict)) (and .Values.config.auth.enabled (not $strict)) (and $features.fixIssue (not $strict)) (and (default false $features.contention) (not $strict)) (and $features.adopt (not $strict)) -}}
-true
+{{/* Skip namespaces already covered by the Mission Control and install Roles. */}}
+{{- define "missionControl.extraSecretReadNamespaces" -}}
+{{- $covered := list (.Values.namespace | default .Release.Namespace) -}}
+{{- if eq (include "missionControl.mode" .) "install" -}}
+{{- $covered = append $covered (include "missionControl.langsmithNamespace" .) -}}
 {{- end -}}
+{{- $result := list -}}
+{{- range $entry := splitList "," (.Values.config.secretReadNamespaces | default "") -}}
+{{- $ns := trim $entry -}}
+{{- if and $ns (not (has $ns $covered)) -}}
+{{- $result = append $result $ns -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml (uniq $result) -}}
 {{- end }}

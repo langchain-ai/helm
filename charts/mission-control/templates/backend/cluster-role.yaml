@@ -103,13 +103,8 @@ rules:
     resources: ["leases"]
     verbs: ["get", "list", "watch"]
 
-  # ── Secrets: read-only for deploy/status discovery ────────────────────────
-  - apiGroups: [""]
-    resources: ["secrets"]
-    verbs: ["get", "list"]
-
   # ── Deploy cluster-scoped resources (explicit opt-in) ─────────────────────
-  # Everything else (namespace-scoped secrets writes, auth setup, fixIssue,
+  # Everything else (namespace-scoped secrets reads/writes, auth setup, fixIssue,
   # contention, adopt, and the bulk of the deploy feature) lives in the
   # namespace-scoped Role - see templates/backend/role.yaml. This ClusterRole
   # only carries the base read-only rules above plus this narrow cluster-scoped
