@@ -57,6 +57,12 @@ Things worth planning for before you enable it:
 
 **Which workspace owns the sandboxes.** By default smith-go resolves the install's workspace, which works when there is exactly one non-personal organization. With more than one it declines rather than guess, and you must set `engine.sandboxTenantId` explicitly. Prefer a workspace reserved for the Engine: its sandboxes are visible to anyone with access to it.
 
+## Bundled RustFS temporary object expiry
+
+Set `rustfs.bucketJob.installTTL1dLifecycle: true` to expire objects under `ttl_1d/` after one day on the bundled RustFS bucket. This affects any object under the prefix, including existing ones. Confirm your temporary objects do not need to survive that long while queued or retrying. Expiry is asynchronous and this setting is off by default.
+
+The bucket Job installs the rule only when no lifecycle policy exists. If you already use a policy, or need longer retention, manage the appropriate prefix rule yourself instead. Do not edit the bucket policy concurrently with the Job. Turning this setting off does not remove a rule already installed. External object stores are not changed.
+
 ## Observability dashboards
 
 For tabbed Datadog and Grafana dashboards and component collection examples, see the [LangSmith observability bundle](examples/langsmith-observability/README.md). Import these definitions into your own monitoring instance. The standalone Classic-format SmithDB Grafana dashboard is available in the same bundle. All dashboard downloads now live in this bundle.

@@ -70,6 +70,28 @@ tests:
           path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
           value: true
 
+  - it: only installs lifecycle configuration with explicit opt-in
+    template: rustfs/bucket-job.yaml
+    set:
+      rustfs.bucketJob.installTTL1dLifecycle: true
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: '<Prefix>ttl_1d/</Prefix>.*<Expiration><Days>1</Days></Expiration>'
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: NoSuchLifecycleConfiguration
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: Existing lifecycle configuration preserved
+
+  - it: does not request lifecycle configuration by default
+    template: rustfs/bucket-job.yaml
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: NoSuchLifecycleConfiguration
+
   - it: passes common and bucket Job settings to the bucket Job
     template: rustfs/bucket-job.yaml
     set:
