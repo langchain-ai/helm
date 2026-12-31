@@ -3,6 +3,22 @@
   value: "3"
 - name: "QUEUE_PORT"
   value: {{ .Values.ingestQueue.containerPort | quote }}
+{{- if .Values.ingestQueue.s3Spool.enabled }}
+- name: INGEST_S3_SPOOL_ENABLED
+  value: "true"
+{{- with .Values.ingestQueue.s3Spool.minRefs }}
+- name: INGEST_S3_SPOOL_MIN_REFS
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.ingestQueue.s3Spool.maxMB }}
+- name: INGEST_S3_SPOOL_MAX_MB
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.ingestQueue.s3Spool.diskLimitGB }}
+- name: SPOOL_LIMIT_GB
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
 {{ include "langsmith.engine.smithGoEnv" . }}
 {{- if .Values.sandboxes.enabled }}
 - name: SANDBOX_QUEUE_PRIORITY
@@ -25,9 +41,34 @@
 {{- if .Values.ingestQueue.enabled }}
 {{- $envVars := concat .Values.commonEnv (include "langsmith.commonEnv" . | fromYamlArray) (include "ingestQueueEnvVars" . | fromYamlArray) .Values.ingestQueue.deployment.extraEnv -}}
 {{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "OTEL_SERVICE_NAME" "value" "asynq-queue") | fromYamlArray -}}
-{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.ingestQueue.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray)  -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.ingestQueue.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
+{{- $resources := .Values.ingestQueue.deployment.resources -}}
+{{- $podSecurityContext := include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" .Values.ingestQueue.deployment.podSecurityContext) | fromYaml -}}
+{{- if and .Values.ingestQueue.s3Spool.enabled .Values.ingestQueue.tempStorage.managed -}}
+{{- $size := add (int (.Values.ingestQueue.s3Spool.diskLimitGB | default 10)) (int .Values.ingestQueue.tempStorage.bufferGi) -}}
+{{- $path := "/var/lib/smith-ingest-tmp" -}}
+{{- range $env := $envVars -}}
+{{- if and (eq $env.name "TMPDIR") (ne (toString $env.value) $path) -}}
+{{- fail "ingestQueue.tempStorage.managed requires TMPDIR to point at /var/lib/smith-ingest-tmp. Set ingestQueue.tempStorage.managed=false to use your own writable TMPDIR volume." -}}
+{{- end -}}
+{{- end -}}
+{{- range $vol := $volumes -}}
+{{- if eq $vol.name "smith-ingest-tmp" -}}
+{{- fail "ingestQueue.tempStorage.managed reserves the smith-ingest-tmp volume name. Disable managed temp storage to use your own volume." -}}
+{{- end -}}
+{{- end -}}
+{{- range $mount := $volumeMounts -}}
+{{- if eq $mount.mountPath $path -}}
+{{- fail "ingestQueue.tempStorage.managed reserves /var/lib/smith-ingest-tmp. Disable managed temp storage to use your own mount." -}}
+{{- end -}}
+{{- end -}}
+{{- $envVars = include "langsmith.envDefault" (dict "env" $envVars "name" "TMPDIR" "value" $path) | fromYamlArray -}}
+{{- $volumes = append $volumes (dict "name" "smith-ingest-tmp" "emptyDir" (dict "sizeLimit" (printf "%dGi" $size))) -}}
+{{- $volumeMounts = append $volumeMounts (dict "name" "smith-ingest-tmp" "mountPath" $path) -}}
+{{- $resources = include "langsmith.ephemeralStorageDefaults" (dict "resources" $resources "request" (printf "%dGi" $size) "limit" (printf "%dGi" (add $size 2))) | fromYaml -}}
+{{- end -}}
+{{- include "langsmith.detectDuplicates" $envVars -}}
 {{- if .Values.ingestQueue.rollout.enabled }}
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
@@ -80,7 +121,7 @@ spec:
       priorityClassName: {{ .Values.ingestQueue.deployment.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" .Values.ingestQueue.deployment.podSecurityContext) | nindent 8 }}
+        {{- toYaml $podSecurityContext | nindent 8 }}
       serviceAccountName: {{ include "ingestQueue.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.ingestQueue.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
@@ -121,7 +162,7 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           resources:
-            {{- toYaml .Values.ingestQueue.deployment.resources | nindent 12 }}
+            {{- toYaml $resources | nindent 12 }}
           securityContext:
             {{- toYaml .Values.ingestQueue.deployment.securityContext | nindent 12 }}
           {{- with .Values.ingestQueue.deployment.lifecycle }}
