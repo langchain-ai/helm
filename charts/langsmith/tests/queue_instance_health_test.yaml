@@ -1,0 +1,89 @@
+suite: Shared queue instance health snapshots
+templates:
+  - config-map.yaml
+  - secrets.yaml
+  - redis/secrets.yaml
+  - postgres/secrets.yaml
+  - clickhouse/secrets.yaml
+  - frontend/config-map.yaml
+  - operator/config-map.yaml
+  - queue/deployment.yaml
+  - queue/instance-health-pvc.yaml
+tests:
+  - it: leaves the queue unchanged by default
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: queue/instance-health-pvc.yaml
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INSTANCE_HEALTH_SNAPSHOT_DIR
+          any: true
+        template: queue/deployment.yaml
+
+  - it: provisions a ReadWriteMany claim shared by the queue replicas
+    set:
+      namespace: langsmith-test
+      queue.deployment.replicas: 3
+      queue.instanceHealth.persistence.enabled: true
+      queue.instanceHealth.persistence.size: 2Gi
+      queue.instanceHealth.persistence.storageClassName: shared-storage
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: langsmith-test
+        template: queue/instance-health-pvc.yaml
+      - equal:
+          path: spec
+          value:
+            accessModes: [ReadWriteMany]
+            storageClassName: shared-storage
+            resources:
+              requests:
+                storage: 2Gi
+        template: queue/instance-health-pvc.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: instance-health
+            persistentVolumeClaim:
+              claimName: RELEASE-NAME-langsmith-queue-instance-health
+        template: queue/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: instance-health
+            mountPath: /var/lib/langsmith/instance-health
+        template: queue/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INSTANCE_HEALTH_SNAPSHOT_DIR
+            value: /var/lib/langsmith/instance-health/snapshots
+        template: queue/deployment.yaml
+
+  - it: mounts an existing claim on a Rollout without creating another claim
+    set:
+      queue.rollout.enabled: true
+      queue.deployment.podSecurityContext.fsGroup: 2000
+      queue.instanceHealth.persistence.enabled: true
+      queue.instanceHealth.persistence.existingClaim: provided-snapshots
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: queue/instance-health-pvc.yaml
+      - isKind:
+          of: Rollout
+        template: queue/deployment.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: instance-health
+            persistentVolumeClaim:
+              claimName: provided-snapshots
+        template: queue/deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 2000
+        template: queue/deployment.yaml

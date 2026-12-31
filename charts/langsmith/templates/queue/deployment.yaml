@@ -30,6 +30,10 @@
 - name: TRIGGER_SERVER_PUBLIC_URL
   value: {{ include "langsmith.triggerServerPublicUrl" . | quote }}
 {{- end }}
+{{- if .Values.queue.instanceHealth.persistence.enabled }}
+- name: INSTANCE_HEALTH_SNAPSHOT_DIR
+  value: /var/lib/langsmith/instance-health/snapshots
+{{- end }}
 {{- end -}}
 {{- $chartEnv := concat (include "langsmith.commonEnv" . | fromYamlArray) (include "queueEnvVars" . | fromYamlArray) -}}
 {{- $envVars := include "langsmith.mergeEnv" (dict "commonEnv" .Values.commonEnv "chart" $chartEnv "extraEnv" .Values.queue.deployment.extraEnv) | fromYamlArray -}}
@@ -37,6 +41,18 @@
 {{- include "langsmith.detectDuplicates" $envVars -}}
 {{- $volumes := concat .Values.commonVolumes .Values.queue.deployment.volumes (include "langsmith.tlsVolumes" . | fromYamlArray)  -}}
 {{- $volumeMounts := concat .Values.commonVolumeMounts .Values.queue.deployment.volumeMounts (include "langsmith.tlsVolumeMounts" . | fromYamlArray) -}}
+{{- $podSecurityContext := include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" (deepCopy .Values.queue.deployment.podSecurityContext)) | fromYaml -}}
+{{- if .Values.queue.instanceHealth.persistence.enabled -}}
+  {{- $claimName := include "langsmith.queueInstanceHealthClaimName" . -}}
+  {{- $volumes = append $volumes (dict "name" "instance-health" "persistentVolumeClaim" (dict "claimName" $claimName)) -}}
+  {{- $volumeMounts = append $volumeMounts (dict "name" "instance-health" "mountPath" "/var/lib/langsmith/instance-health") -}}
+  {{- if not (hasKey $podSecurityContext "fsGroup") -}}
+    {{- $_ := set $podSecurityContext "fsGroup" 1000 -}}
+  {{- end -}}
+  {{- if not (hasKey $podSecurityContext "fsGroupChangePolicy") -}}
+    {{- $_ := set $podSecurityContext "fsGroupChangePolicy" "OnRootMismatch" -}}
+  {{- end -}}
+{{- end -}}
 {{- if .Values.queue.rollout.enabled }}
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
@@ -89,7 +105,7 @@ spec:
       priorityClassName: {{ .Values.queue.deployment.priorityClassName }}
       {{- end }}
       securityContext:
-        {{- include "langsmith.podSecurityContext" (dict "Values" .Values "componentSecurityContext" .Values.queue.deployment.podSecurityContext) | nindent 8 }}
+        {{- $podSecurityContext | toYaml | nindent 8 }}
       serviceAccountName: {{ include "queue.serviceAccountName" . }}
       automountServiceAccountToken: {{ .Values.queue.serviceAccount.automountServiceAccountToken }}
       {{- include "langsmith.dnsConfig" . | nindent 6 }}
