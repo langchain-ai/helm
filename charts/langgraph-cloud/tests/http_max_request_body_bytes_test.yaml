@@ -1,0 +1,26 @@
+suite: HTTP max request body bytes
+templates:
+  - api-server/deployment.yaml
+  - queue/deployment.yaml
+tests:
+  - it: renders a number without an exponent
+    set:
+      queue.enabled: true
+      config.httpMaxRequestBodyBytes: 524288000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HTTP_MAX_REQUEST_BODY_BYTES
+            value: "524288000"
+
+  - it: leaves a string unchanged
+    set:
+      queue.enabled: true
+      config.httpMaxRequestBodyBytes: 300MB
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HTTP_MAX_REQUEST_BODY_BYTES
+            value: 300MB
